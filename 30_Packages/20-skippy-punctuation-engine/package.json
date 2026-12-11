@@ -10,8 +10,8 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@h4hkit/service-ifx": "workspace:*",
     "@h4hkit/skippy-punctuation-engine-contract": "workspace:*",
-    "@h4hkit/skippy-service-ifx": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

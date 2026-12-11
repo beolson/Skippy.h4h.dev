@@ -1,5 +1,5 @@
 import { MessageAccess } from "@h4hkit/skippy-message-access-contract";
-import { Manager } from "@h4hkit/skippy-service-ifx";
+import { Manager } from "@h4hkit/service-ifx";
 import { StartupFailed, StartupManager } from "@h4hkit/skippy-startup-manager-contract";
 import { Effect } from "effect";
 

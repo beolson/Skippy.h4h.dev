@@ -2,7 +2,7 @@
 
 The system is decomposed by **volatility**: each layer, and each service in it, encapsulates one area of likely change, so that a change stays inside one service. This page says what belongs in each layer, which layer may call which, and how services and their packages are named.
 
-`40_Ifx/skippy-service-ifx` (`@h4hkit/skippy-service-ifx`) enforces most of these rules in the TypeScript compiler, on top of Effect's `Context.Service` and `Layer`. [Building services](#building-services) shows how.
+`40_Ifx/service-ifx` (`@h4hkit/service-ifx`) enforces most of these rules in the TypeScript compiler, on top of Effect's `Context.Service` and `Layer`. [Building services](#building-services) shows how.
 
 ## The layers
 
@@ -81,7 +81,7 @@ A utility encapsulates a **cross-cutting capability** that has nothing to do wit
 
 ### The internal framework
 
-`40_Ifx/skippy-service-ifx` is not a layer. It defines the layers, enforces the rules and provides technology-neutral plumbing (runtime, logging, telemetry, jobs on `QueueUtility`). It contains **no technology**: anything tied to one is a utility in `30_Packages` (`QueueUtilityPostgres`) or app wiring (the Postgres connection, the workflow engine).
+`40_Ifx/service-ifx` is not a layer. It defines the layers, enforces the rules and provides technology-neutral plumbing (runtime, logging, telemetry, jobs on `QueueUtility`). It contains **no technology**: anything tied to one is a utility in `30_Packages` (`QueueUtilityPostgres`) or app wiring (the Postgres connection, the workflow engine).
 
 ## Contracts and packages
 
@@ -103,16 +103,16 @@ Each service is defined by a **contract**, which lives in its own package, separ
 └──                                        40-skippy-queue-utility-postgres/  (contract: QueueUtility in service-ifx)
 ```
 
-| Contract                                      | Implementations                                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------- |
-| `welcome-manager-contract`                    | `welcome-manager`                                                               |
-| `delivery-manager-contract`                   | `delivery-manager`                                                              |
-| `startup-manager-contract`                    | `startup-manager`                                                               |
-| `formatting-engine-contract`                  | `formatting-engine`                                                             |
-| `punctuation-engine-contract`                 | `punctuation-engine`                                                            |
-| `message-access-contract`                     | `message-access-memory`, `message-access-postgres` (with `DatabaseUtility`)     |
-| `id-utility-contract`                         | `id-utility`                                                                    |
-| `QueueUtility` in `40_Ifx/skippy-service-ifx` | `queue-utility-postgres` (`QueueUtilityMemory`, for tests, is in `service-ifx`) |
+| Contract                               | Implementations                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| `welcome-manager-contract`             | `welcome-manager`                                                               |
+| `delivery-manager-contract`            | `delivery-manager`                                                              |
+| `startup-manager-contract`             | `startup-manager`                                                               |
+| `formatting-engine-contract`           | `formatting-engine`                                                             |
+| `punctuation-engine-contract`          | `punctuation-engine`                                                            |
+| `message-access-contract`              | `message-access-memory`, `message-access-postgres` (with `DatabaseUtility`)     |
+| `id-utility-contract`                  | `id-utility`                                                                    |
+| `QueueUtility` in `40_Ifx/service-ifx` | `queue-utility-postgres` (`QueueUtilityMemory`, for tests, is in `service-ifx`) |
 
 ## Naming
 
@@ -158,7 +158,7 @@ The exported implementation is named after the contract plus what makes it disti
 ### Declaring a contract
 
 ```ts
-import { ResourceAccess } from "@h4hkit/skippy-service-ifx";
+import { ResourceAccess } from "@h4hkit/service-ifx";
 
 export class MessageAccess extends ResourceAccess.Contract<
   MessageAccess,
@@ -245,7 +245,7 @@ Before the apps start, `20_Apps/skippy-cli` runs `skippy startup`. The command i
 
 ## What the compiler checks, and what review checks
 
-The compiler (through `40_Ifx/skippy-service-ifx`) rejects:
+The compiler (through `40_Ifx/service-ifx`) rejects:
 
 - a layer calling a layer it may not call. For example, a ResourceAccess that asks for an engine fails with:
   ```text
@@ -260,4 +260,4 @@ Code review covers what the compiler can't judge:
 - naming rules 3 and 5, and whether a class name matches its key;
 - package boundaries: an implementation never importing another implementation.
 
-`40_Ifx/skippy-service-ifx/src/rules.test.ts` holds one `@ts-expect-error` for every forbidden call and badly formed name. If a rule ever stops rejecting one, `just check` fails.
+`40_Ifx/service-ifx/src/rules.test.ts` holds one `@ts-expect-error` for every forbidden call and badly formed name. If a rule ever stops rejecting one, `just check` fails.

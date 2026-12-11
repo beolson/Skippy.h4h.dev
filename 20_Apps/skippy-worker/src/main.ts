@@ -1,7 +1,7 @@
 import { NodeRuntime } from "@effect/platform-node";
 import { PgClient } from "@effect/sql-pg";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
-import { RuntimeLayer } from "@h4hkit/skippy-service-ifx";
+import { RuntimeLayer } from "@h4hkit/service-ifx";
 import { Config, Layer } from "effect";
 import { ClusterWorkflowEngine, SingleRunner } from "effect/cluster";
 import { Digest } from "effect/crypto";

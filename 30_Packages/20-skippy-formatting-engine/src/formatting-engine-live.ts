@@ -1,6 +1,6 @@
 import { FormattingEngine, FormattingError } from "@h4hkit/skippy-formatting-engine-contract";
 import { PunctuationEngine } from "@h4hkit/skippy-punctuation-engine-contract";
-import { Engine } from "@h4hkit/skippy-service-ifx";
+import { Engine } from "@h4hkit/service-ifx";
 import { Effect } from "effect";
 
 const maxLength = 50;

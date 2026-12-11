@@ -8,7 +8,7 @@
     "./testing": "./src/testing.ts"
   },
   "dependencies": {
-    "@h4hkit/skippy-service-ifx": "workspace:*",
+    "@h4hkit/service-ifx": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

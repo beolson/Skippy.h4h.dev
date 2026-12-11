@@ -13,7 +13,7 @@ Often both work together: a job starts a workflow manager. See [system-taxonomy.
 
 `20_Apps/skippy-worker` runs job workers and workflows, so restarting `web` doesn't interrupt them. It is registered in the apphost as `worker`.
 
-- **Jobs** run on `QueueUtility`, a technology-neutral contract in `40_Ifx/skippy-service-ifx`. Apps use `QueueUtilityPostgres` (`30_Packages/40-skippy-queue-utility-postgres`), which stores them in Postgres. `web` only enqueues them.
+- **Jobs** run on `QueueUtility`, a technology-neutral contract in `40_Ifx/service-ifx`. Apps use `QueueUtilityPostgres` (`30_Packages/40-skippy-queue-utility-postgres`), which stores them in Postgres. `web` only enqueues them.
 - **Workflows** run on the cluster workflow engine (`effect/cluster` `ClusterWorkflowEngine`), with this process as the single runner (`SingleRunner`). Its state is kept in Postgres.
 - In-memory versions (`QueueUtilityMemory`, `WorkflowEngine.layerMemory`) are for tests only.
 

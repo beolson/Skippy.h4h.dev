@@ -1,6 +1,6 @@
 import { FormattingEngine } from "@h4hkit/skippy-formatting-engine-contract";
 import { PunctuationEngine } from "@h4hkit/skippy-punctuation-engine-contract";
-import { Engine } from "@h4hkit/skippy-service-ifx";
+import { Engine } from "@h4hkit/service-ifx";
 import { Effect, Layer } from "effect";
 import { expect, test } from "vite-plus/test";
 import { FormattingEngineLive } from "./formatting-engine-live";

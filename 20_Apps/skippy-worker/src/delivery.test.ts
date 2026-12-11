@@ -9,7 +9,7 @@ import { FormattingEngineLive } from "@h4hkit/skippy-formatting-engine";
 import { IdUtilityNanoid } from "@h4hkit/skippy-id-utility";
 import { MessageAccessMemory } from "@h4hkit/skippy-message-access-memory";
 import { PunctuationEngineLive } from "@h4hkit/skippy-punctuation-engine";
-import { Job, QueueUtilityMemory } from "@h4hkit/skippy-service-ifx";
+import { Job, QueueUtilityMemory } from "@h4hkit/service-ifx";
 import { WelcomeManager } from "@h4hkit/skippy-welcome-manager-contract";
 import { WelcomeManagerLive } from "@h4hkit/skippy-welcome-manager";
 import { Effect, Layer } from "effect";
