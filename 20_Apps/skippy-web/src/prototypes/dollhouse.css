@@ -1,0 +1,338 @@
+.p-dh {
+  --beam: #4a2f22;
+  --dana: #d9480f;
+  --b: #1c64d8;
+  --rose: #c81e64;
+  --mya: #0b7a55;
+  background: linear-gradient(#33407f, #8b7fc0 55%, #f2b6b0);
+  color: #2a1c16;
+  font:
+    500 16px/1.2 "Fredoka Variable",
+    sans-serif;
+
+  h2 {
+    font-size: 21px;
+    font-weight: 600;
+  }
+  .dh-room {
+    position: relative;
+    overflow: hidden;
+    border-bottom: 12px solid #b9814f;
+  }
+  .dh-bed {
+    --ck-color: var(--me);
+  }
+  .dh-bed h2 {
+    color: var(--me);
+  }
+  .dh-bed > svg {
+    position: absolute;
+    right: 12px;
+    bottom: 0;
+    width: 76px;
+  }
+  .dh-bed[data-who="dana"] {
+    background: repeating-linear-gradient(90deg, #ffe3c9 0 22px, #ffd9b8 22px 44px);
+  }
+  .dh-bed[data-who="b"] {
+    background: repeating-linear-gradient(#d3e6ff 0 22px, #c5dcfb 22px 44px);
+  }
+  .dh-bed[data-who="rose"] {
+    background: radial-gradient(#ffb9d3 4px, #0000 5px) 0 0 / 28px 28px #ffd6e5;
+  }
+  .dh-bed[data-who="mya"] {
+    background: conic-gradient(from 135deg at 50% 0, #bdebd6 90deg, #0000 0) 0 0 / 32px 16px #cdf3e2;
+  }
+  .dh-kitchen {
+    background:
+      linear-gradient(#0000 72%, #e9b949 0),
+      repeating-linear-gradient(90deg, #f7dd92 0 38px, #f2d47e 38px 40px);
+  }
+  .dh-menu {
+    background: #24352c;
+    color: #f4f7f0;
+    border: 6px solid #8a5a3b;
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+  .dh-menu p {
+    line-height: 1.65;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .dh-menu b {
+    display: inline-block;
+    width: 42px;
+    font-weight: 600;
+    color: #f9cf4a;
+  }
+  .dh-fridge {
+    position: relative;
+    background: #f4f8f9;
+    border-radius: 14px 14px 0 0;
+    padding: 10px 14px 0 26px;
+    --ck-color: #37525c;
+    box-shadow: inset -6px 0 0 #d4e0e3;
+  }
+  .dh-fridge::before {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 24px;
+    width: 6px;
+    height: 80px;
+    border-radius: 3px;
+    background: #8ba0a7;
+  }
+  .dh-living {
+    background: linear-gradient(#4d3a6b, #6a4d83);
+  }
+  .dh-tv {
+    background: #191425;
+    color: #fff;
+    border-radius: 12px;
+    padding: 8px 18px;
+  }
+  .dh-tv p {
+    display: grid;
+    grid-template-columns: 52px 1fr auto;
+    align-items: center;
+    min-height: 34px;
+    font-size: 18px;
+  }
+  .dh-tv b {
+    font-weight: 600;
+  }
+  .dh-tv time {
+    color: #ffd97a;
+  }
+}
+.p-dh[data-view="wall"] {
+  .dh-sky {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .dh-house {
+    position: absolute;
+    left: 76px;
+    right: 76px;
+    top: 28px;
+    bottom: 18px;
+    display: grid;
+    grid-template-rows: 168px 212px minmax(0, 1fr);
+  }
+  .dh-chimney {
+    position: absolute;
+    right: 190px;
+    top: -24px;
+    width: 64px;
+    height: 120px;
+    background: #8f4436;
+    border-top: 9px solid #f3f9ff;
+  }
+  .dh-roof {
+    position: relative;
+    margin: 0 -24px;
+    background: #f3f9ff;
+    clip-path: polygon(9% 0, 91% 0, 100% 100%, 0 100%);
+  }
+  .dh-roof::before {
+    content: "";
+    position: absolute;
+    inset: 16px 0 0;
+    background: repeating-linear-gradient(#46335c 0 20px, #3a2a4d 20px 24px);
+    clip-path: polygon(9% 0, 91% 0, 100% 100%, 0 100%);
+  }
+  .dh-attic {
+    position: absolute;
+    left: 9.5%;
+    right: 9.5%;
+    top: 32px;
+    bottom: 14px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+  }
+  .dh-attic > div {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #ffe9b0;
+    font-size: 15px;
+  }
+  .dh-attic [data-today="true"] {
+    background: #ffc93c;
+  }
+  .dh-attic b {
+    display: block;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .dh-attic span {
+    display: block;
+    margin-top: 5px;
+    line-height: 1.1;
+  }
+  .dh-floor {
+    display: grid;
+    gap: 10px;
+    padding: 10px 10px 0;
+    background: var(--beam);
+  }
+  .dh-up {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .dh-down {
+    grid-template-columns: 1.2fr 108px 1fr;
+    padding-bottom: 10px;
+  }
+  .dh-bed {
+    padding: 12px 14px;
+    --ck-row: 40px;
+  }
+  .dh-bed > svg {
+    width: 64px;
+  }
+  .dh-kitchen {
+    display: grid;
+    grid-template-columns: 196px 1fr;
+    gap: 18px;
+    padding: 14px 18px 0;
+  }
+  .dh-menu {
+    align-self: start;
+  }
+  .dh-fridge .ck-list {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(6, 1fr);
+    column-gap: 8px;
+    --ck-row: 33px;
+    --ck-size: 20px;
+    --ck-gap: 8px;
+    font-size: 15px;
+  }
+  .dh-hall {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 14px;
+    background: #d8c3e8;
+    border-bottom: 12px solid #b9814f;
+  }
+  .dh-clock {
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    border: 6px solid var(--beam);
+    background: #fff;
+    font-size: 25px;
+    font-weight: 600;
+  }
+  .dh-door {
+    width: 78px;
+    height: 150px;
+    border-radius: 39px 39px 0 0;
+    background: radial-gradient(circle at 82% 60%, #ffd97a 5px, #0000 6px) #a8322b;
+    border: 5px solid #fff;
+    border-bottom: 0;
+  }
+  .dh-living {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+  }
+  .dh-tv {
+    width: 88%;
+  }
+  .dh-couch {
+    width: 236px;
+  }
+}
+.dh-phone {
+  .dh-psky {
+    width: 100%;
+    height: 170px;
+  }
+  > .dh-room,
+  .dh-pattic,
+  .dh-pweek {
+    margin: 0 10px;
+    border-inline: 8px solid var(--beam);
+    border-top: 8px solid var(--beam);
+  }
+  .dh-pattic {
+    background: #ffe9b0;
+    padding: 14px;
+  }
+  h1 {
+    display: flex;
+    justify-content: space-between;
+    font-size: 32px;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .dh-tv p {
+    min-height: 42px;
+  }
+  .dh-pweek {
+    gap: 8px;
+    padding: 10px;
+    background: #46335c;
+  }
+  .dh-pweek > div {
+    width: 136px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #ffe9b0;
+    scroll-snap-align: start;
+    font-size: 15px;
+  }
+  .dh-pweek b,
+  .dh-pweek span,
+  .dh-pweek em {
+    display: block;
+    font-style: normal;
+    margin-bottom: 3px;
+  }
+  .dh-pweek b {
+    font-size: 18px;
+  }
+  .dh-pweek em {
+    color: #6b4a1a;
+  }
+  .dh-bed {
+    padding: 14px 18px 10px;
+    font-size: 18px;
+  }
+  .dh-bed > svg {
+    width: 92px;
+  }
+  .dh-kitchen {
+    display: grid;
+    gap: 16px;
+    padding: 16px 16px 0;
+  }
+  .dh-living {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 16px 16px 0;
+    margin-bottom: 0 !important;
+  }
+  .dh-living::after {
+    content: "";
+  }
+  .dh-movie {
+    color: #fff;
+    font-size: 20px;
+  }
+  .dh-couch {
+    width: 280px;
+  }
+}

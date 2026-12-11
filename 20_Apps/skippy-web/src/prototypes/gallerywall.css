@@ -1,0 +1,345 @@
+.p-gw {
+  --rail: 138px;
+  --body: "Red Hat Display Variable", sans-serif;
+  --display: "Newsreader Variable", serif;
+  --dw: 500;
+  --bg: #27433d;
+  --ink: #fff;
+  --card: #fbfaf6;
+  --card-ink: #24211d;
+  --r: 2px;
+  --sh: 0 3px 8px #0005;
+  --acc: #e3ae2b;
+  --acc-ink: #24211d;
+  --nav: #fbfaf6;
+  --nav-ink: #24211d;
+  --dana: #c24d22;
+  --b: #24539c;
+  --rose: #b83a6b;
+  --mya: #8f6a00;
+  h1,
+  h2,
+  .td-name {
+    letter-spacing: -0.02em;
+  }
+  .nw-nav {
+    box-shadow: 4px 0 14px #0006;
+  }
+  .nw-nav [data-on="true"] {
+    background: #27433d;
+    color: #fff;
+  }
+  .gw-frame {
+    display: block;
+    padding: 7px;
+    background: #1b1712;
+    box-shadow:
+      0 8px 14px #0007,
+      inset 0 0 0 2px #4a3f30;
+  }
+  .gw-frame > svg {
+    display: block;
+    width: 100%;
+    background: #f1e8d5;
+  }
+  .gw-gold {
+    padding: 20px;
+    background: linear-gradient(135deg, #f3d37a, #b8862b 30%, #e9c262 50%, #996b1c 75%, #e9c262);
+    box-shadow:
+      0 16px 28px #0008,
+      inset 0 0 0 4px #8a6118,
+      inset 0 0 0 9px #f1d688;
+  }
+  .gw-gold > .food {
+    padding: 26px 40px;
+    background: radial-gradient(#fbe6bd, #d98a52 60%, #8e3f2e);
+    height: 100%;
+  }
+  .gw-hang {
+    display: block;
+    min-height: 0;
+    text-decoration: none;
+    width: 100%;
+  }
+  .gw-hang > b {
+    display: block;
+    text-align: center;
+    padding-top: 8px;
+    font: 500 19px/1 var(--display);
+  }
+  .gw-label {
+    background: #fbfaf6;
+    color: #24211d;
+    box-shadow: var(--sh);
+    padding: 10px 16px;
+  }
+  .gw-label h1 {
+    font-size: 30px;
+  }
+  .gw-label p {
+    font-size: 15px;
+  }
+  .pg-head h1 {
+    font-style: italic;
+  }
+  .strip button,
+  .td {
+    background: none;
+    color: #fff;
+    box-shadow: none;
+    padding: 0;
+  }
+  .strip button > b {
+    margin-top: 8px;
+  }
+  .cal-days button > span {
+    font-size: 15px;
+    opacity: 0.85;
+  }
+  .strip [data-on="true"] {
+    background: none;
+    color: #fff;
+  }
+  .strip [data-on="true"] > b {
+    color: #f0c44f;
+  }
+  .strip [data-on="true"] .gw-frame {
+    background: #f0c44f;
+  }
+  .food-days .food {
+    background: radial-gradient(#fbe6bd, #d98a52);
+    border: 6px solid #1b1712;
+    padding: 4px;
+    box-sizing: border-box;
+    width: 110px;
+    align-self: flex-start;
+  }
+  .food-days [data-on="true"] .food {
+    border-color: #f0c44f;
+  }
+  .td {
+    --ck-mark: #27433d;
+    --ck-color: #fff;
+  }
+  .td .gw-frame {
+    width: 168px;
+    margin-bottom: 14px;
+  }
+  .one-main .gw-frame {
+    width: 190px;
+    float: right;
+  }
+}
+.p-gw[data-view="wall"] {
+  .home {
+    grid-template: minmax(0, 1fr) 170px 132px / 1fr 1fr 350px;
+    gap: 22px 26px;
+    padding: 26px 34px 20px;
+  }
+  .gw-main {
+    grid-area: 1 / 1 / 3 / 3;
+    display: grid;
+    grid-template: 1fr auto / auto 1fr;
+    gap: 18px 24px;
+  }
+  .gw-main .gw-hang {
+    width: 500px;
+    height: 100%;
+    grid-row: 1 / 3;
+  }
+  .gw-main .gw-frame {
+    height: 100%;
+  }
+  .gw-label {
+    align-self: start;
+    grid-area: 2 / 2;
+    align-self: end;
+  }
+  .gw-portraits {
+    grid-area: 1 / 2;
+    margin-left: 170px;
+  }
+  .home {
+    grid-template-columns: 500px 236px 1fr;
+  }
+  .gw-main {
+    display: contents;
+  }
+  .gw-main .gw-hang {
+    grid-area: 1 / 1 / 3 / 2;
+    width: 100%;
+  }
+  .gw-label {
+    grid-area: 2 / 2;
+    align-self: end;
+  }
+  .gw-portraits {
+    grid-area: 1 / 2;
+    margin: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 18px;
+    align-content: start;
+  }
+  .gw-card {
+    grid-column: 3;
+  }
+  .gw-buy {
+    --ck-row: 28px;
+    padding-top: 4px;
+  }
+  .gw-buy .ck-list {
+    grid-template-columns: 1fr;
+  }
+  .gw-buy h2,
+  .gw-card h2 {
+    font-size: 23px;
+  }
+  .gw-buy {
+    --ck-row: 26px;
+    overflow: hidden;
+  }
+  .gw-week {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 26px;
+  }
+  .gw-week .gw-art {
+    height: 90px;
+  }
+  .gw-card .events li {
+    min-height: 46px;
+    border-top: 1px solid var(--line);
+  }
+  .strip .gw-art {
+    height: 66px;
+  }
+  .pg-cal {
+    grid-template-rows: 52px 150px minmax(0, 1fr);
+  }
+  .strip {
+    gap: 18px;
+  }
+  .pg-food {
+    grid-template-rows: 52px 128px minmax(0, 1fr);
+  }
+  .food-days .food {
+    height: 66px;
+  }
+  .td-grid {
+    gap: 30px;
+  }
+  .td {
+    --ck-row: 48px;
+  }
+}
+.p-gw[data-view="phone"] {
+  .gw-gold > .food {
+    padding: 14px 16px;
+  }
+  .gw-label {
+    margin: 14px auto 0;
+    width: 88%;
+  }
+  .gw-portraits {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .gw-portraits .gw-frame {
+    padding: 4px;
+  }
+  .gw-week {
+    display: flex;
+    gap: 14px;
+    padding-bottom: 10px;
+  }
+  .gw-week .gw-hang {
+    flex: 0 0 120px;
+  }
+  .td .gw-frame {
+    width: 130px;
+  }
+  .one-main .gw-frame {
+    width: 120px;
+  }
+  .strip .gw-art {
+    height: 60px;
+  }
+  .nw-nav {
+    box-shadow: none;
+  }
+}
+.p-gw[data-view="wall"] {
+  .pg-cal {
+    grid-template: 52px 250px minmax(0, 1fr) / 1fr;
+  }
+  .cal-days button {
+    justify-content: flex-start;
+    padding-top: 4px;
+  }
+  .cal-days .gw-art {
+    height: 150px;
+  }
+  .cal-lead {
+    display: grid;
+    grid-template: auto auto 1fr auto / 1fr 1.1fr;
+    column-gap: 34px;
+  }
+  .cal-lead > * {
+    grid-column: 1;
+    justify-self: start;
+  }
+  .cal-lead .events {
+    grid-area: 1 / 2 / 5 / 3;
+    align-content: start;
+    width: 100%;
+  }
+  .pg-food {
+    grid-template: 52px minmax(0, 1fr) 112px / 1.45fr 1fr;
+  }
+  .food-days {
+    grid-area: 3 / 1 / 4 / 3;
+  }
+  .food-days .food {
+    height: 54px;
+    width: 96px;
+    border-width: 4px;
+  }
+  .food-lead,
+  .food-list {
+    grid-row: 2;
+  }
+  .food-lead {
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    color: #fff;
+    --ck-mark: #27433d;
+    grid-template-columns: 1.35fr 1fr;
+  }
+  .food-lead .food {
+    transform: none;
+    box-sizing: border-box;
+    height: 100%;
+    max-height: 420px;
+    padding: 26px;
+    border: 20px solid #c8982f;
+    outline: 4px solid #8a6118;
+    outline-offset: -8px;
+    background: radial-gradient(#fbe6bd, #d98a52 60%, #8e3f2e);
+    box-shadow: 0 16px 28px #0008;
+  }
+  .td .gw-frame {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+  }
+  .td .gw-face {
+    height: 250px;
+  }
+  .td-list li:nth-child(n + 3) {
+    display: none;
+  }
+}

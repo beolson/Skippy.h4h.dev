@@ -1,0 +1,4217 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Speakerphone Cabinet</title>
+    <style>
+      :root {
+        --page: #d9dce1;
+        --ink: #33383f;
+        --muted: #6b717a;
+        --line: #c3c8cf;
+        --panel: #eef0f3;
+        --accent: #2f6fd6;
+        --dim: #c0392b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--page);
+        color: var(--ink);
+        font:
+          13px/1.45 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        display: grid;
+        grid-template-columns: 1fr 330px;
+        overflow: hidden;
+      }
+
+      /* ---- Viewport with the scaled cabinet ---- */
+      .view {
+        position: relative;
+        overflow: hidden;
+      }
+      .stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: 0 0;
+      }
+      .stage[hidden] {
+        display: none;
+      }
+      .detail {
+        width: 1180px;
+      }
+      .dt-card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 22px 26px;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        color: #2a2f36;
+      }
+      .dt-card h3 {
+        margin: 0 0 6px;
+        font-size: 18px;
+      }
+      .dt-card h4 {
+        margin: 14px 0 6px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #6b7079;
+      }
+      .dt-card p {
+        margin: 0 0 10px;
+        max-width: 900px;
+      }
+      .dt {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin: 6px 0 4px;
+      }
+      .dt .wood {
+        fill: #c79572;
+        stroke: #7a5236;
+        stroke-width: 0.35;
+      }
+      .dt .hatch {
+        fill: url(#dtHatch);
+      }
+      .dt .wall {
+        stroke: #6b7079;
+        stroke-width: 0.6;
+      }
+      .dt .pla {
+        fill: #3b3f46;
+        stroke: #15171a;
+        stroke-width: 0.35;
+      }
+      .dt .pla2 {
+        fill: #555b64;
+        stroke: #15171a;
+        stroke-width: 0.3;
+      }
+      .dt .beyond {
+        fill: none;
+        stroke: #3b3f46;
+        stroke-width: 0.3;
+        stroke-dasharray: 1.4 1;
+      }
+      .dt .lap {
+        fill: #6e7682;
+        stroke: #15171a;
+        stroke-width: 0.3;
+      }
+      .dt .tab {
+        fill: #4a4f57;
+        stroke: #15171a;
+        stroke-width: 0.3;
+      }
+      .dt .tpu {
+        fill: #e07a3f;
+      }
+      .dt .fix {
+        fill: #5b84b1;
+        stroke: #24476e;
+        stroke-width: 0.3;
+      }
+      .dt .key {
+        fill: #2b2e33;
+        stroke: #0d0e10;
+        stroke-width: 0.3;
+      }
+      .dt .thumb {
+        fill: #e3c04a;
+        stroke: #7d6220;
+        stroke-width: 0.3;
+      }
+      .dt .brass {
+        fill: #c9a24a;
+        stroke: #7d6220;
+        stroke-width: 0.25;
+      }
+      .dt .steel {
+        fill: #b8bec6;
+        stroke: #4b5260;
+        stroke-width: 0.3;
+      }
+      .dt .spk {
+        fill: #f3f3f1;
+        stroke: #9aa0a6;
+        stroke-width: 0.4;
+      }
+      .dt .spkb {
+        fill-opacity: 0.55;
+        stroke-dasharray: 1.4 1;
+      }
+      .dt .mon {
+        fill: #26282c;
+        opacity: 0.25;
+        stroke: #26282c;
+        stroke-width: 0.3;
+        stroke-dasharray: 1.4 1;
+      }
+      .dt .glass {
+        stroke: #5aa9ff;
+        stroke-width: 0.8;
+      }
+      .dt .hid {
+        fill: none;
+        stroke: #94a3b8;
+        stroke-width: 0.35;
+        stroke-dasharray: 1.6 1.2;
+      }
+      .dt .pcb {
+        fill: #2f7d4a;
+        stroke: #1b4a2c;
+        stroke-width: 0.3;
+      }
+      .dt .ribbon {
+        fill: #d8b25a;
+        opacity: 0.85;
+      }
+      .dt .lead {
+        stroke: #1d4ed8;
+        stroke-width: 0.25;
+        fill: none;
+      }
+      .dt .dot {
+        fill: #1d4ed8;
+      }
+      .dt .lbl {
+        font:
+          600 5.4px system-ui,
+          sans-serif;
+        fill: #1d4ed8;
+      }
+      .dt .small {
+        font:
+          600 4.6px system-ui,
+          sans-serif;
+        fill: #4b5260;
+      }
+      .dt .inv {
+        fill: #e5e7eb;
+      }
+      .dt .h {
+        font:
+          700 6px system-ui,
+          sans-serif;
+        fill: #2a2f36;
+        letter-spacing: 0.1px;
+      }
+      .dt .sA {
+        font-size: 2.45px;
+      }
+      .dt .sA.small {
+        font-size: 2.1px;
+      }
+      .dt .lead.sA,
+      .dt .dim.sA {
+        stroke-width: 0.18;
+      }
+      .dt .dim {
+        stroke: #c0392b;
+        stroke-width: 0.3;
+        fill: none;
+      }
+      .dt .dimt {
+        font:
+          600 4.8px system-ui,
+          sans-serif;
+        fill: #c0392b;
+      }
+      .dt .sA.dimt {
+        font-size: 2.2px;
+      }
+      .dt-cols {
+        display: grid;
+        grid-template-columns: 1.1fr 1fr;
+        gap: 28px;
+      }
+      .dt-card table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 13px;
+      }
+      .dt-card td,
+      .dt-card th {
+        text-align: left;
+        padding: 5px 8px 5px 0;
+        border-bottom: 1px solid #eceef1;
+        vertical-align: top;
+      }
+      .dt-card th {
+        font-size: 11px;
+        color: #6b7079;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .dt-card ol {
+        margin: 0;
+        padding-left: 18px;
+      }
+      .dt-note {
+        color: #6b7079;
+        font-size: 13px;
+        margin-top: 12px !important;
+      }
+      .wood {
+        position: absolute;
+        border-radius: 6px;
+        overflow: hidden;
+        box-shadow:
+          0 40px 80px rgba(0, 0, 0, 0.3),
+          0 0 0 1px rgba(0, 0, 0, 0.35);
+      }
+      .wood svg {
+        position: absolute;
+        inset: 0;
+        display: block;
+      }
+      .recess {
+        position: absolute;
+        pointer-events: none;
+        box-shadow:
+          inset 0 4px 4px -1px rgba(0, 0, 0, 0.55),
+          inset 4px 0 4px -2px rgba(0, 0, 0, 0.4),
+          inset -4px 0 4px -2px rgba(0, 0, 0, 0.4),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+      }
+      .topper {
+        position: absolute;
+        overflow: visible;
+        pointer-events: none;
+        filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.35));
+      }
+      .pal {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        margin: 8px 0 0;
+        font-size: 12px;
+        color: var(--muted, #667);
+      }
+      .pal span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .pal i {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        border: 1px solid rgba(0, 0, 0, 0.2);
+      }
+      .cabshape {
+        position: absolute;
+        filter: drop-shadow(0 30px 34px rgba(0, 0, 0, 0.28));
+      }
+      .cabshape svg {
+        display: block;
+        overflow: visible;
+      }
+      .screen {
+        position: absolute;
+        background: #000;
+        box-shadow:
+          0 0 0 2px #0c0907,
+          0 0 0 5px rgba(0, 0, 0, 0.28);
+      }
+      .screen iframe {
+        width: 540px;
+        height: 960px;
+        border: 0;
+        display: block;
+      }
+      .screen::after {
+        /* recess shadow cast by the frame onto the glass */
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        box-shadow:
+          inset 0 6px 10px rgba(0, 0, 0, 0.45),
+          inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+      }
+
+      /* Arcade button seen head-on: flange (bezel ring) + concave plunger cap */
+      .ab {
+        position: absolute;
+        border-radius: 50%;
+        cursor: pointer;
+        background: radial-gradient(circle at 50% 35%, var(--rim-hi), var(--rim) 72%);
+        box-shadow:
+          0 3px 5px rgba(0, 0, 0, 0.45),
+          0 0 0 1.5px rgba(0, 0, 0, 0.35);
+      }
+      .ab .cap {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle at 50% 28%,
+          var(--cap-hi),
+          var(--cap) 55%,
+          var(--cap-lo)
+        );
+        box-shadow:
+          inset 0 -5px 9px rgba(0, 0, 0, 0.3),
+          inset 0 4px 6px rgba(255, 255, 255, 0.22),
+          0 3px 0 var(--cap-lo),
+          0 4px 6px rgba(0, 0, 0, 0.35);
+        transition:
+          transform 0.06s,
+          box-shadow 0.06s;
+      }
+      .ab.down .cap {
+        transform: translateY(2px) scale(0.96);
+        box-shadow:
+          inset 0 -2px 5px rgba(0, 0, 0, 0.35),
+          inset 0 3px 5px rgba(255, 255, 255, 0.15),
+          0 1px 0 var(--cap-lo);
+      }
+      .ab .id {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: -16px;
+        font:
+          600 10px/1 system-ui,
+          sans-serif;
+        color: rgba(255, 255, 255, 0.55);
+        letter-spacing: 0.05em;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+        pointer-events: none;
+      }
+
+      /* Arcade button seen edge-on (mounted in the frame's side): flange + cap standing proud of the edge */
+      .eb {
+        position: absolute;
+        cursor: pointer;
+      }
+      .eb .fl {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border-radius: 2px;
+        background: linear-gradient(180deg, var(--rim-hi), var(--rim) 50%, var(--rim-hi));
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+      }
+      .eb .cp {
+        position: absolute;
+        background: linear-gradient(180deg, var(--cap-hi), var(--cap) 45%, var(--cap-lo));
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+        transition: transform 0.06s;
+      }
+      .eb.l .fl {
+        right: 0;
+      }
+      .eb.r .fl {
+        left: 0;
+      }
+      .eb.l .cp {
+        border-radius: 45% 0 0 45% / 50% 0 0 50%;
+      }
+      .eb.r .cp {
+        border-radius: 0 45% 45% 0 / 0 50% 50% 0;
+      }
+      .eb.l.down .cp {
+        transform: translateX(3px);
+      }
+      .eb.r.down .cp {
+        transform: translateX(-3px);
+      }
+      .eb .id {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        font:
+          600 10px/1 system-ui,
+          sans-serif;
+        color: var(--muted);
+        pointer-events: none;
+      }
+      .eb.l .id {
+        right: calc(100% + 6px);
+      }
+      .eb.r .id {
+        left: calc(100% + 6px);
+      }
+      .hide-ids .id {
+        display: none;
+      }
+
+      /* ReSpeaker XVF3800 behind a smoked acrylic window; its LED ring shows through */
+      .mic {
+        position: absolute;
+        border-radius: 50%;
+        cursor: pointer;
+        background: radial-gradient(circle at 38% 30%, #34373c, #121316 55%, #08090a);
+        box-shadow:
+          inset 0 2px 6px rgba(0, 0, 0, 0.8),
+          0 0 0 2px rgba(0, 0, 0, 0.35),
+          0 1px 0 rgba(255, 255, 255, 0.15);
+      }
+      .mic::after {
+        /* glare on the acrylic */
+        content: "";
+        position: absolute;
+        inset: 8%;
+        border-radius: 50%;
+        background: linear-gradient(140deg, rgba(255, 255, 255, 0.14), transparent 40%);
+      }
+      .mic i {
+        position: absolute;
+        width: 7px;
+        height: 7px;
+        margin: -3.5px 0 0 -3.5px;
+        border-radius: 50%;
+        background: #18323a;
+        box-shadow: 0 0 2px #0e1d22;
+      }
+      .mic.listening i {
+        animation: led 1.2s linear infinite;
+      }
+      @keyframes led {
+        0% {
+          background: #7ff3ff;
+          box-shadow: 0 0 10px 3px rgba(90, 220, 255, 0.8);
+        }
+        40% {
+          background: #1f5866;
+          box-shadow: 0 0 4px rgba(90, 220, 255, 0.3);
+        }
+        100% {
+          background: #18323a;
+          box-shadow: 0 0 2px #0e1d22;
+        }
+      }
+
+      /* Dell SP3022 speakerphone, seen from the front through the header opening */
+      .spk {
+        position: absolute;
+        cursor: pointer;
+        border-radius: 14px / 50%;
+        background:
+          radial-gradient(circle, rgba(70, 74, 80, 0.38) 1.1px, transparent 1.5px) 0 0 / 5px 5px,
+          linear-gradient(180deg, #ffffff, #eeefef 40%, #d4d6d8);
+        box-shadow:
+          inset 0 1px 0 #fff,
+          inset 0 -3px 5px rgba(0, 0, 0, 0.14),
+          0 0 0 1.5px rgba(0, 0, 0, 0.28);
+      }
+      .spk b {
+        /* light bar along the bottom edge */
+        position: absolute;
+        left: 30%;
+        right: 30%;
+        bottom: 9%;
+        height: 3px;
+        border-radius: 2px;
+        background: #b9c3c7;
+        box-shadow: none;
+      }
+      .spk.listening b {
+        animation: bar 1.4s ease-in-out infinite;
+      }
+      @keyframes bar {
+        0%,
+        100% {
+          background: #2a6878;
+          box-shadow: 0 0 4px rgba(90, 220, 255, 0.3);
+        }
+        50% {
+          background: #7ff3ff;
+          box-shadow: 0 0 12px 3px rgba(90, 220, 255, 0.8);
+        }
+      }
+
+      /* SK100 set flush into a snug opening */
+      .slot {
+        position: absolute;
+        border-radius: 3px;
+        box-shadow:
+          inset 0 10px 16px rgba(0, 0, 0, 0.75),
+          inset 0 0 0 2px rgba(0, 0, 0, 0.45),
+          0 1px 0 rgba(255, 255, 255, 0.12);
+      }
+      .sbar-side {
+        position: absolute;
+        border-radius: 6px;
+        background: linear-gradient(90deg, #2a2c30, #141517);
+        box-shadow:
+          0 0 0 1px #0a0a0b,
+          inset 2px 0 3px rgba(255, 255, 255, 0.08);
+      }
+      .sbar {
+        position: absolute;
+        border-radius: 10px;
+        background:
+          radial-gradient(circle, rgba(0, 0, 0, 0.55) 1.3px, transparent 1.7px) center / 5px 5px,
+          linear-gradient(180deg, #3a3c41, #1c1d20 45%, #121315);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.14),
+          inset 0 -2px 4px rgba(0, 0, 0, 0.6),
+          0 0 0 1px #0a0a0b;
+      }
+
+      /* Pi camera: lens behind a small hole */
+      .vent {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(circle at 50% 40%, #050607 55%, #2b2e33);
+        box-shadow:
+          inset 0 3px 4px rgba(0, 0, 0, 0.85),
+          0 1px 0 rgba(255, 255, 255, 0.18);
+      }
+      .cam {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle at 50% 50%,
+          #0b1526 0 22%,
+          #04060a 34%,
+          #111216 62%,
+          #000 64%
+        );
+        box-shadow:
+          inset 0 1px 3px rgba(0, 0, 0, 0.9),
+          0 0 0 1.5px rgba(0, 0, 0, 0.35),
+          0 1px 0 rgba(255, 255, 255, 0.18);
+      }
+      .cam::after {
+        content: "";
+        position: absolute;
+        left: 30%;
+        top: 26%;
+        width: 18%;
+        height: 14%;
+        border-radius: 50%;
+        background: rgba(160, 200, 255, 0.55);
+        filter: blur(0.5px);
+      }
+
+      .view-label {
+        position: absolute;
+        font:
+          600 13px system-ui,
+          sans-serif;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .dims {
+        position: absolute;
+        left: 0;
+        top: 0;
+        overflow: visible;
+        pointer-events: none;
+      }
+      .dims text {
+        font:
+          600 13px system-ui,
+          sans-serif;
+        fill: var(--dim);
+      }
+      .dims .ln {
+        stroke: var(--dim);
+        stroke-width: 1.2;
+        fill: none;
+      }
+      .dims .ghost {
+        stroke: #2f6fd6;
+        stroke-width: 1.4;
+        stroke-dasharray: 6 4;
+        fill: none;
+      }
+      .dims .ghost-t {
+        fill: #2f6fd6;
+        font-size: 12px;
+      }
+
+      /* ---- Side panel ---- */
+      .side {
+        background: var(--panel);
+        border-left: 1px solid var(--line);
+        overflow: auto;
+        padding: 18px 18px 28px;
+      }
+      .side h1 {
+        font-size: 16px;
+        margin: 0 0 2px;
+      }
+      .side .sub {
+        color: var(--muted);
+        margin: 0 0 16px;
+      }
+      .side h2 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin: 16px 0 6px;
+      }
+      .seg {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .seg button {
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink);
+        font:
+          500 12px/1 system-ui,
+          sans-serif;
+        padding: 7px 9px;
+        border-radius: 7px;
+        cursor: pointer;
+      }
+      .seg button:hover {
+        border-color: #9aa2ad;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .seg.stack {
+        flex-direction: column;
+      }
+      .seg.stack button {
+        text-align: left;
+        padding: 8px 10px;
+      }
+      .note {
+        margin: 8px 0 0;
+        padding: 8px 10px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      dl.spec {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 4px 12px;
+        margin: 0;
+      }
+      dl.spec dt {
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      dl.spec dd {
+        margin: 0;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .warn {
+        color: #b0531a;
+      }
+      .assume {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 6px 0 0;
+        padding-left: 16px;
+      }
+      .assume li {
+        margin: 2px 0;
+      }
+      kbd {
+        display: inline-block;
+        padding: 0 4px;
+        border: 1px solid #b7bcc4;
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        background: #fff;
+        font:
+          11px ui-monospace,
+          monospace;
+      }
+      .links {
+        margin-top: 18px;
+        color: var(--muted);
+      }
+      .links a {
+        color: var(--accent);
+      }
+
+      @media (max-width: 760px) {
+        body {
+          grid-template-columns: 1fr;
+          grid-template-rows: 62vh 1fr;
+          overflow: auto;
+        }
+        .side {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="view" id="view">
+      <div class="stage" id="stage">
+        <div class="cabshape" id="cab"></div>
+        <div class="screen" id="screen"><iframe id="frame" title="Dashboard screen"></iframe></div>
+        <div id="parts"></div>
+        <div id="sideview"></div>
+        <svg class="dims" id="dims"></svg>
+      </div>
+      <div class="stage detail" id="detail" hidden></div>
+    </div>
+
+    <aside class="side">
+      <h1>Cabinet · speakerphone</h1>
+      <p class="sub">
+        A 24″ portrait monitor in a wood frame, drawn to scale: front view and right side. A Dell
+        SP3022 speakerphone in the header replaces the mic and soundbar.
+        <a href="cabinet.html">Original version</a>
+      </p>
+
+      <h2>Design</h2>
+      <p class="note" id="layoutNote"></p>
+
+      <h2>View</h2>
+      <div class="seg" data-opt="view">
+        <button data-v="cabinet">Cabinet</button><button data-v="header">Header detail</button>
+      </div>
+
+      <h2>Speakerphone</h2>
+      <div class="seg" data-opt="spk">
+        <button data-v="top">Top, camera beside</button
+        ><button data-v="bottom">Bottom, camera on top</button>
+      </div>
+      <p class="note" id="spkNote"></p>
+
+      <h2>Divider rail</h2>
+      <div class="seg" data-opt="rail">
+        <button data-v="on">Rail above the monitor</button><button data-v="off">No rail</button>
+      </div>
+      <p class="note" id="railNote"></p>
+
+      <h2>Wood</h2>
+      <div class="seg" data-opt="wood">
+        <button data-v="walnut">Walnut</button><button data-v="oak">Red oak</button
+        ><button data-v="maple">Maple</button>
+      </div>
+
+      <h2>Printed parts</h2>
+      <div class="seg" data-opt="trim">
+        <button data-v="black">Black</button><button data-v="gray">Gray</button
+        ><button data-v="white">White</button>
+      </div>
+      <p class="note">
+        The header panel and screen trim are 3D printed in one color. The panel fills the box from
+        under the top board down to the top of the screen, so it also forms the screen's top border.
+        The left trim snaps in over the monitor's thick bottom bezel (it's on the left in portrait),
+        and the right and bottom trims are matching 18 mm spacers, so the screen sits centered.
+      </p>
+
+      <h2>Seasonal topper</h2>
+      <div class="seg" data-opt="season">
+        <button data-v="none">None</button><button data-v="winter">Winter</button
+        ><button data-v="holiday">Holiday</button> <button data-v="halloween">Halloween</button
+        ><button data-v="fall">Fall</button><button data-v="spring">Spring</button>
+        <button data-v="summer">Summer</button>
+      </div>
+      <p class="note" id="seasonNote"></p>
+      <div class="pal" id="seasonPal"></div>
+
+      <h2>Overlay</h2>
+      <div class="seg" data-opt="dims">
+        <button data-v="on">Dimensions</button><button data-v="off">Clean</button>
+      </div>
+      <div class="seg" data-opt="mon" style="margin-top: 6px">
+        <button data-v="on">Monitor in</button
+        ><button data-v="off">Monitor out (see behind)</button>
+      </div>
+
+      <h2>Numbers</h2>
+      <dl class="spec" id="spec"></dl>
+
+      <h2>Cut list</h2>
+      <dl class="spec" id="cuts"></dl>
+      <p class="note">
+        Box: the sides run full height and the top and bottom fit between them, all cut from 1×4 red
+        oak (19 × 89 mm), so 19 mm shows on all four sides and the cabinet is one board deep.
+        Everything inside the box is printed: the header panel (from under the top board down to the
+        top of the screen, carrying the mic and camera) and the left, right and bottom trim. Wood
+        sizes are finished dimensions, before joinery allowances.
+      </p>
+
+      <h2>Assumptions to check</h2>
+      <ul class="assume">
+        <li>Panel: 24″ 16:9, active area 298.9 × 531.4 mm, run as 1080×1920 at 2× scale.</li>
+        <li>
+          Monitor bezels in portrait: about 18 mm on the left (its bottom bezel) and about 7 mm on
+          the other three sides, so the body is about 324 × 545 × 45 mm deep without its stand (blue
+          dashes). Measure yours: the thick bezel sets the trim width, and the body sets the depth.
+        </li>
+        <li>
+          Dell Pro 3 Desktop Speakerphone SP3022 (white): 226 × 58.3 × 71 mm (W × H × D), per Dell's
+          product page. It lies lengthwise in an opening in the header, front grille facing out; its
+          top controls sit under the box top, so it's driven by voice and software.
+        </li>
+        <li>
+          Its speaker and mics are assumed to work through the front grille. If yours fire mostly
+          upward, the opening needs a gap or grille above it.
+        </li>
+        <li>Pi Camera Module 3: a 25 × 24 mm board behind a lens hole, beside the speakerphone.</li>
+        <li>
+          Arcade buttons: 30 mm, white. The mounting hole is 30 mm, and the body reaches about 31 mm
+          behind the panel. Snap-ins are made for thin panels, so in wood either thin the wood from
+          the inside around each hole or use screw-nut buttons.
+        </li>
+      </ul>
+
+      <p class="links">
+        Click the buttons (front or side view) or press <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd
+        ><kbd>F</kbd> (L1–L4) and <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><kbd>;</kbd> (R1–R4). Click
+        the speakerphone to preview its light bar. <br /><a
+          href="playground.html?layout=portrait-bottom"
+          >Back to the layout playground</a
+        >
+      </p>
+    </aside>
+
+    <script>
+      /* =========================================================================
+   Physical model, in millimetres. K converts mm → CSS px so the panel's
+   298.9 mm width is exactly the screen's 540 px; the stage is then scaled.
+   ========================================================================= */
+      const PANEL = { w: 298.9, h: 531.4 }; // 24" 16:9 active area, portrait
+      // Monitor bezels in portrait: its ~18 mm bottom bezel ends up on the LEFT; the other three are thin.
+      const BEZEL = { l: 18, r: 7, t: 7, b: 7 };
+      const BODY = { w: PANEL.w + BEZEL.l + BEZEL.r, h: PANEL.h + BEZEL.t + BEZEL.b, d: 45 }; // without stand (check yours)
+      // Printed trim: an equal border on all four sides. The left piece snaps in over the thick bezel;
+      // the other three are matching spacers, so the screen sits centred in a symmetric opening.
+      const TRIM = BEZEL.l;
+      const WIN = { w: PANEL.w + 2 * TRIM, h: PANEL.h + 2 * TRIM }; // opening in the wood
+      const K = 540 / PANEL.w;
+      const SPK = { name: "Dell SP3022", w: 226, h: 58.3, d: 71 }; // white speakerphone: 8.89" × 2.29" × 2.79" (W × H × D)
+      const CAM = { w: 25, h: 24, hole: 11 }; // Pi Camera Module 3 board + visible lens hole
+      const BTN = { flange: 33, cap: 24, hole: 30, body: 31, rise: 10 }; // 30 mm arcade button: flange Ø, cap Ø, hole, body depth, how far it stands proud
+      // Everything wooden is cut from standard 1×4 red oak: actual 3/4" × 3-1/2" = 19 × 89 mm.
+      const LUMBER = {
+        name: "1×4 red oak",
+        t: 19,
+        w: 89,
+        lengths: [
+          [610, "2 ft"],
+          [914, "3 ft"],
+          [1219, "4 ft"],
+          [1829, "6 ft"],
+          [2438, "8 ft"],
+        ],
+        kerf: 3,
+      };
+      // Mount board and French cleat come from a wider board: 1×6 (5-1/2") or 1×8 (7-1/4"), also 19 mm thick.
+      const BACKSTOCK = { "1x6": { name: "1×6", w: 139.7 }, "1x8": { name: "1×8", w: 184.2 } };
+      const MOUNT_STOCK = BACKSTOCK["1x8"],
+        CLEAT_STOCK = BACKSTOCK["1x6"]; // mount board 1×8, cleat 1×6
+      const TRIM_T = 2; // printed trim thickness: it sits on the bezel
+      const FACE = TRIM_T; // glass sits back by the trim's thickness, so the trim's surface is flush with the face
+      // Monitor hangs on a VESA wall mount screwed to a board across the back. With the mount on, the monitor's
+      // front face is 51 mm from the surface it's mounted to.
+      let MOUNT = { gap: 51, t: LUMBER.t, h: BACKSTOCK["1x6"].w }; // glass → board face; the board laid flat (set in applySpk)
+      // French cleat across the back, just below the header: the cabinet half hangs on a wall half. Both live in a
+      // 19 mm recess behind the mount board, so the cabinet hangs flat against the wall.
+      let CLEAT = { t: LUMBER.t, h: 80 }; // one board ripped at 45° gives both halves; h = long face (set in applySpk)
+      const STILE = LUMBER.t; // box board thickness: 19 mm shows on all four sides
+      const PANEL_SET = 0; // printed header panel: flush with the box front (its lip covers the top bezel)
+      const HEAD_PAD = 12; // panel margin above and below the speakerphone
+      const SPK_GAP = 1; // clearance around it in the opening
+      // Box top + printed header panel, down to the top of the screen. The panel takes the place of the
+      // top trim strip too, so the mic's lower margin and the screen border are one and the same.
+      let HEADER = STILE + HEAD_PAD + SPK.h + HEAD_PAD;
+      // Printed header panel in 3 pieces: a centre piece holding the speakerphone, and a left and right piece
+      // (the camera sits centred in the right one), so each mount can be designed on its own.
+      let HP = { mid: SPK.w + 2 * 8, side: (WIN.w - (SPK.w + 2 * 8)) / 2 };
+      let CAM_DX = HP.mid / 2 + HP.side / 2; // camera centre, right of the speakerphone centre
+      // Ventilation, all Ø 30 like the arcade-button holes (one hole saw). Air in: 4 through the bottom board, either side of
+      // the Pi's mount. Air out: 1 in each side at the top of the monitor chamber, and 2 through the top board, which are
+      // also the topper mounts (a printed vent sleeve in each hole takes the topper's hollow twist-lock peg).
+      const VENT = { d: BTN.hole, side: BTN.hole, bot: [-125, -70, 70, 125] };
+      // Raspberry Pi 4, standing on its edge in a printed mount screwed to the bottom board, behind the monitor.
+      // GPIO edge down in the mount; the USB-C/micro-HDMI edge faces up and the USB/Ethernet end faces sideways.
+      const PI4 = { w: 85, h: 56, pcb: 1.4, comp: 17, back: 8, base: 4 }; // board, parts height, gap to the wall, mount floor
+      // Power: one cord in. A slim 3-outlet tap (outlets facing down) hangs in a printed cradle screwed up into the bottom
+      // edge of the mount board; its cord leaves through a notch in the back edge of the bottom board.
+      // Plugged in: the monitor's AC cord and the Pi's official USB-C supply (the speakerphone and camera run off the Pi).
+      const TAP = { w: 130, h: 42, d: 30, notch: 12, notchDx: 97 };
+      const BED = 256,
+        BED_EDGE = 3; // printer bed is 256 × 256 mm; keep 3 mm clear of each edge
+      // Does an L × w part fit on the bed? Tries every angle, so long thin strips can lie on the diagonal.
+      function bedFit(L, w) {
+        const s = BED - 2 * BED_EDGE;
+        for (let a = 0; a <= 45; a += 0.5) {
+          const r = (a * Math.PI) / 180,
+            c = Math.cos(r),
+            n = Math.sin(r);
+          if (L * c + w * n <= s && L * n + w * c <= s) return { ok: true, angle: a };
+        }
+        return { ok: false };
+      }
+      // Fewest equal pieces an L × w strip needs to fit the bed.
+      function bedSplit(L, w) {
+        let n = 1;
+        while (!bedFit(L / n, w).ok && n < 20) n++;
+        return { n, len: L / n, angle: bedFit(L / n, w).angle };
+      }
+      let MIC_Y = STILE + HEAD_PAD + SPK.h / 2; // camera centre, from the top of the box
+      // Where the speakerphone goes: 'top' = centred in the header with the camera beside it;
+      // 'bottom' = centred in a printed footer panel under the screen, with the camera alone in a short header.
+      const FOOT_P = HEAD_PAD + SPK.h + HEAD_PAD; // footer panel height (bottom layout)
+      const FP = { mid: SPK.w + 2 * 8, side: (WIN.w - (SPK.w + 2 * 8)) / 2 }; // footer panel pieces
+      const BOT = () => opt.spk === "bottom";
+      // Divider rail (top layout): a third 1×4 across the box between the speakerphone and the monitor.
+      // The speakerphone compartment sits above it; a printed top trim strip comes back below it.
+      const RAIL_PAD = 10; // speakerphone compartment margin above and below
+      let RAIL = false,
+        PANEL_BOT = HEADER; // PANEL_BOT: bottom of the printed header panel
+      function applySpk() {
+        MOUNT = { gap: 51, t: LUMBER.t, h: MOUNT_STOCK.w };
+        CLEAT = { t: LUMBER.t, h: Math.round((CLEAT_STOCK.w + LUMBER.t) / 2) };
+        if (BOT()) {
+          HEADER = STILE + HEAD_PAD + CAM.h + HEAD_PAD;
+          HP = { mid: 80, side: (WIN.w - 80) / 2 };
+          CAM_DX = 0;
+          MIC_Y = STILE + HEAD_PAD + CAM.h / 2;
+          RAIL = false;
+          PANEL_BOT = HEADER;
+        } else if (opt.rail === "on") {
+          const comp = RAIL_PAD + SPK.h + RAIL_PAD;
+          HEADER = STILE + comp + STILE + TRIM; // top board + compartment + rail + top trim → top of the glass
+          HP = { mid: SPK.w + 2 * 8, side: (WIN.w - (SPK.w + 2 * 8)) / 2 };
+          CAM_DX = HP.mid / 2 + HP.side / 2;
+          MIC_Y = STILE + comp / 2;
+          RAIL = true;
+          PANEL_BOT = STILE + comp;
+        } else {
+          HEADER = STILE + HEAD_PAD + SPK.h + HEAD_PAD;
+          HP = { mid: SPK.w + 2 * 8, side: (WIN.w - (SPK.w + 2 * 8)) / 2 };
+          CAM_DX = HP.mid / 2 + HP.side / 2;
+          MIC_Y = STILE + HEAD_PAD + SPK.h / 2;
+          RAIL = false;
+          PANEL_BOT = HEADER;
+        }
+      }
+      const CAPCOL = {
+        cap: "#e9e6df",
+        hi: "#ffffff",
+        lo: "#a8a49b",
+        rim: "#d6d2c8",
+        rimHi: "#f4f1ea",
+      }; // white buttons
+      const WOODS = {
+        walnut: {
+          base: "#5e3d27",
+          tones: ["#6a4630", "#553620", "#71492f", "#4d301c"],
+          grain: 0.55,
+        },
+        oak: { base: "#b47a56", tones: ["#bf865f", "#a86d4b", "#c58f69", "#9c6444"], grain: 0.42 }, // red oak
+        maple: {
+          base: "#d8b88a",
+          tones: ["#dfc093", "#ceae80", "#e2c59b", "#c8a676"],
+          grain: 0.28,
+        },
+      };
+      const NOTE =
+        "Four white 30 mm arcade buttons on each side edge, low, pressed from the sides, so the face stays clean and the stiles are only 19 mm (1×4 stock). " +
+        "A Dell SP3022 speakerphone (speaker + mics in one) sits in a printed panel, either in the header with the camera beside it or below the screen with the camera alone at the top; there is no soundbar or shelf, so the box ends at its bottom board. " +
+        "A 19 mm stile leaves no room for a button body beside the monitor, so the buttons sit just behind it, inside the 89 mm depth of a 1×4.";
+
+      const opt = Object.assign(
+        {
+          season: "none",
+          trim: "black",
+          wood: "oak",
+          dims: "on",
+          spk: "top",
+          view: "cabinet",
+          rail: "on",
+          mon: "on",
+        },
+        Object.fromEntries(new URLSearchParams(location.search)),
+      );
+      if (!["black", "gray", "white"].includes(opt.trim)) opt.trim = "black";
+      if (!["top", "bottom"].includes(opt.spk)) opt.spk = "top";
+      if (!["cabinet", "header"].includes(opt.view)) opt.view = "cabinet";
+      if (!["on", "off"].includes(opt.rail)) opt.rail = "on";
+      if (!["on", "off"].includes(opt.mon)) opt.mon = "on";
+      if (
+        !(
+          opt.season in
+          { none: 1, winter: 1, holiday: 1, halloween: 1, fall: 1, spring: 1, summer: 1 }
+        )
+      )
+        opt.season = "none";
+
+      /* ---- Seasonal toppers: 3D-printed pieces on two mounts on top of the frame ----
+   Each piece sits on the top and can hang down over the face of the header, clear of the mic and camera.
+   A season is a left + right pair printed in at most 4 filament colours.
+   Coordinates: mm, local to the mount; y = 0 is the frame top, negative = above, positive = down the face. */
+      const MOUNT_IN = 55; // mounts, measured in from each end
+      const TOPPER_T = 5; // piece thickness (front to back); the part on the face sits this proud
+      const FOOT_D = 66; // foot that rests on the top, back over the vent hole, with the twist-lock peg
+      const mountsX = (W) => ({ l: MOUNT_IN, r: W - MOUNT_IN });
+
+      const SEASONS = {
+        none: null,
+        winter: {
+          name: "Winter",
+          pal: {
+            white: ["White", "#f2f4f7"],
+            ice: ["Ice blue", "#8cc8ee"],
+            navy: ["Navy", "#1d3461"],
+            orange: ["Orange", "#ee7a1f"],
+          },
+          note: "Snow drifts over both top corners with icicles hanging down the face. A snowman stands on the left; pines stand on the right, with a snowflake hanging below.",
+        },
+        holiday: {
+          name: "Holiday",
+          pal: {
+            red: ["Red", "#c8102e"],
+            green: ["Green", "#1e7b3c"],
+            gold: ["Gold", "#f2c230"],
+            white: ["White", "#f2f4f7"],
+          },
+          note: "A tree on the left with a garland swag across the face to a bow. Presents on the right, with holly and a hanging ornament.",
+        },
+        halloween: {
+          name: "Halloween",
+          pal: {
+            orange: ["Orange", "#f07c1e"],
+            black: ["Black", "#1b181f"],
+            purple: ["Purple", "#6b3fa0"],
+            green: ["Green", "#4c8a2a"],
+          },
+          note: "A jack-o'-lantern on the left over a corner web with a dangling spider. A tombstone and pumpkin on the right, with bats hanging upside down from the edge.",
+        },
+        fall: {
+          name: "Fall",
+          pal: {
+            red: ["Brick red", "#b8321f"],
+            orange: ["Orange", "#e8781f"],
+            gold: ["Gold", "#f2b632"],
+            brown: ["Brown", "#6b3e1f"],
+          },
+          note: "A turkey on the left and acorns on the right, each with a vine of autumn leaves trailing along the top and down the corner.",
+        },
+        spring: {
+          name: "Spring",
+          pal: {
+            pink: ["Pink", "#f48fb1"],
+            yellow: ["Yellow", "#f9d648"],
+            green: ["Green", "#5aa33c"],
+            white: ["White", "#f2f4f7"],
+          },
+          note: "Tulips on the left with a flowering vine dangling down the face. A bunny peeks over the top on the right, paws hooked over the edge.",
+        },
+        summer: {
+          name: "Summer",
+          pal: {
+            red: ["Red", "#c62828"],
+            white: ["White", "#f2f4f7"],
+            blue: ["Blue", "#1e3a8a"],
+            yellow: ["Yellow", "#f9c80e"],
+          },
+          note: "A star on the left and a flag and firework on the right, with red, white and blue bunting draped across the face from both.",
+        },
+      };
+
+      // Each piece: { m: 'l'|'r', svg }. Size is measured from the drawing.
+      function topperPieces(key) {
+        const S = SEASONS[key];
+        if (!S) return [];
+        const c = (k) => S.pal[k][1];
+        const f = (n) => (+n).toFixed(1);
+        const E = 'stroke="rgba(0,0,0,.28)" stroke-width=".5"';
+        const circ = (x, y, r, k) =>
+          `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${c(k)}" ${E}/>`;
+        const ell = (x, y, rx, ry, k, rot = 0) =>
+          `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${c(k)}" ${E} transform="rotate(${f(rot)} ${f(x)} ${f(y)})"/>`;
+        const rect = (x, y, w, h, k, rx = 0) =>
+          `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${rx}" fill="${c(k)}" ${E}/>`;
+        const path = (d, k) => `<path d="${d}" fill="${c(k)}" ${E}/>`;
+        const line = (d, k, w) =>
+          `<path d="${d}" stroke="rgba(0,0,0,.28)" stroke-width="${w + 0.8}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${c(k)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+        const star = (x, y, r, k, ri = 0.42) => {
+          let p = "";
+          for (let i = 0; i < 10; i++) {
+            const t = -Math.PI / 2 + (i * Math.PI) / 5,
+              rr = i % 2 ? r * ri : r;
+            p += `${i ? "L" : "M"}${f(x + Math.cos(t) * rr)},${f(y + Math.sin(t) * rr)} `;
+          }
+          return path(p + "Z", k);
+        };
+        const maple = (x, y, s, rot, k) => {
+          let p = "";
+          for (let i = 0; i < 10; i++) {
+            const t = -Math.PI / 2 + (i * Math.PI) / 5,
+              r = i % 2 ? s * 0.42 : s * (i === 0 ? 1 : i === 4 || i === 6 ? 0.7 : 0.9);
+            p += `${i ? "L" : "M"}${f(Math.cos(t) * r)},${f(Math.sin(t) * r)} `;
+          }
+          return `<g transform="translate(${f(x)},${f(y)}) rotate(${f(rot)})">${path(p + "Z", k)}</g>`;
+        };
+        // Point on a quadratic sag between (x0,y0) and (x1,y1)
+        const sagAt = (x0, y0, x1, y1, sag, t) => [
+          x0 + (x1 - x0) * t,
+          y0 + (y1 - y0) * t + sag * 4 * t * (1 - t),
+        ];
+        const sagPath = (x0, y0, x1, y1, sag) =>
+          `M${f(x0)},${f(y0)} Q${f((x0 + x1) / 2)},${f((y0 + y1) / 2 + sag * 2)} ${f(x1)},${f(y1)}`;
+        // Snow drift over the top edge, with icicles
+        const drift = (x0, x1, ices) => {
+          let d = `M${f(x0)},6`;
+          for (let x = x0; x <= x1; x += 3)
+            d += ` L${f(x)},${f(-5 - 2.5 * Math.sin(x / 7) - 1.5 * Math.sin(x / 3.1))}`;
+          for (let x = x1; x >= x0; x -= 3)
+            d += ` L${f(x)},${f(6 + 3 * Math.sin(x / 5 + 1) + (Math.abs(x - x0) < 4 || Math.abs(x - x1) < 4 ? -2 : 0))}`;
+          return (
+            ices
+              .map(([x, L]) =>
+                path(`M${f(x - 2.4)},6 L${f(x + 2.4)},6 L${f(x + 0.3)},${f(6 + L)} Z`, "ice"),
+              )
+              .join("") + path(d + " Z", "white")
+          );
+        };
+        const pumpkin = (x, w, h, face) => {
+          let s = [
+            [-0.3, 0.2],
+            [0.3, 0.2],
+            [-0.16, 0.26],
+            [0.16, 0.26],
+            [0, 0.24],
+          ]
+            .map(([o, rx]) => ell(x + o * w, -h / 2, rx * w, h / 2, "orange"))
+            .join("");
+          s += path(
+            `M${f(x - 2)},${f(-h + 2)} C${f(x - 2)},${f(-h - 5)} ${f(x + 2)},${f(-h - 8)} ${f(x + 6)},${f(-h - 8)} L${f(x + 6)},${f(-h - 5)} C${f(x + 3)},${f(-h - 5)} ${f(x + 2)},${f(-h - 1)} ${f(x + 2)},${f(-h + 2)} Z`,
+            "green",
+          );
+          if (face) {
+            const y = -h / 2,
+              e = w * 0.1,
+              ey = y - h * 0.1;
+            s += path(
+              `M${f(x - w * 0.2 - e)},${f(ey + e)} L${f(x - w * 0.2)},${f(ey - e)} L${f(x - w * 0.2 + e)},${f(ey + e)} Z M${f(x + w * 0.2 - e)},${f(ey + e)} L${f(x + w * 0.2)},${f(ey - e)} L${f(x + w * 0.2 + e)},${f(ey + e)} Z ` +
+                `M${f(x - w * 0.28)},${f(y + h * 0.1)} L${f(x - w * 0.14)},${f(y + h * 0.18)} L${f(x - w * 0.07)},${f(y + h * 0.11)} L${f(x)},${f(y + h * 0.2)} L${f(x + w * 0.07)},${f(y + h * 0.11)} L${f(x + w * 0.14)},${f(y + h * 0.18)} L${f(x + w * 0.28)},${f(y + h * 0.1)} L${f(x + w * 0.18)},${f(y + h * 0.3)} L${f(x - w * 0.18)},${f(y + h * 0.3)} Z`,
+              "black",
+            );
+          }
+          return s;
+        };
+        const leafVine = (pts, ks, every = 1) => {
+          let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+          for (let i = 1; i < pts.length; i++) d += ` L${f(pts[i][0])},${f(pts[i][1])}`;
+          let s = line(d, "brown", 2.2);
+          pts.forEach(([x, y], i) => {
+            if (i % every === 0)
+              s += maple(
+                x + (i % 2 ? 3 : -3),
+                y + 2,
+                8 + (i % 3),
+                ((i * 47) % 360) - 180,
+                ks[i % ks.length],
+              );
+          });
+          return s;
+        };
+
+        // ---- Scenes that grow down into the header, beside the mic and camera ----
+        // Local frame: left mount at x = 0 (frame edge at -MOUNT_IN), right mount at x = 0 (frame edge at +MOUNT_IN).
+        // Keep-outs: the mic (r 49.5 + margin) and the camera (hole + margin); everything stays above y = 122.
+        const rod = (x, y0, y1, k, w = 1.8) => line(`M${f(x)},${f(y0)} L${f(x)},${f(y1)}`, k, w);
+        const flakeAt = (x, y, r, k) => {
+          let d = "";
+          for (let i = 0; i < 6; i++) {
+            const t = (i * Math.PI) / 3 + Math.PI / 6,
+              bx = x + Math.cos(t) * r * 0.55,
+              by = y + Math.sin(t) * r * 0.55;
+            d += `M${f(x)},${f(y)} L${f(x + Math.cos(t) * r)},${f(y + Math.sin(t) * r)} `;
+            for (const sg of [1, -1]) {
+              const u = t + sg * 0.75;
+              d += `M${f(bx)},${f(by)} L${f(bx + Math.cos(u) * r * 0.38)},${f(by + Math.sin(u) * r * 0.38)} `;
+            }
+          }
+          return line(d, k, 2.4);
+        };
+        const pine = (x, yb, h, ws = 1, k = "navy", tip = "white") =>
+          [0, 1, 2, 3]
+            .map((i) => {
+              const tp = yb - h + i * h * 0.2,
+                bt = tp + h * 0.34,
+                w = h * (0.13 + i * 0.07) * ws;
+              return (
+                path(`M${f(x)},${f(tp)} L${f(x + w)},${f(bt)} L${f(x - w)},${f(bt)} Z`, k) +
+                path(
+                  `M${f(x)},${f(tp)} L${f(x + w * 0.42)},${f(tp + h * 0.14)} L${f(x)},${f(tp + h * 0.1)} L${f(x - w * 0.42)},${f(tp + h * 0.14)} Z`,
+                  tip,
+                )
+              );
+            })
+            .join("") + rect(x - 2.5, yb - 4, 5, 4, k);
+        const ground = (x0, x1, k, y = 110) =>
+          path(
+            `M${f(x0)},122 L${f(x0)},${f(y + 2)} ${[...Array(9)].map((_, i) => `Q${f(x0 + ((i + 0.5) * (x1 - x0)) / 9)},${f(y - 4 + (i % 2) * 3)} ${f(x0 + ((i + 1) * (x1 - x0)) / 9)},${f(y + 1 + (i % 3))}`).join(" ")} L${f(x1)},122 Z`,
+            k,
+          );
+        const at = (x, y, svg) => `<g transform="translate(${f(x)},${f(y)})">${svg}</g>`;
+        const fallPumpkin = (x, yb, w, h, k = "orange", stem = "brown") =>
+          at(
+            x,
+            yb,
+            [
+              [-0.3, 0.2],
+              [0.3, 0.2],
+              [-0.16, 0.26],
+              [0.16, 0.26],
+              [0, 0.24],
+            ]
+              .map(([o, rx]) => ell(o * w, -h / 2, rx * w, h / 2, k))
+              .join("") + rect(-1.5, -h - 5, 3, 6, stem, 1),
+          );
+        const stocking = (x, y) =>
+          at(
+            x,
+            y,
+            path(
+              "M-6,6 L8,6 L8,30 Q8,40 -2,40 L-14,40 Q-20,40 -20,34 Q-20,28 -12,28 L-6,28 Z",
+              "red",
+            ) +
+              rect(-8, 0, 18, 7, "white", 2) +
+              rod(1, -3, 0, "gold", 1.2),
+          );
+        const ball = (x, y, r, k, band) =>
+          circ(x, y, r, k) +
+          (band
+            ? path(
+                `M${f(x - r)},${f(y)} Q${f(x)},${f(y - r * 0.35)} ${f(x + r)},${f(y)} Q${f(x)},${f(y + r * 0.35)} ${f(x - r)},${f(y)} Z`,
+                band,
+              )
+            : "") +
+          rect(x - 2.5, y - r - 3, 5, 4, "gold", 1);
+        const flyBat = (x, y, s, k = "black") =>
+          `<path transform="translate(${f(x)},${f(y)}) scale(${s})" fill="${c(k)}" ${E} d="M0,-3 L-1.6,-6.5 L-2.4,-2.6 C-6,-6 -12,-8.5 -20,-7 C-17,-4.5 -16.5,-1.5 -17,1.5 C-14.5,-.5 -11.5,-.5 -9.5,2.5 C-8,.2 -5.5,0 -3.6,2 C-2.6,4 -1,4.5 0,6 C1,4.5 2.6,4 3.6,2 C5.5,0 8,.2 9.5,2.5 C11.5,-.5 14.5,-.5 17,1.5 C16.5,-1.5 17,-4.5 20,-7 C12,-8.5 6,-6 2.4,-2.6 L1.6,-6.5 Z"/>`;
+        const spider = (sx, sy) => {
+          let legs = "";
+          for (const sg of [1, -1])
+            for (let i = 0; i < 4; i++) {
+              const t = ((-35 + i * 22) * Math.PI) / 180;
+              legs += `M${sx},${sy} q${f(sg * Math.cos(t) * 5)},${f(Math.sin(t) * 5 - 3)} ${f(sg * Math.cos(t) * 9)},${f(Math.sin(t) * 9 + 2)} `;
+            }
+          return (
+            line(legs, "black", 1.2) +
+            ell(sx, sy + 1, 4.2, 5.2, "black") +
+            circ(sx, sy - 4.5, 3, "black") +
+            circ(sx - 1.1, sy - 4.8, 0.8, "purple") +
+            circ(sx + 1.1, sy - 4.8, 0.8, "purple")
+          );
+        };
+        const flower = (x, y, s, k) =>
+          [0, 72, 144, 216, 288]
+            .map(
+              (t) =>
+                `<ellipse cx="${f(x)}" cy="${f(y - s * 0.55)}" rx="${f(s * 0.38)}" ry="${f(s * 0.58)}" fill="${c(k)}" ${E} transform="rotate(${t} ${f(x)} ${f(y)})"/>`,
+            )
+            .join("") + circ(x, y, s * 0.25, "yellow");
+        const egg = (x, y, s, k, band) =>
+          at(
+            x,
+            y,
+            `<path d="M0,${-15 * s} C${6 * s},${-15 * s} ${6.5 * s},${-3 * s} ${5.5 * s},${-1.5 * s} C${4 * s},${0.5 * s} ${-4 * s},${0.5 * s} ${-5.5 * s},${-1.5 * s} C${-6.5 * s},${-3 * s} ${-6 * s},${-15 * s} 0,${-15 * s} Z" fill="${c(k)}" ${E}/>` +
+              (band
+                ? `<path d="M${-6 * s},${-7 * s} L${-3 * s},${-9 * s} L0,${-7 * s} L${3 * s},${-9 * s} L${6 * s},${-7 * s} L${6 * s},${-5 * s} L${3 * s},${-7 * s} L0,${-5 * s} L${-3 * s},${-7 * s} L${-6 * s},${-5 * s} Z" fill="${c(band)}"/>`
+                : ""),
+          );
+        const burst = (x, y, r, k, core) => {
+          let d = "";
+          for (let i = 0; i < 14; i++) {
+            const t = (i * Math.PI) / 7;
+            d += `M${f(x + Math.cos(t) * r * 0.3)},${f(y + Math.sin(t) * r * 0.3)} L${f(x + Math.cos(t) * r)},${f(y + Math.sin(t) * r)} `;
+          }
+          return line(d, k, 2.2) + circ(x, y, r * 0.24, core || k);
+        };
+
+        // ---- Hanging panels: each piece carries a solid panel down over the header ----
+        // The panel is the season's background colour; the art is printed on it. It curves around the mic
+        // (a ring of wood shows) and has a hole for the camera. Local frame: x = 0 at the mount.
+        const FW = WIN.w + 2 * STILE,
+          micX = FW / 2,
+          micY = MIC_Y,
+          camX = micX + CAM_DX;
+        const PB = PANEL_BOT - 5,
+          DY = PB - 116; // panel bottom; scenes were drawn for a bottom at 116
+        const KX = SPK.w / 2 + 8,
+          KY = SPK.h / 2 + 8,
+          KR = 16; // keep-out around the speakerphone: half sizes, corner radius
+        const mL = micX - MOUNT_IN,
+          mR = micX - (FW - MOUNT_IN),
+          cR = camX - (FW - MOUNT_IN),
+          camHole = CAM.hole / 2 + 5;
+        const edgePts = (x0, x1, kind) => {
+          // decorative bottom edge from x0 to x1
+          const n = Math.max(4, Math.round(Math.abs(x1 - x0) / 9)),
+            pts = [];
+          for (let i = 0; i <= n * 4; i++) {
+            const t = i / (n * 4),
+              x = x0 + (x1 - x0) * t,
+              ph = (i % 4) / 4;
+            let y = PB;
+            if (kind === "snow")
+              y = PB + 2.5 * Math.sin(t * n * Math.PI) + 1.5 * Math.sin(t * n * 2.3);
+            if (kind === "scallop") y = PB + 5 * Math.sin(ph * Math.PI);
+            if (kind === "grass") y = PB + (i % 2 ? 5 : -1);
+            if (kind === "zig") y = PB + (i % 4 === 2 ? 5 : i % 4 === 0 ? 0 : 2.5);
+            if (kind === "wave") y = PB + 3 * Math.sin(t * n * Math.PI * 1.5);
+            pts.push(`L${f(x)},${f(Math.min(y, 122 + DY))}`);
+          }
+          return pts.join(" ");
+        };
+        const panelD = (side, kind) => {
+          if (BOT()) {
+            const xm = side === "l" ? mL : mR,
+              xe = side === "l" ? -MOUNT_IN : MOUNT_IN;
+            return `M${xe},0 L${f(xm)},0 L${f(xm)},${f(PB)} ${edgePts(xm, xe, kind)} Z`;
+          }
+          // Top edges run to the centre line, so the two panels meet above the speakerphone; then each steps
+          // around its keep-out and down to the panel bottom.
+          const yT = micY - KY;
+          if (side === "l") {
+            const xk = mL - KX;
+            return `M${-MOUNT_IN},0 L${f(mL)},0 L${f(mL)},${f(yT)} L${f(xk + KR)},${f(yT)} Q${f(xk)},${f(yT)} ${f(xk)},${f(yT + KR)} L${f(xk)},${f(PB)} ${edgePts(xk, -MOUNT_IN, kind)} Z`;
+          }
+          const xk = mR + KX,
+            r = camHole;
+          return (
+            `M${MOUNT_IN},0 L${f(mR)},0 L${f(mR)},${f(yT)} L${f(xk - KR)},${f(yT)} Q${f(xk)},${f(yT)} ${f(xk)},${f(yT + KR)} L${f(xk)},${f(PB)} ${edgePts(xk, MOUNT_IN, kind)} Z ` +
+            `M${f(cR - r)},${f(micY)} a${r},${r} 0 1 0 ${2 * r},0 a${r},${r} 0 1 0 ${-2 * r},0 Z`
+          );
+        };
+        const panel = (side, bg, kind, scene) => {
+          const d = panelD(side, kind),
+            id = `tp-${key}-${side}`;
+          return (
+            `<clipPath id="${id}"><path d="${d}" clip-rule="evenodd"/></clipPath>` +
+            `<path d="${d}" fill="${c(bg)}" fill-rule="evenodd" stroke="rgba(0,0,0,.35)" stroke-width=".7"/>` +
+            `<g clip-path="url(#${id})"><g transform="translate(0,${f(DY)})">${scene}</g>` +
+            (side === "r" || BOT()
+              ? `<circle cx="${f(cR)}" cy="${f(micY)}" r="${f(camHole + 5)}" fill="${c(bg)}"/>`
+              : "") +
+            `</g>`
+          );
+        };
+        const hill = (x0, x1, y, k, amp = 6) =>
+          path(
+            `M${f(x0)},124 L${f(x0)},${f(y + amp * 0.4)} Q${f(x0 + (x1 - x0) * 0.25)},${f(y - amp)} ${f(x0 + (x1 - x0) * 0.5)},${f(y)} Q${f(x0 + (x1 - x0) * 0.75)},${f(y + amp)} ${f(x1)},${f(y - amp * 0.3)} L${f(x1)},124 Z`,
+            k,
+          );
+        const band = (rows) => rows.map(([y, h, k]) => rect(-80, y, 160, h, k)).join("");
+        const moon = (x, y, r, k, bg) =>
+          circ(x, y, r, k) + (bg ? circ(x + r * 0.45, y - r * 0.25, r * 0.85, bg) : "");
+        const tree = (x, yb, h, k) =>
+          line(
+            `M${x},${yb} L${x},${yb - h} M${x},${yb - h * 0.55} L${x - h * 0.35},${yb - h * 0.85} M${x},${yb - h * 0.7} L${x + h * 0.3},${yb - h * 1.02} M${x - h * 0.18},${yb - h * 0.72} L${x - h * 0.3},${yb - h * 0.72} M${x},${yb - h * 0.35} L${x + h * 0.28},${yb - h * 0.52}`,
+            k,
+            2.4,
+          );
+        const dots = (pts, k, r = 1.3) => pts.map(([x, y]) => circ(x, y, r, k)).join("");
+
+        const grow = (list) =>
+          list.map((p) => {
+            const x = EXTRA[p.m] || { back: "", front: "" };
+            return { ...p, svg: x.back + p.svg + x.front };
+          });
+        const EXTRA = (() => {
+          if (key === "winter")
+            return {
+              l: {
+                back: panel(
+                  "l",
+                  "navy",
+                  "snow",
+                  moon(58, 30, 10, "white", "navy") +
+                    dots(
+                      [
+                        [-40, 46],
+                        [-20, 58],
+                        [8, 40],
+                        [30, 64],
+                        [52, 80],
+                        [-8, 82],
+                        [-44, 74],
+                        [24, 90],
+                      ],
+                      "white",
+                      1.4,
+                    ) +
+                    flakeAt(-26, 40, 6, "white") +
+                    flakeAt(28, 46, 5, "ice") +
+                    flakeAt(60, 60, 4, "white") +
+                    hill(-60, 90, 100, "white", 7) +
+                    pine(-34, 108, 40, 0.7, "ice", "white") +
+                    pine(-12, 104, 28, 0.7, "ice", "white") +
+                    pine(40, 104, 24, 0.7, "ice", "white"),
+                ),
+                front: "",
+              },
+              r: {
+                back: panel(
+                  "r",
+                  "navy",
+                  "snow",
+                  dots(
+                    [
+                      [-70, 30],
+                      [-40, 92],
+                      [0, 30],
+                      [-14, 72],
+                      [44, 74],
+                      [-80, 92],
+                      [14, 96],
+                    ],
+                    "white",
+                    1.4,
+                  ) +
+                    flakeAt(-74, 34, 5, "white") +
+                    flakeAt(-26, 34, 5, "ice") +
+                    flakeAt(-4, 64, 4, "white") +
+                    hill(-100, 60, 102, "white", 6) +
+                    at(
+                      32,
+                      108,
+                      circ(0, -12, 12, "white") +
+                        circ(0, -30, 8.5, "white") +
+                        circ(0, -44, 6.5, "white") +
+                        rect(-9, -52, 18, 3, "ice", 1) +
+                        rect(-6, -62, 12, 10, "ice", 1.5) +
+                        circ(-2.3, -46, 1, "navy") +
+                        circ(2.3, -46, 1, "navy") +
+                        path("M0,-44.5 L8,-43 L0,-42 Z", "orange") +
+                        rect(-8.5, -39, 17, 3.5, "orange", 1.5) +
+                        circ(0, -30, 1.1, "navy") +
+                        circ(0, -25, 1.1, "navy"),
+                    ),
+                ),
+                front: "",
+              },
+            };
+          if (key === "holiday")
+            return {
+              l: {
+                back: panel(
+                  "l",
+                  "white",
+                  "scallop",
+                  band([
+                    [104, 4, "red"],
+                    [108, 2, "gold"],
+                    [110, 14, "green"],
+                  ]) +
+                    at(
+                      -30,
+                      28,
+                      path(
+                        "M-6,6 L8,6 L8,30 Q8,40 -2,40 L-14,40 Q-20,40 -20,34 Q-20,28 -12,28 L-6,28 Z",
+                        "red",
+                      ) + rect(-8, 0, 18, 7, "green", 2),
+                    ) +
+                    at(
+                      2,
+                      34,
+                      path(
+                        "M-6,6 L8,6 L8,30 Q8,40 -2,40 L-14,40 Q-20,40 -20,34 Q-20,28 -12,28 L-6,28 Z",
+                        "green",
+                      ) + rect(-8, 0, 18, 7, "red", 2),
+                    ) +
+                    ball(34, 66, 9, "red", "gold") +
+                    ball(60, 46, 6, "gold") +
+                    ball(-38, 88, 7, "gold", "red") +
+                    star(14, 90, 7, "gold") +
+                    star(56, 84, 5, "red") +
+                    star(-48, 22, 4, "gold"),
+                ),
+                front: "",
+              },
+              r: {
+                back: panel(
+                  "r",
+                  "white",
+                  "scallop",
+                  band([
+                    [104, 4, "red"],
+                    [108, 2, "gold"],
+                    [110, 14, "green"],
+                  ]) +
+                    `<circle cx="-12" cy="80" r="15" fill="none" stroke="${c("green")}" stroke-width="7"/>` +
+                    dots(
+                      [
+                        [-24, 72],
+                        [-2, 70],
+                        [-4, 92],
+                        [-22, 90],
+                        [-12, 65],
+                        [-12, 95],
+                        [3, 81],
+                        [-27, 81],
+                      ],
+                      "red",
+                      1.6,
+                    ) +
+                    path(
+                      "M-12,66 C-18,58 -26,60 -22,66 C-20,69 -15,68 -12,66 Z M-12,66 C-6,58 2,60 -2,66 C-4,69 -9,68 -12,66 Z",
+                      "gold",
+                    ) +
+                    line("M26,98 L26,74 Q26,64 18,64 Q12,64 12,70", "white", 4.5) +
+                    line(
+                      "M26,96 L26,92 M26,86 L26,82 M26,76 L26,73 M21,64.3 L18,64",
+                      "red",
+                      4.5,
+                    ).replace(/stroke-linecap="round"/g, 'stroke-linecap="butt"') +
+                    star(-74, 26, 5, "gold") +
+                    star(-34, 30, 4, "gold") +
+                    star(4, 40, 5, "gold") +
+                    star(-70, 92, 6, "red"),
+                ),
+                front: "",
+              },
+            };
+          if (key === "halloween")
+            return {
+              l: {
+                back: panel(
+                  "l",
+                  "purple",
+                  "zig",
+                  moon(56, 34, 13, "orange") +
+                    flyBat(30, 50, 0.5) +
+                    flyBat(62, 64, 0.35) +
+                    hill(-60, 90, 104, "black", 6) +
+                    at(0, 104, pumpkin(-30, 20, 15, true)) +
+                    at(0, 106, pumpkin(20, 16, 12, false)) +
+                    tree(64, 106, 34, "black"),
+                ),
+                front: spider(48, 102),
+              },
+              r: {
+                back: panel(
+                  "r",
+                  "purple",
+                  "zig",
+                  moon(14, 76, 20, "orange") +
+                    flyBat(14, 74, 0.8) +
+                    flyBat(-30, 40, 0.45) +
+                    flyBat(-74, 30, 0.35) +
+                    hill(-100, 60, 104, "black", 6) +
+                    tree(-28, 108, 30, "black") +
+                    path("M30,108 L30,96 Q30,90 36,90 Q42,90 42,96 L42,108 Z", "black") +
+                    path("M-76,108 L-76,99 Q-76,94 -71,94 Q-66,94 -66,99 L-66,108 Z", "black") +
+                    path("M-90,108 L-88,102 L-86,108 Z M48,106 L50,100 L52,106 Z", "green"),
+                ),
+                front: "",
+              },
+            };
+          if (key === "fall")
+            return {
+              l: {
+                back: panel(
+                  "l",
+                  "gold",
+                  "wave",
+                  maple(8, 40, 9, 20, "red") +
+                    maple(40, 70, 8, -30, "orange") +
+                    maple(-24, 64, 8, 60, "brown") +
+                    maple(62, 36, 7, 10, "orange") +
+                    maple(22, 88, 6, 40, "red") +
+                    maple(66, 88, 6, -40, "brown") +
+                    hill(-60, 90, 104, "brown", 5) +
+                    fallPumpkin(-18, 110, 28, 19) +
+                    fallPumpkin(18, 110, 18, 13, "red"),
+                ),
+                front: "",
+              },
+              r: {
+                back: panel(
+                  "r",
+                  "gold",
+                  "wave",
+                  maple(-30, 30, 8, 20, "red") +
+                    maple(-4, 56, 9, -25, "orange") +
+                    maple(24, 40, 8, 50, "brown") +
+                    maple(-76, 30, 7, 10, "orange") +
+                    maple(-30, 92, 6, 30, "brown") +
+                    maple(30, 84, 6, -10, "red") +
+                    hill(-100, 60, 104, "brown", 5) +
+                    fallPumpkin(2, 110, 28, 19) +
+                    fallPumpkin(-36, 110, 18, 13, "red"),
+                ),
+                front: "",
+              },
+            };
+          if (key === "spring")
+            return {
+              l: {
+                back: panel(
+                  "l",
+                  "white",
+                  "grass",
+                  line(
+                    "M58,28 m-15,0 l-5,0 M58,28 m15,0 l5,0 M58,28 m0,-15 l0,-5 M58,28 m0,15 l0,5 M58,28 m-11,-11 l-3.5,-3.5 M58,28 m11,11 l3.5,3.5 M58,28 m11,-11 l3.5,-3.5 M58,28 m-11,11 l-3.5,3.5",
+                    "yellow",
+                    2,
+                  ) +
+                    circ(58, 28, 10, "yellow") +
+                    at(
+                      30,
+                      64,
+                      path(
+                        "M0,0 C-6,-12 -16,-12 -14,-3 C-13,2 -5,2 0,0 Z M0,0 C6,-12 16,-12 14,-3 C13,2 5,2 0,0 Z",
+                        "pink",
+                      ) +
+                        path(
+                          "M0,0 C-5,6 -11,9 -10,4 C-9,1 -4,1 0,0 Z M0,0 C5,6 11,9 10,4 C9,1 4,1 0,0 Z",
+                          "yellow",
+                        ) +
+                        ell(0, 0, 1.2, 5, "green"),
+                    ) +
+                    hill(-60, 90, 104, "green", 5) +
+                    [
+                      [-44, "pink"],
+                      [-26, "yellow"],
+                      [-6, "pink"],
+                      [12, "white"],
+                      [30, "yellow"],
+                      [50, "pink"],
+                      [68, "yellow"],
+                    ]
+                      .map(([x, k], i) => flower(x, 104 + (i % 2) * 4, 4.5, k))
+                      .join(""),
+                ),
+                front: "",
+              },
+              r: {
+                back: panel(
+                  "r",
+                  "white",
+                  "grass",
+                  at(
+                    -72,
+                    30,
+                    path(
+                      "M0,0 C-5,-10 -13,-10 -12,-3 C-11,2 -4,2 0,0 Z M0,0 C5,-10 13,-10 12,-3 C11,2 4,2 0,0 Z",
+                      "yellow",
+                    ) + ell(0, 0, 1, 4, "green"),
+                  ) +
+                    hill(-100, 60, 104, "green", 5) +
+                    egg(-28, 110, 1, "pink", "yellow") +
+                    egg(34, 110, 0.9, "yellow", "pink") +
+                    at(
+                      4,
+                      108,
+                      ell(0, -9, 10, 9, "yellow") +
+                        circ(7, -21, 6.5, "yellow") +
+                        path("M13,-22 L17,-20.5 L13,-19 Z", "pink") +
+                        circ(9, -23, 1, "green") +
+                        ell(-3, -9, 5, 3.5, "yellow", -20),
+                    ) +
+                    flower(-48, 104, 4.5, "pink") +
+                    flower(-80, 106, 4.5, "yellow") +
+                    flower(50, 104, 4.5, "pink") +
+                    flower(20, 72, 5, "pink") +
+                    flower(-56, 52, 4, "yellow"),
+                ),
+                front: "",
+              },
+            };
+          if (key === "summer")
+            return {
+              l: {
+                back: panel(
+                  "l",
+                  "blue",
+                  "zig",
+                  band([
+                    [100, 5, "red"],
+                    [105, 5, "white"],
+                    [110, 14, "red"],
+                  ]) +
+                    burst(12, 56, 16, "red", "yellow") +
+                    burst(56, 40, 10, "yellow", "white") +
+                    burst(-30, 76, 12, "white", "red") +
+                    dots(
+                      [
+                        [-40, 40],
+                        [-12, 30],
+                        [36, 72],
+                        [64, 70],
+                        [-20, 92],
+                        [20, 90],
+                      ],
+                      "white",
+                      1.2,
+                    ) +
+                    star(44, 90, 4, "yellow") +
+                    star(-46, 58, 3.5, "white"),
+                ),
+                front: "",
+              },
+              r: {
+                back: panel(
+                  "r",
+                  "blue",
+                  "zig",
+                  band([
+                    [100, 5, "red"],
+                    [105, 5, "white"],
+                    [110, 14, "red"],
+                  ]) +
+                    burst(18, 62, 17, "yellow", "red") +
+                    burst(-24, 84, 10, "white", "yellow") +
+                    burst(-76, 30, 8, "red", "white") +
+                    dots(
+                      [
+                        [-40, 36],
+                        [-8, 34],
+                        [40, 88],
+                        [-80, 86],
+                        [0, 92],
+                      ],
+                      "white",
+                      1.2,
+                    ) +
+                    star(-52, 92, 4, "yellow") +
+                    star(44, 36, 3.5, "white"),
+                ),
+                front: "",
+              },
+            };
+          return {};
+        })();
+
+        if (key === "winter")
+          return grow([
+            {
+              m: "l",
+              svg:
+                drift(-57, 52, [
+                  [-50, 16],
+                  [-38, 24],
+                  [-24, 12],
+                  [-8, 20],
+                  [10, 14],
+                  [26, 22],
+                  [42, 10],
+                ]) +
+                circ(-14, -18, 13, "white") +
+                circ(-14, -39, 9.5, "white") +
+                circ(-14, -54, 7.5, "white") +
+                rect(-23, -49.5, 18, 4, "ice", 2) +
+                rect(-11, -47, 4, 11, "ice", 1.5) +
+                rect(-24.5, -62, 21, 3, "navy", 1) +
+                rect(-20.5, -76, 13, 14, "navy", 1.5) +
+                circ(-17, -56, 1.2, "navy") +
+                circ(-11, -56, 1.2, "navy") +
+                path("M-14,-54.5 L-4.5,-53 L-14,-52 Z", "orange") +
+                circ(-14, -40, 1.3, "navy") +
+                circ(-14, -35, 1.3, "navy"),
+            },
+            {
+              m: "r",
+              svg: (() => {
+                const tree = (x, h) =>
+                  [0, 1, 2]
+                    .map((i) => {
+                      const top = -6 - h + i * h * 0.26,
+                        bot = top + h * 0.42,
+                        w = 7 + i * 5;
+                      return (
+                        path(
+                          `M${f(x)},${f(top)} L${f(x + w)},${f(bot)} L${f(x - w)},${f(bot)} Z`,
+                          "navy",
+                        ) +
+                        path(
+                          `M${f(x)},${f(top)} L${f(x + w * 0.45)},${f(top + h * 0.19)} L${f(x)},${f(top + h * 0.14)} L${f(x - w * 0.45)},${f(top + h * 0.19)} Z`,
+                          "white",
+                        )
+                      );
+                    })
+                    .join("");
+                let flake = "";
+                for (let i = 0; i < 6; i++) {
+                  const t = (i * Math.PI) / 3 + Math.PI / 6,
+                    cx = 22,
+                    cy = 52,
+                    L = 13;
+                  flake += `M${cx},${cy} L${f(cx + Math.cos(t) * L)},${f(cy + Math.sin(t) * L)} `;
+                  const bx = cx + Math.cos(t) * L * 0.55,
+                    by = cy + Math.sin(t) * L * 0.55;
+                  for (const sg of [1, -1]) {
+                    const u = t + sg * 0.75;
+                    flake += `M${f(bx)},${f(by)} L${f(bx + Math.cos(u) * 5)},${f(by + Math.sin(u) * 5)} `;
+                  }
+                }
+                return (
+                  tree(5, 54) +
+                  tree(28, 38) +
+                  line("M22,8 L22,39", "ice", 2) +
+                  line(flake, "ice", 2.6) +
+                  drift(-48, 57, [
+                    [-40, 14],
+                    [-26, 20],
+                    [-12, 11],
+                    [4, 18],
+                    [36, 16],
+                    [48, 22],
+                  ])
+                );
+              })(),
+            },
+          ]);
+
+        if (key === "holiday")
+          return grow([
+            {
+              m: "l",
+              svg: (() => {
+                let t = rect(-24, -16, 8, 10, "red");
+                [
+                  [-82, 9],
+                  [-66, 14],
+                  [-48, 19],
+                  [-30, 23],
+                ].forEach(
+                  ([y, w]) =>
+                    (t += path(`M-20,${y} L${-20 + w},${y + 22} L${-20 - w},${y + 22} Z`, "green")),
+                );
+                [
+                  [-26, -60],
+                  [-13, -48],
+                  [-30, -36],
+                  [-8, -22],
+                  [-35, -18],
+                  [-18, -30],
+                ].forEach(([x, y], i) => (t += circ(x, y, 2.3, i % 2 ? "gold" : "red")));
+                t += star(-20, -84, 7, "gold");
+                // Garland swag across the face from the corner to a bow
+                const g = line(sagPath(-56, 2, 52, 4, 16), "green", 7);
+                let beads = "";
+                for (let i = 1; i < 12; i++) {
+                  const [x, y] = sagAt(-56, 2, 52, 4, 16, i / 12);
+                  beads += circ(x, y, 1.9, i % 2 ? "red" : "gold");
+                }
+                const bow =
+                  `<g transform="translate(52,4)">` +
+                  path("M0,0 C-5,-10 -16,-11 -15,-3 C-14,3 -5,2 0,0 Z", "red") +
+                  path("M0,0 C5,-10 16,-11 15,-3 C14,3 5,2 0,0 Z", "red") +
+                  path("M-1,1 L-7,14 L-4,14 L-2,16 L2,2 Z", "red") +
+                  path("M1,1 L7,14 L4,14 L2,16 L-2,2 Z", "red") +
+                  circ(0, 0, 3.2, "gold") +
+                  "</g>";
+                return line("M-56,0 L-56,-2", "green", 6) + t + g + beads + bow;
+              })(),
+            },
+            {
+              m: "r",
+              svg:
+                rect(-2, -30, 28, 30, "red", 1) +
+                rect(10, -30, 4, 30, "gold") +
+                rect(-2, -17, 28, 4, "gold") +
+                rect(29, -20, 22, 20, "white", 1) +
+                rect(38, -20, 4, 20, "red") +
+                rect(29, -12, 22, 4, "red") +
+                rect(4, -42, 16, 12, "green", 1) +
+                rect(10.5, -42, 3, 12, "gold") +
+                ell(8, -46, 4, 2.6, "gold") +
+                ell(16, -46, 4, 2.6, "gold") +
+                ell(36, -23, 4, 2.4, "red") +
+                ell(44, -23, 4, 2.4, "red") +
+                // holly on the edge
+                ell(-30, 6, 11, 4.5, "green", 20) +
+                ell(-14, 6, 11, 4.5, "green", -20) +
+                circ(-23, 2, 2.6, "red") +
+                circ(-19.5, 4, 2.6, "red") +
+                circ(-22, 6.5, 2.6, "red") +
+                // hanging ornament
+                line("M40,2 L40,42", "gold", 1.8) +
+                circ(40, 55, 11, "red") +
+                rect(36.5, 42, 7, 4, "gold", 1) +
+                path("M30,55 Q40,51 50,55 Q40,59 30,55 Z", "gold"),
+            },
+          ]);
+
+        if (key === "halloween")
+          return grow([
+            {
+              m: "l",
+              svg: (() => {
+                let web = "";
+                const ox = -55,
+                  R = 96,
+                  n = 7;
+                for (let i = 0; i < n; i++) {
+                  const t = ((i / (n - 1)) * Math.PI) / 2;
+                  web += `M${ox},0 L${f(ox + Math.cos(t) * R)},${f(Math.sin(t) * R)} `;
+                }
+                for (let r = 12; r <= R; r += 14)
+                  for (let i = 0; i < n - 1; i++) {
+                    const t0 = ((i / (n - 1)) * Math.PI) / 2,
+                      t1 = (((i + 1) / (n - 1)) * Math.PI) / 2,
+                      tm = (t0 + t1) / 2,
+                      rm = r * 0.86;
+                    web += `M${f(ox + Math.cos(t0) * r)},${f(Math.sin(t0) * r)} Q${f(ox + Math.cos(tm) * rm)},${f(Math.sin(tm) * rm)} ${f(ox + Math.cos(t1) * r)},${f(Math.sin(t1) * r)} `;
+                  }
+                const sx = 8,
+                  sy = 74;
+                let legs = "";
+                for (const sg of [1, -1])
+                  for (let i = 0; i < 4; i++) {
+                    const t = ((-35 + i * 22) * Math.PI) / 180;
+                    legs += `M${sx},${sy} q${f(sg * Math.cos(t) * 5)},${f(Math.sin(t) * 5 - 3)} ${f(sg * Math.cos(t) * 9)},${f(Math.sin(t) * 9 + 2)} `;
+                  }
+                return (
+                  line(web, "black", 1.3) +
+                  line("M48,0 L48,98", "black", 1) +
+                  pumpkin(-16, 56, 42, true)
+                );
+              })(),
+            },
+            {
+              m: "r",
+              svg: (() => {
+                const bat = (x, s) =>
+                  `<g transform="translate(${x},0) scale(${s})">` +
+                  line("M-2,0 L-2,4 M2,0 L2,4", "black", 1.2) +
+                  path(
+                    "M0,4 C-9,6 -10,18 -8,26 C-6,32 -3,36 0,38 C3,36 6,32 8,26 C10,18 9,6 0,4 Z",
+                    "black",
+                  ) +
+                  path("M-3,38 L-5,44 L-1,40 Z M3,38 L5,44 L1,40 Z", "black") +
+                  circ(-2, 33, 1, "purple") +
+                  circ(2, 33, 1, "purple") +
+                  "</g>";
+                return (
+                  path("M-12,0 L-12,-30 Q-12,-44 2,-44 Q16,-44 16,-30 L16,0 Z", "purple") +
+                  `<text x="2" y="-24" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="9" fill="${c("black")}">RIP</text>` +
+                  rect(-4, -18, 12, 2, "black") +
+                  rect(-4, -13, 12, 2, "black") +
+                  pumpkin(32, 24, 18, false) +
+                  path("M-18,0 L-16,-6 L-14,-1 L-11,-7 L-9,0 Z M20,0 L22,-5 L24,0 Z", "green") +
+                  line("M-24,2 L50,2", "green", 3) +
+                  bat(28, 0.95) +
+                  bat(-18, 0.7)
+                );
+              })(),
+            },
+          ]);
+
+        if (key === "fall")
+          return grow([
+            {
+              m: "l",
+              svg: (() => {
+                let t = "";
+                const ks = ["red", "orange", "gold", "red", "orange", "gold", "red"];
+                ks.forEach((k, i) => {
+                  const a = ((-160 + i * (140 / (ks.length - 1))) * Math.PI) / 180;
+                  t += ell(
+                    -12 + Math.cos(a) * 17,
+                    -26 + Math.sin(a) * 17,
+                    6.5,
+                    15,
+                    k,
+                    (a * 180) / Math.PI + 90,
+                  );
+                });
+                t +=
+                  ell(-12, -19, 12, 15, "brown") +
+                  circ(-12, -38, 6.5, "brown") +
+                  path("M-7,-39 L-2,-37 L-7,-35.5 Z", "gold") +
+                  path("M-6.5,-35.5 C-5,-33 -5,-30 -7,-29 C-8,-31 -8,-33 -6.5,-35.5 Z", "red") +
+                  circ(-10, -40.5, 1.6, "gold") +
+                  circ(-9.7, -40.5, 0.8, "brown") +
+                  path("M-17,-4 L-19,-2 L-15,-2 Z M-7,-4 L-9,-2 L-5,-2 Z", "gold");
+                const vine = [
+                  [-56, -1],
+                  [-56, 12],
+                  [-53, 26],
+                  [-56, 40],
+                  [-52, 54],
+                  [-55, 66],
+                ];
+                const top = [
+                  [-40, 2],
+                  [-26, 4],
+                  [-10, 3],
+                  [6, 5],
+                  [22, 3],
+                  [38, 6],
+                  [52, 4],
+                ];
+                return (
+                  leafVine(vine, ["red", "gold", "orange"]) +
+                  leafVine(top, ["orange", "red", "gold"]) +
+                  t
+                );
+              })(),
+            },
+            {
+              m: "r",
+              svg: (() => {
+                const acorn = (x, s, r) =>
+                  `<g transform="translate(${x},-1) rotate(${r}) scale(${s})">` +
+                  ell(0, -9, 7.5, 9.5, "gold") +
+                  path("M-9,-14 C-9,-24 9,-24 9,-14 Z", "brown") +
+                  rect(-1, -26, 2.4, 5, "brown", 1) +
+                  "</g>";
+                const vine = [
+                  [56, -1],
+                  [56, 12],
+                  [53, 26],
+                  [56, 40],
+                  [52, 54],
+                  [55, 66],
+                  [52, 78],
+                ];
+                const top = [
+                  [-44, 4],
+                  [-30, 2],
+                  [-16, 5],
+                  [0, 3],
+                  [16, 5],
+                  [32, 3],
+                  [46, 5],
+                ];
+                return (
+                  leafVine(vine, ["gold", "red", "orange"]) +
+                  leafVine(top, ["red", "gold", "orange"]) +
+                  acorn(0, 1.25, -8) +
+                  acorn(20, 1, 10) +
+                  maple(-22, -14, 13, -25, "orange")
+                );
+              })(),
+            },
+          ]);
+
+        if (key === "spring")
+          return grow([
+            {
+              m: "l",
+              svg: (() => {
+                const tulip = (x, h, k, lean) =>
+                  line(
+                    `M${x},0 C${x},${-h * 0.5} ${x + lean},${-h * 0.8} ${x + lean},${-h}`,
+                    "green",
+                    2.4,
+                  ) +
+                  path(
+                    `M${x},0 C${x - 9},-8 ${x - 10},${-h * 0.45} ${x - 8},${-h * 0.6} C${x - 4},${-h * 0.4} ${x - 1},-8 ${x},0 Z`,
+                    "green",
+                  ) +
+                  path(
+                    `M${x + lean - 6},${-h - 1} C${x + lean - 7},${-h - 11} ${x + lean - 5},${-h - 15} ${x + lean - 3.5},${-h - 15} L${x + lean - 1.8},${-h - 10} L${x + lean},${-h - 16} L${x + lean + 1.8},${-h - 10} L${x + lean + 3.5},${-h - 15} C${x + lean + 5},${-h - 15} ${x + lean + 7},${-h - 11} ${x + lean + 6},${-h - 1} C${x + lean + 3},${-h + 2} ${x + lean - 3},${-h + 2} ${x + lean - 6},${-h - 1} Z`,
+                    k,
+                  );
+                const flower = (x, y, s, k) =>
+                  [0, 72, 144, 216, 288]
+                    .map((t) =>
+                      ell(x, y - s * 0.55, s * 0.38, s * 0.58, k, t).replace(
+                        `rotate(${f(t)} ${f(x)} ${f(y - s * 0.55)})`,
+                        `rotate(${t} ${f(x)} ${f(y)})`,
+                      ),
+                    )
+                    .join("") + circ(x, y, s * 0.25, "yellow");
+                const vine =
+                  "M-56,2 C-48,6 -40,2 -30,5 C-20,8 -10,3 0,6 C10,9 20,4 32,6 M-14,4 C-22,16 -6,26 -16,38 C-24,48 -8,56 -14,70 C-18,78 -12,84 -16,90";
+                let s = line(vine, "green", 2.2);
+                [
+                  [-30, 5, -30],
+                  [0, 6, 30],
+                  [-18, 22, 60],
+                  [-12, 46, -50],
+                  [-16, 62, 40],
+                  [20, 5, -20],
+                ].forEach(([x, y, r]) => (s += ell(x + 4, y, 5, 2.2, "green", r)));
+                [
+                  [-44, 4, "pink"],
+                  [-18, 6, "white"],
+                  [10, 7, "pink"],
+                  [30, 6, "yellow"],
+                  [-10, 30, "white"],
+                  [-20, 50, "pink"],
+                  [-12, 76, "yellow"],
+                  [-16, 91, "pink"],
+                ].forEach(([x, y, k]) => (s += flower(x, y, 6, k)));
+                return (
+                  s +
+                  tulip(-34, 28, "pink", -3) +
+                  tulip(-20, 40, "yellow", 0) +
+                  tulip(-6, 26, "pink", 3)
+                );
+              })(),
+            },
+            {
+              m: "r",
+              svg:
+                ell(-6, -34, 8, 24, "white", -12) +
+                ell(16, -34, 8, 24, "white", 12) +
+                `<ellipse cx="-6" cy="-34" rx="4" ry="17" fill="${c("pink")}" transform="rotate(-12 -6 -34)"/><ellipse cx="16" cy="-34" rx="4" ry="17" fill="${c("pink")}" transform="rotate(12 16 -34)"/>` +
+                path("M-21,0 C-21,-15 -9,-20 5,-20 C19,-20 31,-15 31,0 Z", "white") +
+                circ(-2, -8, 2.2, "pink") +
+                circ(12, -8, 2.2, "pink") +
+                path("M3,-3 L7,-3 L5,-0.5 Z", "pink") +
+                ell(-12, 6, 6.5, 8, "white") +
+                ell(22, 6, 6.5, 8, "white") +
+                line(
+                  "M-15,10 L-15,12 M-12,11 L-12,13 M-9,10 L-9,12 M19,10 L19,12 M22,11 L22,13 M25,10 L25,12",
+                  "pink",
+                  1,
+                ) +
+                // eggs in the grass on the corner
+                `<g transform="translate(46,0)">` +
+                ell(-3, -9, 7, 9.5, "pink") +
+                path(
+                  "M-10,-10 L-7,-13 L-3,-10 L1,-13 L4,-10 L4,-7 L1,-10 L-3,-7 L-7,-10 L-10,-7 Z",
+                  "white",
+                ) +
+                "</g>" +
+                path("M30,0 L33,-6 L35,0 L39,-8 L41,0 L46,-5 L49,0 L53,-7 L56,0 Z", "green"),
+            },
+          ]);
+
+        if (key === "summer")
+          return grow([
+            {
+              m: "l",
+              svg: (() => {
+                let s = line(sagPath(-57, 2, 58, 2, 14), "blue", 1.4);
+                const cols = ["red", "white", "blue"];
+                for (let i = 0; i < 9; i++) {
+                  const [x, y] = sagAt(-57, 2, 58, 2, 14, (i + 0.5) / 9);
+                  s += path(
+                    `M${f(x - 5.5)},${f(y)} L${f(x + 5.5)},${f(y)} L${f(x)},${f(y + 13)} Z`,
+                    cols[i % 3],
+                  );
+                }
+                return (
+                  s +
+                  rect(-20, -10, 6, 10, "red") +
+                  rect(-28, -3, 22, 3, "red", 1) +
+                  star(-17, -34, 26, "blue") +
+                  star(-17, -34, 13, "white")
+                );
+              })(),
+            },
+            {
+              m: "r",
+              svg: (() => {
+                let s = line(sagPath(-42, 2, 57, 2, 11), "blue", 1.4);
+                const cols = ["blue", "white", "red"];
+                for (let i = 0; i < 8; i++) {
+                  const [x, y] = sagAt(-42, 2, 57, 2, 11, (i + 0.5) / 8);
+                  s += path(
+                    `M${f(x - 5.5)},${f(y)} L${f(x + 5.5)},${f(y)} L${f(x)},${f(y + 13)} Z`,
+                    cols[i % 3],
+                  );
+                }
+                s += rect(18, -64, 3, 64, "white", 1) + circ(19.5, -65, 3, "yellow");
+                const fx = 21,
+                  fy = -61,
+                  fw = 36,
+                  fh = 24,
+                  wave = (x) => 2.2 * Math.sin((x / fw) * Math.PI * 2);
+                for (let i = 0; i < 7; i++) {
+                  const y0 = fy + (i * fh) / 7,
+                    y1 = y0 + fh / 7;
+                  let d = `M${fx},${f(y0)}`;
+                  for (let x = 0; x <= fw; x += 3) d += ` L${f(fx + x)},${f(y0 + wave(x))}`;
+                  for (let x = fw; x >= 0; x -= 3) d += ` L${f(fx + x)},${f(y1 + wave(x))}`;
+                  s += `<path d="${d} Z" fill="${c(i % 2 ? "white" : "red")}"/>`;
+                }
+                let cd = `M${fx},${fy}`;
+                for (let x = 0; x <= 16; x += 2) cd += ` L${f(fx + x)},${f(fy + wave(x))}`;
+                for (let x = 16; x >= 0; x -= 2) cd += ` L${f(fx + x)},${f(fy + 13 + wave(x))}`;
+                s += `<path d="${cd} Z" fill="${c("blue")}"/>`;
+                [
+                  [3, 3.5],
+                  [8, 3.5],
+                  [13, 3.5],
+                  [5.5, 7],
+                  [10.5, 7],
+                  [3, 10.5],
+                  [8, 10.5],
+                  [13, 10.5],
+                ].forEach(
+                  ([x, y]) =>
+                    (s += `<circle cx="${f(fx + x)}" cy="${f(fy + y + wave(x))}" r=".8" fill="${c("white")}"/>`),
+                );
+                const burst = (x, y, r, k) => {
+                  let d = "";
+                  for (let i = 0; i < 12; i++) {
+                    const t = (i * Math.PI) / 6;
+                    d += `M${f(x + Math.cos(t) * r * 0.35)},${f(y + Math.sin(t) * r * 0.35)} L${f(x + Math.cos(t) * r)},${f(y + Math.sin(t) * r)} `;
+                  }
+                  return line(d, k, 2.2) + circ(x, y, r * 0.22, k);
+                };
+                return (
+                  s +
+                  line("M-8,0 L-10,-30", "yellow", 1.6) +
+                  burst(-11, -42, 14, "red") +
+                  star(4, -50, 3.5, "yellow") +
+                  rect(-16, -3, 30, 3, "blue", 1) +
+                  rect(12, -3, 16, 3, "blue", 1)
+                );
+              })(),
+            },
+          ]);
+        return [];
+      }
+
+      // Size of a piece, measured from its drawing (rendered off-screen once and cached)
+      const pieceBoxCache = {};
+      function topperCacheReset() {
+        for (const k in pieceBoxCache) delete pieceBoxCache[k];
+      }
+      function pieceBox(key, i) {
+        const id = key + i;
+        if (pieceBoxCache[id]) return pieceBoxCache[id];
+        const p = topperPieces(key)[i];
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.style.cssText = "position:absolute;left:-9999px;top:0;width:10px;height:10px";
+        svg.innerHTML = `<g>${p.svg}</g>`;
+        document.body.appendChild(svg);
+        const b = svg.firstChild.getBBox();
+        svg.remove();
+        return (pieceBoxCache[id] = {
+          w: Math.round(b.width),
+          up: Math.round(Math.max(0, -b.y)),
+          down: Math.round(Math.max(0, b.y + b.height)),
+          x0: b.x,
+          x1: b.x + b.width,
+        });
+      }
+      // Printed header panel: fills the box from under the top board to the top of the screen, with holes for
+      // the speakerphone opening and camera. Prints in 3 pieces: left, centre (speakerphone), and right (camera).
+      function headerPanelSvg(g) {
+        const [c0, c1] = TRIMS[opt.trim],
+          x0 = g.rail,
+          y0 = g.rail,
+          w = g.W - 2 * g.rail,
+          h = PANEL_BOT - g.rail;
+        const mx = g.mic.x - x0,
+          my = g.mic.y - y0,
+          cx = g.cam.x - x0,
+          cy = g.cam.y - y0,
+          ow = SPK.w + 2 * SPK_GAP,
+          oh = SPK.h + 2 * SPK_GAP,
+          cr = CAM.hole / 2;
+        const sx = [w / 2 - HP.mid / 2, w / 2 + HP.mid / 2];
+        return `<svg class="ppanel" style="position:absolute;left:${px(x0)}px;top:${px(y0)}px;width:${px(w)}px;height:${px(h)}px" viewBox="0 0 ${w} ${h}">
+    <defs><linearGradient id="ppg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c0}"/></linearGradient></defs>
+    <rect width="${w}" height="${h}" fill="url(#ppg)"><title>Printed header panel (includes the top screen border)</title></rect>
+    ${sx.map((x) => `<path d="M${x},0 L${x},${h}" stroke="rgba(0,0,0,.5)" stroke-width=".5"/><path d="M${x + 0.6},0 L${x + 0.6},${h}" stroke="rgba(255,255,255,.14)" stroke-width=".4"/>`).join("")}
+    <rect x="${sx[0]}" y="0" width="${HP.mid}" height="${h}" fill="none"><title>Centre piece: ${BOT() ? "camera" : "speakerphone"} mount</title></rect>
+    ${BOT() ? "" : `<rect x="${mx - ow / 2}" y="${my - oh / 2}" width="${ow}" height="${oh}" rx="15" fill="#0b0b0c" stroke="rgba(0,0,0,.6)" stroke-width="1"/>`}
+    <circle cx="${cx}" cy="${cy}" r="${cr + 1.5}" fill="#0b0b0c"/>
+    <rect x="0" y="${h - 0.6}" width="${w}" height=".6" fill="rgba(0,0,0,.6)"/>
+  </svg>`;
+      }
+
+      // Bottom layout: a printed footer panel from the screen down to the box's bottom board, holding the speakerphone.
+      function footerPanelSvg(g) {
+        if (!BOT()) return "";
+        const [c0, c1] = TRIMS[opt.trim],
+          x0 = g.rail,
+          y0 = HEADER + PANEL.h,
+          w = g.W - 2 * g.rail,
+          h = FOOT_P;
+        const mx = g.mic.x - x0,
+          my = g.mic.y - y0,
+          ow = SPK.w + 2 * SPK_GAP,
+          oh = SPK.h + 2 * SPK_GAP;
+        const sx = [w / 2 - FP.mid / 2, w / 2 + FP.mid / 2];
+        return `<svg class="ppanel" style="position:absolute;left:${px(x0)}px;top:${px(y0)}px;width:${px(w)}px;height:${px(h)}px" viewBox="0 0 ${w} ${h}">
+    <defs><linearGradient id="fpg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c0}"/><stop offset="1" stop-color="${c1}"/></linearGradient></defs>
+    <rect width="${w}" height="${h}" fill="url(#fpg)"><title>Printed footer panel (includes the bottom screen border)</title></rect>
+    ${sx.map((x) => `<path d="M${x},0 L${x},${h}" stroke="rgba(0,0,0,.5)" stroke-width=".5"/><path d="M${x + 0.6},0 L${x + 0.6},${h}" stroke="rgba(255,255,255,.14)" stroke-width=".4"/>`).join("")}
+    <rect x="${mx - ow / 2}" y="${my - oh / 2}" width="${ow}" height="${oh}" rx="15" fill="#0b0b0c" stroke="rgba(0,0,0,.6)" stroke-width="1"/>
+    <rect x="0" y="0" width="${w}" height=".6" fill="rgba(0,0,0,.6)"/>
+  </svg>`;
+      }
+
+      // Printed trim around the screen: left, right and bottom. The left one is the snap-in bezel cover;
+      // the top border is part of the printed header panel.
+      const TRIMS = {
+        black: ["#17181b", "#2a2c31"],
+        gray: ["#5b5f66", "#70747b"],
+        white: ["#e9eaec", "#f6f6f7"],
+      };
+      function trimSvg(g) {
+        const [c0, c1] = TRIMS[opt.trim],
+          x0 = g.rail,
+          y0 = g.top,
+          w = WIN.w,
+          h = WIN.h,
+          t = TRIM;
+        const pc = (d, title, hi) =>
+          `<path d="${d}" fill="${hi ? c1 : c0}" stroke="rgba(0,0,0,.45)" stroke-width=".35"><title>${title}</title></path>`;
+        return `<svg class="trim" style="position:absolute;left:${px(x0)}px;top:${px(y0)}px;width:${px(w)}px;height:${px(h)}px" viewBox="0 0 ${w} ${h}">
+    ${
+      RAIL
+        ? `
+    ${pc(`M0,0 L${t},${t} L${t},${h - t} L0,${h} Z`, "Snap-in cover over the monitor's 18 mm bezel", false)}
+    ${pc(`M0,0 L${w},0 L${w - t},${t} L${t},${t} Z`, "Spacer (under the rail)", true)}
+    ${pc(`M${w},0 L${w},${h} L${w - t},${h - t} L${w - t},${t} Z`, "Spacer", false)}
+    ${pc(`M0,${h} L${t},${h - t} L${w - t},${h - t} L${w},${h} Z`, "Spacer", false)}`
+        : BOT()
+          ? `
+    ${pc(`M0,${t} L${t},${t} L${t},${h - t} L0,${h - t} Z`, "Snap-in cover over the monitor's 18 mm bezel", false)}
+    ${pc(`M${w},${t} L${w},${h - t} L${w - t},${h - t} L${w - t},${t} Z`, "Spacer", false)}`
+          : `
+    ${pc(`M0,${t} L${t},${t} L${t},${h - t} L0,${h} Z`, "Snap-in cover over the monitor's 18 mm bezel", false)}
+    ${pc(`M${w},${t} L${w},${h} L${w - t},${h - t} L${w - t},${t} Z`, "Spacer", false)}
+    ${pc(`M0,${h} L${t},${h - t} L${w - t},${h - t} L${w},${h} Z`, "Spacer", false)}`
+    }
+    ${seams(g)}
+    <rect x="${t - 0.3}" y="${t - 0.3}" width="${w - 2 * t + 0.6}" height="${h - 2 * t + 0.6}" fill="none" stroke="rgba(0,0,0,.6)" stroke-width=".6"/>
+  </svg>`;
+        function seams() {
+          const sl = RAIL ? h : BOT() ? h - 2 * t : h - t,
+            side = bedSplit(sl, t),
+            bot = BOT() ? { n: 1 } : bedSplit(w, t),
+            ln = [];
+          for (let i = 1; i < side.n; i++) {
+            const y = (RAIL ? 0 : t) + (sl * i) / side.n;
+            ln.push(`M0,${y} L${t},${y} M${w - t},${y} L${w},${y}`);
+          }
+          for (let i = 1; i < bot.n; i++) {
+            const x = (w * i) / bot.n;
+            ln.push(`M${x},${h - t} L${x},${h}`);
+          }
+          return ln.length
+            ? `<path d="${ln.join(" ")}" stroke="rgba(0,0,0,.55)" stroke-width=".5"><title>Seam between printed pieces</title></path>`
+            : "";
+        }
+      }
+
+      function topperCrown(key) {
+        return Math.max(0, ...topperPieces(key).map((_, i) => pieceBox(key, i).up));
+      }
+      function topperDrop(key) {
+        return Math.max(0, ...topperPieces(key).map((_, i) => pieceBox(key, i).down));
+      }
+
+      function topperSvg(g, key) {
+        const pieces = topperPieces(key);
+        if (!pieces.length) return "";
+        const C = topperCrown(key) + 6,
+          D = topperDrop(key) + 6,
+          X = mountsX(g.W);
+        const body = pieces
+          .map((p) => `<g transform="translate(${X[p.m].toFixed(1)},0)">${p.svg}</g>`)
+          .join("");
+        // Safety: nothing may cover the speakerphone or camera hole
+        const mask = `<mask id="tmask" maskUnits="userSpaceOnUse" x="-20" y="${-C}" width="${g.W + 40}" height="${C + D}">
+    <rect x="-20" y="${-C}" width="${g.W + 40}" height="${C + D}" fill="#fff"/>
+    <rect x="-20" y="${PANEL_BOT - 2}" width="${g.W + 40}" height="${C + D}" fill="#000"/>
+    <rect x="${g.mic.x - SPK.w / 2 - 4}" y="${g.mic.y - SPK.h / 2 - 4}" width="${SPK.w + 8}" height="${SPK.h + 8}" rx="18" fill="#000"/><circle cx="${g.cam.x}" cy="${g.cam.y}" r="${CAM.hole / 2 + 5}" fill="#000"/></mask>`;
+        return `<svg class="topper" style="left:0;top:${-px(C)}px;width:${px(g.W)}px;height:${px(C + D)}px" viewBox="0 ${-C} ${g.W} ${C + D}"><defs>${mask}</defs><g mask="url(#tmask)">${body}</g></svg>`;
+      }
+
+      /* ---- Geometry (mm, frame coordinates: 0,0 = frame's top-left on the face) ---- */
+      function geom() {
+        const b = BTN,
+          fl = b.flange;
+        const top = HEADER - TRIM; // trim ring's top line: its top strip is part of the printed panel, so the screen starts at HEADER
+        const rail = STILE;
+        const pitchY = fl + 12,
+          zone = 4 * pitchY; // buttons grouped in the bottom of each side
+        const scrBot = top + TRIM + PANEL.h; // bottom of the visible screen
+        const W = WIN.w + 2 * rail;
+
+        // No shelf: the box ends at its bottom board.
+        const below = STILE,
+          bottom = below + (BOT() ? FOOT_P - TRIM : 0),
+          H = top + WIN.h + bottom;
+        const base = { w: W, h: 0, start: H, top: H, x: W / 2, y: H };
+
+        const buttons = [];
+        ["L", "R"].forEach((side, ri) => {
+          for (let i = 0; i < 4; i++)
+            buttons.push({
+              id: side + (i + 1),
+              row: ri,
+              edge: ri ? "r" : "l",
+              x: ri ? W : 0,
+              y: scrBot - zone + (i + 0.5) * pitchY,
+            });
+        });
+        // Room for a button body beside the monitor = stile − monitor overhang past the opening − side wall.
+        // Enough → buttons sit near the front. Not enough → just behind the monitor (deeper frame).
+        const room = rail - Math.max(0, BEZEL.l - TRIM, BEZEL.r - TRIM) - 6;
+        const btnZ = room >= b.body ? FACE + 8 + fl / 2 : FACE + BODY.d + 4 + fl / 2;
+        // Depth is one 1×4 wide. The cleat sits in the back 19 mm at the top; the mount board is lower down, so the
+        // two don't stack front to back. What has to fit inside the 89 mm:
+        const depth = LUMBER.w;
+        const needs = {
+          buttons: btnZ + b.hole / 2 + 5,
+          speaker: PANEL_SET + SPK.d,
+          mount: FACE + MOUNT.gap + MOUNT.t,
+          cleat: CLEAT.t,
+        };
+        // Mount board: its face 51 mm behind the glass, centred on the monitor (VESA is near the centre).
+        const mz0 = FACE + MOUNT.gap,
+          monCy = HEADER + PANEL.h / 2;
+        const btnTop = Math.min(...buttons.map((q) => q.y)) - fl / 2; // the side-button bodies are at the same depth
+        const my1 = Math.min(monCy + MOUNT.h / 2, btnTop - 6);
+        const mount = {
+          z0: mz0,
+          z1: mz0 + MOUNT.t,
+          y0: my1 - MOUNT.h,
+          y1: my1,
+          shift: my1 - (monCy + MOUNT.h / 2),
+        };
+        // Cleats in the back 19 mm. Cabinet cleat: top tight under the header, 45° bevel on its bottom with the lip
+        // pointing down at the wall side. Wall cleat: 45° bevel on top, lip pointing up at the front.
+        const cz0 = depth - CLEAT.t,
+          cy0 = RAIL ? PANEL_BOT + STILE : HEADER,
+          cyb = cy0 + CLEAT.h - CLEAT.t; // cabinet cleat: front-face bottom
+        // The wall half shares the back band with the mount board's last 2 mm, so trim it to stop above the board.
+        const wallFull = cyb + CLEAT.h,
+          wallBot = mount.z1 > cz0 ? Math.min(wallFull, mount.y0 - 5) : wallFull;
+        const cleat = {
+          z0: cz0,
+          z1: depth,
+          y0: cy0,
+          yb: cyb,
+          lip: cyb + CLEAT.t,
+          wallBot,
+          wallTrim: wallFull - wallBot,
+        };
+
+        const mic = BOT() ? { x: W / 2, y: HEADER + PANEL.h + FOOT_P / 2 } : { x: W / 2, y: MIC_Y }; // the speakerphone
+        const cam = { x: W / 2 + CAM_DX, y: MIC_Y };
+        const over = b.rise;
+        const ext = { l: over, r: over };
+        const sideZ = Math.min(
+          (FACE + BODY.d + (depth - CLEAT.t)) / 2,
+          depth - CLEAT.t - VENT.side / 2 - 1,
+        ); // as far back as the cleat allows
+        const vents = {
+          bot: VENT.bot.map((dx) => W / 2 + dx),
+          top: Object.values(mountsX(W)),
+          z: depth / 2,
+          sideY: HEADER - TRIM + 22,
+          sideZ,
+          sideGap: depth - CLEAT.t - (FACE + BODY.d),
+        };
+        const piY1 = H - STILE - PI4.base,
+          piZ1 = depth - PI4.back; // board's bottom edge, board's back face
+        const pi = BOT()
+          ? null
+          : {
+              x: W / 2,
+              y0: piY1 - PI4.h,
+              y1: piY1,
+              z1: piZ1,
+              zp: piZ1 - PI4.pcb,
+              z0: piZ1 - PI4.pcb - PI4.comp,
+              gap: piZ1 - PI4.pcb - PI4.comp - (FACE + BODY.d),
+            };
+        const tz1 = depth - 6,
+          power = BOT()
+            ? null
+            : {
+                x: W / 2,
+                y0: mount.y1 + 4,
+                y1: mount.y1 + 4 + TAP.h,
+                z0: tz1 - TAP.d,
+                z1: tz1,
+                notchX: W / 2 + TAP.notchDx,
+              };
+        return {
+          W,
+          H,
+          OW: W + 2 * over,
+          OH: H,
+          ext,
+          top,
+          bottom,
+          rail,
+          mic,
+          cam,
+          base,
+          buttons,
+          b,
+          pitchY,
+          zone,
+          depth,
+          btnZ,
+          room,
+          mount,
+          cleat,
+          needs,
+          vents,
+          pi,
+          power,
+        };
+      }
+
+      /* ---- Rendering ---- */
+      const px = (mm) => mm * K;
+      const M = 110; // stage margin (px) for dimension lines
+      let MT = M; // top margin: room for a topper's crown
+      const SIDE_GAP = 170; // px between front view and side view
+      const $ = (id) => document.getElementById(id);
+      let svgSeq = 0;
+
+      // Wood panel: boards = [{x, y, w, h, v}] in px; v = vertical grain.
+      function woodSvg(W, H, boards, wood, outline) {
+        const p = "w" + svgSeq++;
+        const tones = wood.tones
+          .map((c, i) => `<stop offset="${i / (wood.tones.length - 1)}" stop-color="${c}"/>`)
+          .join("");
+        const grain = (id, fx, fy, seed) => `
+    <filter id="${p}${id}" x="0" y="0" width="1" height="1">
+      <feTurbulence type="fractalNoise" baseFrequency="${fx} ${fy}" numOctaves="4" seed="${seed}"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.08  0 0 0 0 0.04  0 0 0 0 0.01  1.9 0 0 0 -0.75"/>
+    </filter>`;
+        const board = (r, i) => `
+    <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="url(#${p}${r.v ? "tV" : "tH"})"/>
+    <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" filter="url(#${p}${r.v ? "gV" : "gH"}${i % 2})" opacity="${wood.grain}"/>
+    <rect x="${r.x + 0.5}" y="${r.y + 0.5}" width="${r.w - 1}" height="${r.h - 1}" fill="none" stroke="rgba(0,0,0,.28)"/>`;
+        return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+    <defs>
+      <linearGradient id="${p}tV" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}">${tones}</linearGradient>
+      <linearGradient id="${p}tH" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0">${tones}</linearGradient>
+      ${grain("gV0", 0.09, 0.0035, 3)}${grain("gV1", 0.09, 0.0035, 9)}
+      ${grain("gH0", 0.0035, 0.09, 5)}${grain("gH1", 0.0035, 0.09, 12)}
+    </defs>
+    ${outline ? `<clipPath id="${p}clip"><path d="${outline}"/></clipPath>` : ""}
+    <g ${outline ? `clip-path="url(#${p}clip)"` : ""}>
+      <rect width="${W}" height="${H}" fill="${wood.base}"/>
+      ${boards.map(board).join("")}
+    </g>
+    ${
+      outline
+        ? `<path d="${outline}" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="1.5"/><path d="${outline}" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1" transform="translate(1,1)"/>`
+        : `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="5" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="2"/>`
+    }
+  </svg>`;
+      }
+
+      // The whole cabinet (frame + any base) as one outline, in px, origin at the outer left edge.
+      function cabinetSvg(g, wood) {
+        const a = px(g.ext.l),
+          W = px(g.W),
+          H = px(g.H),
+          OW = px(g.OW);
+        const R = px(g.rail),
+          T = px(g.top),
+          P = px(WIN.h),
+          r = 5;
+        const x0 = a,
+          x1 = a + W;
+        let outline, boards;
+        {
+          const ys = px(g.base.start),
+            yt = px(g.base.top);
+          const rect = (l, t, rr, b) =>
+            `M${l + r},${t} H${rr - r} Q${rr},${t} ${rr},${t + r} V${b - r} Q${rr},${b} ${rr - r},${b} H${l + r} Q${l},${b} ${l},${b - r} V${t + r} Q${l},${t} ${l + r},${t} Z`;
+          outline = rect(x0, 0, x1, ys);
+          boards = [
+            { x: x0, y: 0, w: R, h: ys, v: true },
+            { x: x1 - R, y: 0, w: R, h: ys, v: true }, // box sides
+            { x: x0 + R, y: 0, w: W - 2 * R, h: R, v: false }, // box top
+            { x: x0 + R, y: ys - R, w: W - 2 * R, h: R, v: false }, // box bottom
+            ...(RAIL ? [{ x: x0 + R, y: px(PANEL_BOT), w: W - 2 * R, h: R, v: false }] : []), // divider rail
+          ];
+        }
+        return woodSvg(OW, H, boards, wood, outline);
+      }
+
+      const box = (cls, r, extra = "", attrs = "") =>
+        `<div class="${cls}" ${attrs} style="left:${px(r.x - r.w / 2)}px;top:${px(r.y - r.h / 2)}px;width:${px(r.w)}px;height:${px(r.h)}px;${extra}"></div>`;
+      const schemeVars = (s) =>
+        `--cap:${s.cap};--cap-hi:${s.hi};--cap-lo:${s.lo};--rim:${s.rim};--rim-hi:${s.rimHi}`;
+
+      function faceButton(b, c, x, y) {
+        const fl = c.flange,
+          inset = px((fl - c.cap) / 2);
+        return (
+          `<div class="ab hb" data-id="${b.id}" title="${b.id}" style="${schemeVars(CAPCOL)};left:${px(x - fl / 2)}px;top:${px(y - fl / 2)}px;width:${px(fl)}px;height:${px(fl)}px">` +
+          `<div class="cap" style="inset:${inset}px ${inset}px ${inset + 2}px"></div><span class="id">${b.id}</span></div>`
+        );
+      }
+
+      function edgeButton(b, c, W) {
+        const ft = 3,
+          cw = c.rise - ft,
+          left = b.edge === "l";
+        const x = left ? -c.rise : W;
+        return (
+          `<div class="eb hb ${b.edge}" data-id="${b.id}" title="${b.id}" style="${schemeVars(CAPCOL)};left:${px(x)}px;top:${px(b.y - c.flange / 2)}px;width:${px(c.rise)}px;height:${px(c.flange)}px">` +
+          `<div class="fl" style="width:${px(ft)}px"></div>` +
+          `<div class="cp" style="${left ? "right" : "left"}:${px(ft)}px;width:${px(cw)}px;top:${px((c.flange - c.cap) / 2)}px;height:${px(c.cap)}px"></div>` +
+          `<span class="id">${b.id}</span></div>`
+        );
+      }
+
+      // With the monitor (and its trim) lifted out: what's behind it, seen from the front.
+      function behindSvg(g) {
+        const x0 = g.rail,
+          x1 = g.W - g.rail,
+          y0 = RAIL ? PANEL_BOT + STILE : PANEL_BOT,
+          y1 = g.H - STILE,
+          w = x1 - x0,
+          h = y1 - y0;
+        const wood = WOODS[opt.wood],
+          N = (v) => +px(v).toFixed(1);
+        const r = (x, y, ww, hh, fill, t, ex = "") =>
+          `<rect x="${N(x - x0)}" y="${N(y - y0)}" width="${N(ww)}" height="${N(hh)}" fill="${fill}" ${ex}><title>${t}</title></rect>`;
+        const lbl = (x, y, t, a = "middle", c = "#fff") =>
+          `<text x="${N(x - x0)}" y="${N(y - y0)}" text-anchor="${a}" fill="${c}" font-size="10" font-weight="600" font-family="system-ui,sans-serif">${t}</text>`;
+        const bw = wood.base || "#b07a52";
+        let s = "";
+        s += `<defs><pattern id="wallP" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#cfd3d8"/><line x1="0" y1="0" x2="0" y2="8" stroke="#b9bec5" stroke-width="2"/></pattern></defs>`;
+        s += r(x0, y0, w, h, "url(#wallP)", "The wall (the box is open at the back)");
+        s += r(x0, y0, w, h, "none", "", 'stroke="rgba(0,0,0,.35)" stroke-width="3"');
+        // cleat (cabinet half, at the back) and the mount board (further forward)
+        const c = g.cleat,
+          cy1 = c.y0 + CLEAT.h;
+        s += r(
+          x0,
+          c.y0,
+          w,
+          CLEAT.h,
+          "#a8794f",
+          "French cleat, cabinet half (1×6 ripped at 45°), against the wall",
+          'stroke="rgba(0,0,0,.35)"',
+        );
+        s += lbl(g.W / 2, (c.y0 + Math.min(cy1, g.mount.y0)) / 2 + 3, "French cleat (back)");
+        s += r(
+          x0,
+          g.mount.y0,
+          w,
+          g.mount.y1 - g.mount.y0,
+          "#c08a5c",
+          `Monitor mount board, ${MOUNT_STOCK.name}, ${Math.round(g.depth - g.mount.z1)} mm off the wall`,
+          'stroke="rgba(0,0,0,.4)"',
+        );
+        // VESA mount on the board, centred on the monitor
+        const mx = g.W / 2,
+          my = HEADER + PANEL.h / 2;
+        s += r(
+          mx - 60,
+          my - 60,
+          120,
+          120,
+          "#3a3d42",
+          "VESA wall mount (100 × 100 plate), screwed to the board",
+          'rx="4"',
+        );
+        [
+          [-50, -50],
+          [50, -50],
+          [-50, 50],
+          [50, 50],
+        ].forEach(
+          ([dx, dy]) =>
+            (s += `<circle cx="${N(mx + dx - x0)}" cy="${N(my + dy - y0)}" r="${N(3)}" fill="#9aa0a8"/>`),
+        );
+        s += lbl(mx, my + 3, "VESA mount");
+        s += lbl(mx, g.mount.y1 - 8, `mount board · ${MOUNT_STOCK.name}`);
+        // side buttons: the bodies poke in from each side
+        g.buttons.forEach((b) => {
+          const left = b.edge === "l",
+            len = 30;
+          s += r(
+            left ? x0 : x1 - len,
+            b.y - 12,
+            len,
+            24,
+            "#55595f",
+            `${b.id} button body`,
+            'rx="3"',
+          );
+          s += lbl(
+            left ? x0 + len + 3 : x1 - len - 3,
+            b.y + 3,
+            b.id,
+            left ? "start" : "end",
+            "#3a3d42",
+          );
+        });
+        // side vents (in the side boards, just below the rail)
+        [x0, x1].forEach(
+          (x) =>
+            (s += `<rect x="${N(x - x0 - (x === x0 ? 0 : 6))}" y="${N(g.vents.sideY - VENT.side / 2 - y0)}" width="${N(6)}" height="${N(VENT.side)}" fill="#111"><title>Ø 30 side vent</title></rect>`),
+        );
+        // Raspberry Pi 4 on its edge, in its mount on the bottom board
+        if (g.pi) {
+          const q = g.pi;
+          s += r(
+            q.x - PI4.w / 2 - 6,
+            q.y1 - 8,
+            PI4.w + 12,
+            8 + PI4.base,
+            "#4f7db0",
+            "Printed Pi mount, screwed to the bottom board",
+            'rx="2"',
+          );
+          s += r(
+            q.x - PI4.w / 2,
+            q.y0,
+            PI4.w,
+            PI4.h,
+            "#c9ced5",
+            "Raspberry Pi 4, parts side (USB/Ethernet facing you)",
+            'rx="2" stroke="#2f7d4a" stroke-width="2"',
+          );
+          s += r(q.x - PI4.w / 2 + 2, q.y0 + 10, 21, 16, "#9aa1aa", "USB / Ethernet");
+          s += r(q.x - PI4.w / 2 + 2, q.y0 + 30, 21, 16, "#9aa1aa", "USB");
+          s += r(q.x + 8, q.y0 + 16, 20, 20, "#6f757d", "SoC + heatsink");
+          s += lbl(q.x - 4, q.y0 - 5, "Raspberry Pi 4", "end", "#2f3a33");
+        }
+        if (g.power) {
+          const t = g.power,
+            tx = t.x - TAP.w / 2,
+            oy = t.y1;
+          s += r(
+            tx - 4,
+            g.mount.y1,
+            TAP.w + 8,
+            6,
+            "#4f7db0",
+            "Printed cradle, screwed up into the mount board",
+          );
+          s += r(
+            tx,
+            t.y0,
+            TAP.w,
+            TAP.h,
+            "#eceef1",
+            "Slim 3-outlet power tap, outlets facing down",
+            'rx="4" stroke="#8d939b"',
+          );
+          s += lbl(t.x, t.y0 + TAP.h / 2 + 3, "power tap", "middle", "#3a3d42");
+          // plugs hanging below the outlets: monitor cord (left), Pi supply (middle), spare (right)
+          s += r(tx + 14, oy, 22, 16, "#2b2e33", "Monitor AC cord", 'rx="3"');
+          s += `<path d="M${N(tx + 25 - x0)},${N(oy + 16 - y0)} C${N(tx + 25 - x0)},${N(oy + 40 - y0)} ${N(tx - 30 - x0)},${N(oy + 10 - y0)} ${N(tx - 40 - x0)},${N(g.mount.y1 - 2 - y0)}" fill="none" stroke="#2b2e33" stroke-width="${N(6)}"><title>Monitor power cord, up to the monitor's inlet</title></path>`;
+          s += r(
+            t.x - 18,
+            oy,
+            36,
+            38,
+            "#f4f5f7",
+            "Raspberry Pi 27 W / 15 W USB-C supply",
+            'rx="4" stroke="#8d939b"',
+          );
+          s += `<path d="M${N(t.x - x0)},${N(oy + 38 - y0)} C${N(t.x - x0)},${N(oy + 60 - y0)} ${N(t.x + 60 - x0)},${N(oy + 40 - y0)} ${N(t.x + 30 - x0)},${N((g.pi ? g.pi.y0 : oy + 80) - y0)}" fill="none" stroke="#f4f5f7" stroke-width="${N(4)}" stroke-linecap="round"><title>USB-C power to the Pi</title></path>`;
+          s += lbl(t.x + 24, oy + 26, "Pi PSU", "start", "#3a3d42");
+          s += lbl(tx + 2, oy + 30, "monitor", "end", "#3a3d42");
+          // mains cord: from the tap's end down the back to the notch
+          s += `<path d="M${N(tx + TAP.w - x0)},${N(t.y0 + TAP.h / 2 - y0)} C${N(tx + TAP.w + 40 - x0)},${N(t.y0 + TAP.h / 2 - y0)} ${N(t.notchX - x0)},${N(y1 - 120 - y0)} ${N(t.notchX - x0)},${N(y1 + STILE - y0)}" fill="none" stroke="#1d1f22" stroke-width="${N(7)}"><title>Mains cord, out through the notch in the bottom board</title></path>`;
+          s += lbl(t.notchX - 8, y1 - 8, "cord out ↓", "end", "#3a3d42");
+        }
+        // bottom vents, seen as dark slots in the bottom board's top edge
+        g.vents.bot.forEach(
+          (x) => (s += r(x - VENT.d / 2, y1 - 3, VENT.d, 3, "#111", "Ø 30 bottom vent")),
+        );
+        return `<svg class="behind" style="position:absolute;left:${px(x0)}px;top:${px(y0)}px;overflow:visible" width="${N(w)}" height="${N(h)}">${s}</svg>`;
+      }
+
+      function partsHtml(g) {
+        const wood = WOODS[opt.wood];
+        let h = "";
+        h += g.buttons.map((b) => edgeButton(b, g.b, g.W)).join("");
+
+        // Header panel: set back a little inside the box, so a shadow line shows on three sides
+        h += headerPanelSvg(g);
+        if (PANEL_SET)
+          h += `<div class="recess" title="Printed header panel, set ${PANEL_SET} mm back" style="left:${px(g.rail)}px;top:${px(g.rail)}px;width:${px(g.W - 2 * g.rail)}px;height:${px(PANEL_BOT - g.rail)}px"></div>`;
+        h += footerPanelSvg(g);
+        if (BOT() && PANEL_SET)
+          h += `<div class="recess" title="Printed footer panel, set ${PANEL_SET} mm back" style="left:${px(g.rail)}px;top:${px(HEADER + PANEL.h)}px;width:${px(g.W - 2 * g.rail)}px;height:${px(FOOT_P)}px"></div>`;
+        h += opt.mon === "off" ? behindSvg(g) : trimSvg(g);
+        h += topperSvg(g, opt.season);
+        h += box(
+          "spk" + (micOn ? " listening" : ""),
+          { ...g.mic, w: SPK.w, h: SPK.h },
+          "",
+          `id="mic" title="${SPK.name} speakerphone (click to preview its light)"`,
+        ).replace("></div>", "><b></b></div>");
+        h += box(
+          "cam",
+          { ...g.cam, w: CAM.hole, h: CAM.hole },
+          "",
+          'title="Raspberry Pi Camera Module 3"',
+        );
+        return h;
+      }
+
+      // Right-side elevation: front face on the left, depth running right.
+      // Side view x-ray: the parts behind the side board, the wall cleat, and the wall itself.
+      function backPartsSvg(g) {
+        const D = g.depth,
+          H = g.H,
+          m = g.mount,
+          c = g.cleat,
+          e = 40;
+        const P = (pts) => pts.map(([z, y]) => `${px(z).toFixed(1)},${px(y).toFixed(1)}`).join(" ");
+        const xr = (pts, fill, title) =>
+          `<polygon points="${P(pts)}" fill="${fill}" fill-opacity=".85" stroke="#1d4ed8" stroke-width="1.2" stroke-dasharray="4 3"><title>${title}</title></polygon>`;
+        const mon = {
+          z0: FACE,
+          z1: FACE + BODY.d,
+          y0: HEADER - BEZEL.t,
+          y1: HEADER + PANEL.h + BEZEL.b,
+        };
+        return `<svg style="position:absolute;left:0;top:${-px(e)}px;overflow:visible" width="${px(D + e)}" height="${px(H + 2 * e)}" viewBox="0 ${-px(e)} ${px(D + e)} ${px(H + 2 * e)}">
+    <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#8a8f98" stroke-width="2"/></pattern></defs>
+    <rect x="${px(D)}" y="${-px(e)}" width="${px(14)}" height="${px(H + 2 * e)}" fill="url(#hatch)" opacity=".7"/>
+    <line x1="${px(D)}" y1="${-px(e)}" x2="${px(D)}" y2="${px(H + e)}" stroke="#6b7079" stroke-width="1.5"/>
+    <text x="${px(D) + 6}" y="${-px(e) + 14}" fill="#6b7079" font-size="11" font-family="system-ui" font-weight="600">WALL</text>
+    ${xr(
+      [
+        [mon.z0, mon.y0],
+        [mon.z1, mon.y0],
+        [mon.z1, mon.y1],
+        [mon.z0, mon.y1],
+      ],
+      "rgba(30,32,36,.18)",
+      "Monitor body",
+    )}
+    ${xr(
+      [
+        [mon.z1, (m.y0 + m.y1) / 2 - 50],
+        [m.z0, (m.y0 + m.y1) / 2 - 50],
+        [m.z0, (m.y0 + m.y1) / 2 + 50],
+        [mon.z1, (m.y0 + m.y1) / 2 + 50],
+      ],
+      "#9aa3ad",
+      "VESA wall mount (monitor face " + MOUNT.gap + " mm from the board)",
+    )}
+    ${xr(
+      [
+        [m.z0, m.y0],
+        [m.z1, m.y0],
+        [m.z1, m.y1],
+        [m.z0, m.y1],
+      ],
+      "#d9b98a",
+      "Monitor mount board",
+    )}
+    ${xr(
+      [
+        [c.z0, c.y0],
+        [c.z1, c.y0],
+        [c.z1, c.lip],
+        [c.z0, c.yb],
+      ],
+      "#d9b98a",
+      "French cleat, cabinet half (45° bevel, lip down at the wall side)",
+    )}
+    ${xr(
+      [
+        [c.z0, c.yb + 1.5],
+        [c.z1, c.lip + 1.5],
+        [c.z1, c.wallBot],
+        [c.z0, c.wallBot],
+      ],
+      "#b9c7d6",
+      "French cleat, wall half (screwed to the wall)",
+    )}
+    ${
+      g.pi
+        ? (() => {
+            const q = g.pi,
+              fy = H - STILE;
+            return (
+              xr(
+                [
+                  [q.z0 - 4, q.y1],
+                  [q.z1 + 4, q.y1],
+                  [q.z1 + 4, q.y1 - 14],
+                  [q.z1 + 0.5, q.y1 - 14],
+                  [q.z1 + 0.5, q.y1],
+                  [q.zp - 0.5, q.y1],
+                  [q.zp - 0.5, q.y1 - 8],
+                  [q.z0 - 4, q.y1 - 8],
+                ]
+                  .map(([z, y]) => [z, y])
+                  .concat([]),
+                "#5b84b1",
+                "Printed Pi mount (screwed to the bottom board)",
+              ) +
+              xr(
+                [
+                  [q.z0 - 4, q.y1],
+                  [q.z1 + 4, q.y1],
+                  [q.z1 + 4, fy],
+                  [q.z0 - 4, fy],
+                ],
+                "#5b84b1",
+                "Printed Pi mount: base",
+              ) +
+              (g.power
+                ? xr(
+                    [
+                      [g.power.z0, g.power.y0],
+                      [g.power.z1, g.power.y0],
+                      [g.power.z1, g.power.y1],
+                      [g.power.z0, g.power.y1],
+                    ],
+                    "#e3e6ea",
+                    "Slim 3-outlet power tap (outlets facing down)",
+                  ) +
+                  xr(
+                    [
+                      [g.power.z0 - 2, g.mount.y1],
+                      [g.power.z1 + 2, g.mount.y1],
+                      [g.power.z1 + 2, g.power.y0],
+                      [g.power.z0 - 2, g.power.y0],
+                    ],
+                    "#5b84b1",
+                    "Printed tap cradle",
+                  )
+                : "") +
+              xr(
+                [
+                  [q.zp, q.y0],
+                  [q.z1, q.y0],
+                  [q.z1, q.y1],
+                  [q.zp, q.y1],
+                ],
+                "#2f7d4a",
+                "Raspberry Pi 4 board (on its edge)",
+              ) +
+              xr(
+                [
+                  [q.z0, q.y0 + 4],
+                  [q.zp, q.y0 + 4],
+                  [q.zp, q.y1 - 10],
+                  [q.z0, q.y1 - 10],
+                ],
+                "rgba(200,205,212,.7)",
+                "Pi 4 ports and parts (USB/Ethernet stack 17 mm)",
+              )
+            );
+          })()
+        : ""
+    }
+  </svg>`;
+      }
+
+      function sideHtml(g) {
+        const wood = WOODS[opt.wood],
+          D = px(g.depth),
+          H = px(g.H);
+        const S = SEASONS[opt.season];
+        // Topper from the side: a thin printed piece flush with the face, on a foot that takes the screws.
+        // The mounts: the two top vent holes, each with a printed vent sleeve (bayonet socket), centred in the depth.
+        const vz = g.depth / 2;
+        let topperSide = `<div title="Top vent hole Ø 30 with printed vent sleeve: also the topper mount" style="position:absolute;left:${px(vz - VENT.d / 2)}px;top:0;width:${px(VENT.d)}px;height:${px(STILE)}px;border:1px dashed #2f6fd6;background:rgba(10,12,14,.35);box-sizing:border-box"></div>`;
+        if (S) {
+          const h = topperCrown(opt.season),
+            dn = topperDrop(opt.season),
+            col = Object.values(S.pal)[0][1],
+            col2 = Object.values(S.pal)[1][1];
+          topperSide +=
+            `<div title="Topper, ${TOPPER_T} mm thick: above the top, and hanging ${dn} mm down the face" style="position:absolute;left:${-px(TOPPER_T)}px;top:${-px(h)}px;width:${px(TOPPER_T)}px;height:${px(h + dn)}px;background:${col2};border-radius:2px;box-shadow:0 0 0 .5px rgba(0,0,0,.3)"></div>` +
+            `<div title="Foot: rests on the top, with an open grille over the vent" style="position:absolute;left:${-px(TOPPER_T)}px;top:${-px(4)}px;width:${px(FOOT_D + TOPPER_T)}px;height:${px(4)}px;background:${col};box-shadow:0 0 0 .5px rgba(0,0,0,.3)"></div>` +
+            `<div title="Hollow twist-lock peg, down into the vent sleeve" style="position:absolute;left:${px(vz - 11)}px;top:0;width:${px(22)}px;height:${px(12)}px;border:2px solid ${col};border-top:0;box-sizing:border-box"></div>`;
+        }
+        const ys = px(g.base.start);
+        let h;
+        {
+          const outline = `M0,0 H${D} V${H} H0 Z`;
+          const boards = [{ x: 0, y: 0, w: D, h: H, v: true }];
+          h = `<div class="cabshape" style="left:0;top:0;width:${D}px;height:${H}px">${woodSvg(D, H, boards, wood, outline)}</div>`;
+        }
+        {
+          const v = g.vents,
+            d = VENT.side;
+          h += `<div class="vent" title="Vent hole, Ø 30 (one in each side)" style="left:${px(v.sideZ - d / 2)}px;top:${px(v.sideY - d / 2)}px;width:${px(d)}px;height:${px(d)}px"></div>`;
+        }
+        h += g.buttons
+          .filter((b) => b.edge === "r")
+          .map((b) => faceButton(b, g.b, g.btnZ, b.y))
+          .join("");
+        h += `<div class="view-label" style="left:0;top:${H + 18}px;width:${D}px;text-align:center">Right side</div>`;
+        h += backPartsSvg(g);
+        return h + topperSide;
+      }
+
+      function dimsSvg(g, sx) {
+        const ox = M + px(g.ext.l),
+          oy = MT;
+        const W = px(g.W),
+          H = px(g.H),
+          T = px(g.top),
+          P = px(WIN.h),
+          D = px(g.depth),
+          TR = px(TRIM);
+        const L0 = M,
+          R0 = M + px(g.OW),
+          T0 = MT,
+          B0 = MT + px(g.OH);
+        const mm = (v) => `${Math.round(v)} mm`;
+        const inch = (v) => `${(v / 25.4).toFixed(1)}″`;
+        const arrow = (x, y, ang) => {
+          const a = 7,
+            s = 3.5,
+            c = Math.cos(ang),
+            n = Math.sin(ang);
+          return `<path class="ln" d="M${x - a * c + s * n},${y - a * n - s * c} L${x},${y} L${x - a * c - s * n},${y - a * n + s * c}"/>`;
+        };
+        const hdim = (x1, x2, y, label, ext1, ext2) => `
+    ${ext1 != null ? `<line class="ln" x1="${x1}" y1="${ext1}" x2="${x1}" y2="${y + 5}" opacity=".5"/><line class="ln" x1="${x2}" y1="${ext2 ?? ext1}" x2="${x2}" y2="${y + 5}" opacity=".5"/>` : ""}
+    <line class="ln" x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"/>${arrow(x1, y, Math.PI)}${arrow(x2, y, 0)}
+    <text x="${(x1 + x2) / 2}" y="${y - 6}" text-anchor="middle">${label}</text>`;
+        const vdim = (y1, y2, x, label, ext, side = -1) => `
+    ${ext != null ? `<line class="ln" x1="${ext}" y1="${y1}" x2="${x - 5 * side}" y2="${y1}" opacity=".5"/><line class="ln" x1="${ext}" y1="${y2}" x2="${x - 5 * side}" y2="${y2}" opacity=".5"/>` : ""}
+    <line class="ln" x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"/>${arrow(x, y1, -Math.PI / 2)}${arrow(x, y2, Math.PI / 2)}
+    <text transform="translate(${x + 16 * side},${(y1 + y2) / 2}) rotate(-90)" text-anchor="middle">${label}</text>`;
+        const ghost = (x, y, w, h, label, lx, ly) =>
+          `<rect class="ghost" x="${x}" y="${y}" width="${w}" height="${h}"/>` +
+          (label
+            ? `<text class="ghost-t" x="${lx ?? x + 4}" y="${ly ?? y - 6}">${label}</text>`
+            : "");
+
+        let s = "";
+        // Vent holes, seen from the front as hidden lines
+        {
+          const v = g.vents,
+            d = VENT.d,
+            sd = VENT.side;
+          v.top.forEach(
+            (x) =>
+              (s += `<rect class="ghost" x="${ox + px(x - d / 2)}" y="${oy}" width="${px(d)}" height="${px(STILE)}"/>`),
+          );
+          v.bot.forEach(
+            (x) =>
+              (s += `<rect class="ghost" x="${ox + px(x - d / 2)}" y="${oy + px(g.H - STILE)}" width="${px(d)}" height="${px(STILE)}"/>`),
+          );
+          [0, g.W - STILE].forEach(
+            (x) =>
+              (s += `<rect class="ghost" x="${ox + px(x)}" y="${oy + px(v.sideY - sd / 2)}" width="${px(STILE)}" height="${px(sd)}"/>`),
+          );
+          s += `<text class="ghost-t" x="${ox + px(v.bot[3] + d / 2) + 4}" y="${oy + px(g.H) - 4}">4 × Ø30 vents</text>`;
+          s += `<text class="ghost-t" x="${ox + px(v.top[0] + d / 2) + 4}" y="${oy + px(STILE) + 11}">Ø30 vent + topper mount</text>`;
+        }
+        if (g.pi) {
+          const q = g.pi;
+          s += ghost(
+            ox + px(q.x - PI4.w / 2),
+            oy + px(q.y0),
+            px(PI4.w),
+            px(PI4.h),
+            "Raspberry Pi 4 (behind, on its edge)",
+            ox + px(q.x - PI4.w / 2) + 4,
+            oy + px(q.y0) + 12,
+          );
+          s += `<rect class="ghost" x="${ox + px(q.x - PI4.w / 2 - 6)}" y="${oy + px(q.y1)}" width="${px(PI4.w + 12)}" height="${px(PI4.base)}"/>`;
+        }
+        // Topper mounts on the top edge
+
+        // Front view: overall + frame breakdown
+        if (SEASONS[opt.season]) {
+          // the topper owns the space above: widths go underneath
+          s += hdim(L0, R0, B0 + 58, `${mm(g.OW)}  (${inch(g.OW)})`, B0 + 6);
+          s += hdim(ox, ox + W, B0 + 30, `frame ${mm(g.W)}`, oy + px(g.base.start) + 2);
+        } else {
+          s += hdim(L0, R0, T0 - 40, `${mm(g.OW)}  (${inch(g.OW)})`, T0 - 6);
+          s += hdim(ox, ox + W, T0 - 14, `frame ${mm(g.W)}`, T0 - 2);
+        }
+        s += vdim(T0, B0, L0 - 46, `${mm(g.OH)}  (${inch(g.OH)})`, L0 - 6);
+        const xr = R0 + 34;
+        const HD = px(HEADER),
+          SB = HD + px(PANEL.h);
+        s += vdim(
+          oy,
+          oy + HD,
+          xr,
+          RAIL
+            ? `${mm(HEADER)} (top ${STILE} + panel ${Math.round(PANEL_BOT - STILE)} + rail ${STILE} + trim ${TRIM})`
+            : `${mm(HEADER)} (top ${STILE} + printed panel ${Math.round(HEADER - STILE)})`,
+          ox + W + 6,
+          1,
+        );
+        s += vdim(oy + HD, oy + SB, xr, `screen ${mm(PANEL.h)}`, ox + W + 6, 1);
+        s += hdim(ox + px(g.rail), ox + px(g.rail) + TR, oy + T + P * 0.42, `${TRIM}`, null);
+        s += vdim(
+          oy + SB,
+          oy + H,
+          xr,
+          BOT()
+            ? `${mm(g.H - HEADER - PANEL.h)} (printed panel ${Math.round(FOOT_P)} + bottom ${STILE})`
+            : mm(g.H - HEADER - PANEL.h),
+          R0 + 6,
+          1,
+        );
+        const b4 = g.buttons[4];
+        s += vdim(
+          oy + T + TR + px(PANEL.h) - px(g.zone),
+          oy + T + TR + px(PANEL.h),
+          ox + 14,
+          `zone ${mm(g.zone)} · ${Math.round((g.zone / PANEL.h) * 100)}%`,
+          null,
+          1,
+        );
+        const bodyX = ox + px(g.rail + TRIM - BEZEL.l),
+          bodyY = oy + T + px(TRIM - BEZEL.t);
+        s += ghost(
+          bodyX,
+          bodyY,
+          px(BODY.w),
+          px(BODY.h),
+          `monitor body ≈ ${Math.round(BODY.w)}×${Math.round(BODY.h)} (18 mm bezel on the left)`,
+        );
+        s += ghost(
+          ox + px(g.cam.x - CAM.w / 2),
+          oy + px(g.cam.y - CAM.h / 2),
+          px(CAM.w),
+          px(CAM.h),
+        );
+        s += `<text class="ghost-t" x="${ox + px(g.mic.x - SPK.w / 2) + 4}" y="${oy + px(g.mic.y - SPK.h / 2) - 5}">${SPK.name} · ${SPK.w} × ${SPK.h} × ${SPK.d} mm</text>`;
+
+        // Front view: hidden boards across the back
+        const m = g.mount,
+          c = g.cleat,
+          ix = ox + px(g.rail),
+          iw = px(g.W - 2 * g.rail);
+        s += ghost(
+          ix,
+          oy + px(m.y0),
+          iw,
+          px(MOUNT.h),
+          `monitor mount board (behind) · ${Math.round(MOUNT.h)} tall`,
+          ix + 4,
+          oy + px(m.y0) + 13,
+        );
+        s += ghost(
+          ix,
+          oy + px(c.y0),
+          iw,
+          px(CLEAT.h),
+          `french cleat (behind)`,
+          ix + iw - 4,
+          oy + px(c.y0) + px(CLEAT.h) - 5,
+        ).replace('<text class="ghost-t"', '<text class="ghost-t" text-anchor="end"');
+        // Side view: depth, monitor, speakerphone, button bodies
+        const sy = oy;
+        s += hdim(sx, sx + D, T0 - 40, `depth ${mm(g.depth)}`, T0 - 6);
+        s += ghost(
+          sx + px(FACE),
+          sy + T + px(TRIM - BEZEL.t),
+          px(BODY.d),
+          px(BODY.h),
+          `monitor ≈ ${BODY.d} deep`,
+          sx + px(FACE) + 4,
+          sy + T + px(TRIM - BEZEL.t) - 6,
+        );
+        s += ghost(
+          sx + px(PANEL_SET),
+          sy + px(g.mic.y - SPK.h / 2),
+          px(SPK.d),
+          px(SPK.h),
+          `speakerphone ${SPK.d} deep`,
+          sx + 4,
+          sy + px(g.mic.y - SPK.h / 2) - 6,
+        );
+        s += `<text class="ghost-t" x="${sx - 6}" y="${sy + H / 2}" text-anchor="end">front ◂</text>`;
+        s += hdim(
+          sx,
+          sx + px(g.btnZ),
+          sy + px(b4.y) + px(g.b.flange / 2) + 22,
+          `${mm(g.btnZ)} back`,
+          null,
+        );
+        const my = sy + px((m.y0 + m.y1) / 2) + 66;
+        s += hdim(sx + px(FACE), sx + px(m.z0), my, `${MOUNT.gap} glass → board`, null);
+        s += hdim(sx + px(m.z0), sx + px(m.z1), my + 30, `${MOUNT.t}`, null);
+        s += hdim(sx + px(c.z0), sx + px(c.z1), sy + px(c.wallBot) + 22, `cleat ${CLEAT.t}`, null);
+        return s;
+      }
+
+      // Fewest, shortest stock boards that hold all the cuts (first-fit decreasing, kerf per cut).
+      function lumberPlan(cuts) {
+        const L = LUMBER.lengths,
+          k = LUMBER.kerf,
+          sorted = [...cuts].sort((a, b) => b - a);
+        const fits = (boards) => {
+          const free = boards.map(([len]) => len),
+            use = boards.map(() => []);
+          for (const c of sorted) {
+            const i = free.findIndex((f) => f >= c + k);
+            if (i < 0) return null;
+            free[i] -= c + k;
+            use[i].push(Math.round(c));
+          }
+          return use;
+        };
+        let best = null;
+        const combos = [];
+        for (const a of L) combos.push([a]);
+        for (let i = 0; i < L.length; i++)
+          for (let j = i; j < L.length; j++) combos.push([L[j], L[i]]);
+        for (let i = 0; i < L.length; i++)
+          for (let j = i; j < L.length; j++)
+            for (let m = j; m < L.length; m++) combos.push([L[m], L[j], L[i]]);
+        for (const c of combos) {
+          const u = fits(c);
+          if (!u) continue;
+          const tot = c.reduce((t, [len]) => t + len, 0);
+          if (!best || tot < best.tot || (tot === best.tot && c.length < best.c.length))
+            best = { c, u, tot };
+        }
+        if (!best) return { text: "more than 3 boards" };
+        return { text: best.c.map(([, n], i) => `1 × ${n} (${best.u[i].join(" + ")})`).join(", ") };
+      }
+
+      function cutsHtml(g) {
+        const r = (v) => Math.round(v);
+        const inner = g.W - 2 * STILE,
+          boxH = g.base.start,
+          D = g.depth;
+        const rows = [
+          ["Box sides × 2 (1×4)", `${r(boxH)} long`],
+          ["Box top + bottom × 2 (1×4)", `${r(inner)} long`],
+          ...(RAIL
+            ? [
+                [
+                  "Divider rail (1×4)",
+                  `${r(inner)} long, between the sides ${Math.round(PANEL_BOT)} down from the top`,
+                ],
+              ]
+            : []),
+          [
+            "Monitor mount board",
+            `${r(inner)} long, ${MOUNT_STOCK.name} laid flat (${r(MOUNT.h)} tall); face ${FACE + MOUNT.gap} back from the front`,
+          ],
+          [
+            "French cleat (both halves)",
+            `one ${r(inner)} ${CLEAT_STOCK.name} ripped lengthwise with the blade at 45°: each half ${CLEAT.h} on its long face. Cabinet half ${r(inner)} long; wall half about ${r(inner - 40)} long${g.cleat.wallTrim > 1 ? `, trimmed to ${r(g.cleat.wallBot - g.cleat.yb)} tall so it clears the mount board` : ""}`,
+          ],
+          ["Button holes × 8", `Ø ${BTN.hole} through the sides`],
+          [
+            "Vent holes (Ø 30, same as the buttons)",
+            `2 through the top board, ${MOUNT_IN} in from each end (the topper mounts); 4 through the bottom board at ${VENT.bot.map((x) => (x > 0 ? "+" : "") + x).join(" / ")} from centre; all ${Math.round(g.depth / 2)} back. 1 in each side, ${Math.round(g.vents.sideY)} down, ${Math.round(g.vents.sideZ)} back`,
+          ],
+          ...(g.power
+            ? [
+                [
+                  "Cord notch",
+                  `${TAP.notch} × ${TAP.notch} through the back edge of the bottom board, ${TAP.notchDx} right of centre`,
+                ],
+              ]
+            : []),
+          [
+            "Vent sleeves × 2",
+            `Ø 30 press-fit tube, ${STILE} long, with a 3 mm flange, a bayonet socket for the topper peg and a bug grille; PETG`,
+          ],
+        ];
+        const sideLen = RAIL ? WIN.h : BOT() ? PANEL.h : WIN.h - TRIM,
+          r1 = (v) => v.toFixed(0);
+        const lay = (f) => (f.angle > 1 ? ` (lay it diagonally, ~${Math.round(f.angle)}°)` : "");
+        const strip = (L, w) => {
+          const p = bedSplit(L, w);
+          return p.n > 1
+            ? `${p.n} pieces of ${r1(p.len)} × ${w}${lay(p)}`
+            : `1 piece, ${r1(L)} × ${w}${lay(p)}`;
+        };
+        const half = inner / 2,
+          hp = PANEL_BOT - STILE,
+          hf = bedFit(half, hp);
+        const tp =
+          opt.season !== "none"
+            ? topperPieces(opt.season).map((_, i) => pieceBox(opt.season, i))
+            : [];
+        const printed = [
+          ["Header panel: left", `${r1(HP.side)} × ${r1(hp)}`],
+          ...(BOT()
+            ? [
+                [
+                  "Header panel: centre (camera)",
+                  `${r1(HP.mid)} × ${r1(hp)}, camera Ø ${CAM.hole} centred`,
+                ],
+                ["Header panel: right", `${r1(HP.side)} × ${r1(hp)}`],
+                ["Footer panel: left", `${r1(FP.side)} × ${r1(FOOT_P)}`],
+                [
+                  "Footer panel: centre (speakerphone)",
+                  `${r1(FP.mid)} × ${r1(FOOT_P)}, opening ${r1(SPK.w + 2 * SPK_GAP)} × ${r1(SPK.h + 2 * SPK_GAP)} centred`,
+                ],
+                ["Footer panel: right", `${r1(FP.side)} × ${r1(FOOT_P)}`],
+              ]
+            : [
+                [
+                  "Header panel: centre (speakerphone)",
+                  `${r1(HP.mid)} × ${r1(hp)}${lay(bedFit(HP.mid, hp))}, opening ${r1(SPK.w + 2 * SPK_GAP)} × ${r1(SPK.h + 2 * SPK_GAP)} centred`,
+                ],
+                [
+                  "Header panel: right (camera)",
+                  `${r1(HP.side)} × ${r1(hp)}, camera Ø ${CAM.hole} centred`,
+                ],
+              ]),
+          ["Left trim (bezel cover)", strip(sideLen, TRIM)],
+          ["Right trim", strip(sideLen, TRIM)],
+          ...(RAIL ? [["Top trim (under the rail)", strip(inner, TRIM)]] : []),
+          ...(BOT() ? [] : [["Bottom trim", strip(inner, TRIM)]]),
+          ...(g.power
+            ? [
+                [
+                  "Power-tap cradle",
+                  `${TAP.w + 8} × ${TAP.d + 4} strap, screwed up into the mount board's bottom edge; PETG, 1 piece`,
+                ],
+              ]
+            : []),
+          ...(g.pi
+            ? [
+                [
+                  "Pi 4 mount",
+                  `${PI4.w + 12} × ${Math.round(PI4.comp + PI4.pcb + 10)} base, ${PI4.w} slot + 4 × M2.5 standoffs; screwed to the bottom board`,
+                ],
+              ]
+            : []),
+          ...(tp.length
+            ? [
+                [
+                  "Topper halves (this season)",
+                  tp
+                    .map((b) => {
+                      const W = b.w,
+                        H = b.up + b.down,
+                        f = bedFit(W, H);
+                      return `${r1(W)} × ${r1(H)}${f.ok ? lay(f) : " — too big, needs a split"}`;
+                    })
+                    .join(" and "),
+                ],
+              ]
+            : []),
+        ];
+        const fmt = ([k, v]) =>
+          `<dt>${k}</dt><dd>${v}${/through|piece|Ø|halves|opening|bevel|back from|long|ripped|×.*and/.test(v) ? "" : " mm"}</dd>`;
+        const buy = lumberPlan([boxH, boxH, inner, inner, ...(RAIL ? [inner] : [])]),
+          buyM = lumberPlan([inner]),
+          buyC = lumberPlan([inner]);
+        return (
+          `<dt style="grid-column:1/-1;font-weight:600">Wood: box in 1×4, mount board ${MOUNT_STOCK.name}, cleat ${CLEAT_STOCK.name}, all red oak; lengths in mm</dt>` +
+          rows.map(fmt).join("") +
+          `<dt>Buy 1×4</dt><dd>${buy.text}</dd><dt>Buy ${MOUNT_STOCK.name}</dt><dd>${buyM.text}</dd><dt>Buy ${CLEAT_STOCK.name}</dt><dd>${buyC.text}</dd>` +
+          `<dt style="grid-column:1/-1;margin-top:8px;font-weight:600">3D printed (${BED} × ${BED} mm bed, ${BED_EDGE} mm edge clearance, sizes in mm)</dt>` +
+          printed.map(fmt).join("")
+        );
+      }
+
+      function specHtml(g) {
+        const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+        const mm = (v) => `${Math.round(v)} mm`;
+        const near =
+          Math.min(
+            ...g.buttons.map((b) =>
+              Math.hypot(
+                Math.max(Math.abs(b.x - g.mic.x) - SPK.w / 2, 0),
+                Math.max(Math.abs(b.y - g.mic.y) - SPK.h / 2, 0),
+              ),
+            ),
+          ) -
+          g.b.flange / 2;
+        const rows = [
+          ["Overall (W × H × D)", `${mm(g.OW)} × ${mm(g.OH)} × ${mm(g.depth)}`],
+          [
+            "",
+            `${(g.OW / 25.4).toFixed(1)}″ × ${(g.OH / 25.4).toFixed(1)}″ × ${(g.depth / 25.4).toFixed(1)}″`,
+          ],
+        ];
+        rows.push(["Frame width", `${mm(g.W)}`]);
+        rows.push(["Face stiles", mm(g.rail)]);
+        rows.push(["Header / below screen", `${mm(HEADER)} / ${mm(g.H - HEADER - PANEL.h)}`]);
+        rows.push(["Button holes", `${g.b.hole} mm (white) · ${g.pitchY.toFixed(1)} mm apart`]);
+        rows.push([
+          "Button zone",
+          `bottom ${mm(g.zone)} (${Math.round((g.zone / PANEL.h) * 100)}%)`,
+        ]);
+        rows.push(["Buttons sit", `${mm(g.btnZ)} back from the face`]);
+        rows.push([
+          "Room beside monitor",
+          `<span class="${g.room < g.b.body ? "warn" : ""}">${mm(g.room)}, body needs ${g.b.body}</span>`,
+        ]);
+        rows.push([
+          "Speakerphone",
+          `${SPK.name}, ${SPK.w} × ${SPK.h} × ${SPK.d} mm, centred ${BOT() ? "below the screen" : "in the header"}`,
+        ]);
+        rows.push(["Speakerphone → nearest button", `${mm(near)} apart`]);
+        rows.push([
+          "Camera",
+          BOT()
+            ? "centred in the header, alone"
+            : `${mm(CAM_DX)} right of the speakerphone centre, ${mm(CAM_DX - SPK.w / 2 - CAM.w / 2)} from its end to the camera board`,
+        ]);
+        rows.push(["Camera lens above screen", mm(g.top + TRIM - g.cam.y)]);
+        rows.push(["Inside the box", `${mm(WIN.w)} × ${mm(g.H - 2 * STILE)}`]);
+        if (g.power)
+          rows.push([
+            "Power",
+            `one cord: a slim 3-outlet tap (outlets down) in a cradle under the mount board, ${Math.round(g.power.y0)} mm down; it feeds the monitor's AC cord and the Pi's USB-C supply. The Pi powers the speakerphone (USB) and camera. The cord leaves through a notch in the bottom board's back edge`,
+          ]);
+        if (g.pi)
+          rows.push([
+            "Raspberry Pi 4",
+            `on its edge in a printed mount on the bottom board, centred behind the monitor; ${Math.round(g.pi.gap)} mm of air between its parts and the monitor's back, ${PI4.back} mm to the wall; over the bottom vents. Camera: a 500 mm 15-pin ribbon up the back corner`,
+          ]);
+        {
+          const v = g.vents,
+            over = Math.max(0, FACE + BODY.d - (v.sideZ - VENT.side / 2));
+          rows.push([
+            "Ventilation",
+            `Ø 30 holes: 4 in the bottom either side of the Pi (air in), 2 in the top at the topper mounts and 1 in each side at the top of the monitor chamber (air out). The side holes sit just in front of the cleat; ${over ? `the left one overlaps the monitor's edge by ${Math.round(over)} mm (the right side has an 11 mm gap, so it's clear)` : "both are clear of the monitor"}`,
+          ]);
+        }
+        rows.push([
+          "Monitor mount",
+          `VESA mount on a ${MOUNT_STOCK.name} (${Math.round(MOUNT.h)} tall) across the back, ${Math.round(g.mount.y0)}–${Math.round(g.mount.y1)} mm down${g.mount.shift < -1 ? ` (raised ${Math.round(-g.mount.shift)} mm off centre to clear the side buttons)` : ", centred on the monitor"}; glass ${MOUNT.gap} mm in front of the board, ${FACE} mm behind the cabinet face (trim flush)`,
+        ]);
+        rows.push([
+          "French cleat",
+          `top ${mm(g.cleat.y0)} down, right under the ${BOT() ? "camera header" : "speakerphone"}; sits in the back ${CLEAT.t} mm so the cabinet hangs flat on the wall; the mount board is lower, ${Math.round(g.depth - g.mount.z1)} mm in front of the wall`,
+        ]);
+        const nd = g.needs,
+          ok = (v) =>
+            v <= g.depth ? `${Math.round(v)}` : `<span class="warn">${Math.round(v)}</span>`;
+        rows.push([
+          "Depth",
+          `${mm(g.depth)}: one 1×4 wide. Inside it: buttons ${ok(nd.buttons)}, speakerphone ${ok(nd.speaker)}, glass + mount + board ${ok(nd.mount)}`,
+        ]);
+        rows.push([
+          "Printed trim",
+          `${TRIM_T} mm thick on the bezel; its surface is flush with the cabinet face, the glass ${FACE} mm behind it`,
+        ]);
+        rows.push([
+          "Screen border",
+          RAIL
+            ? `${TRIM} mm printed trim on all four sides; the top strip sits under the divider rail`
+            : BOT()
+              ? `${TRIM} mm printed trim left and right; the header and footer panels run straight to the screen`
+              : `${TRIM} mm printed trim left, right and bottom; on top, the header panel runs straight down to the screen`,
+        ]);
+        rows.push([
+          "Topper mounts",
+          `the 2 top vent holes, ${MOUNT_IN} mm in from each end: a printed vent sleeve in each, and the topper's hollow peg twists in to lock`,
+        ]);
+        if (SEASONS[opt.season]) {
+          const bx = topperPieces(opt.season).map((p, i) => pieceBox(opt.season, i));
+          rows.push([
+            "Topper pieces",
+            bx.map((b) => `${b.w}×${b.up + b.down}`).join(" and ") + " mm (W×H)",
+          ]);
+          rows.push([
+            "Topper reach",
+            `${topperCrown(opt.season)} mm above the top, ${topperDrop(opt.season)} mm down the face`,
+          ]);
+        }
+        return rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+      }
+
+      let micOn = false,
+        G,
+        screenLayout = null;
+      /* ---- Header detail: how the printed header holds the speakerphone and camera (speakerphone-at-top layout) ----
+   Printed mounting blocks are screwed to the underside of the top board once, for good. Each header piece has a
+   dovetail key on top that slides into its block from the back, stops flush at the front, and is locked by one
+   M3 thumbscrew into a heat-set insert in the block. Nothing that gets swapped touches the wood. */
+      const PLATE_T = 3,
+        LIP_T = 1.5,
+        GASKET = 1,
+        SHELF_T = 3,
+        CHEEK_T = 3,
+        GATE_T = 4;
+      const BLK = { h: 10, w: 16, z0: 8, long: 64, short: 34 }; // mounting block: height, width, front end (from the face), lengths
+      /* ---- Header detail, rail version: everything sits on the divider rail and screws DOWN into it ---- */
+      function headerDetailRail(g) {
+        const D = g.depth,
+          TB = STILE,
+          IW = WIN.w,
+          RT0 = PANEL_BOT,
+          RT1 = RT0 + STILE,
+          monTop = HEADER - BEZEL.t;
+        const sy0 = MIC_Y - SPK.h / 2,
+          sy1 = MIC_Y + SPK.h / 2; // speakerphone sits on the saddle: sy1 = saddle top
+        const sz0 = PLATE_T + GASKET,
+          sz1 = sz0 + SPK.d,
+          gz0 = sz1 + 0.5,
+          gz1 = gz0 + GATE_T,
+          backZ = gz1 + 1;
+        const oy0 = sy0 - SPK_GAP,
+          oy1 = sy1 + SPK_GAP,
+          bY0 = RT0 - BLK.h,
+          bz1 = BLK.z0 + BLK.long,
+          fY0 = bY0 - 3;
+        const n = (v) => +v.toFixed(2);
+        const R = (x, y, w, h, cls, extra = "") =>
+          `<rect class="${cls}" x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" ${extra}/>`;
+        const Pg = (pts, cls) =>
+          `<polygon class="${cls}" points="${pts.map(([a, b]) => `${n(a)},${n(b)}`).join(" ")}"/>`;
+        const T = (x, y, t, a = "start", cls = "lbl") =>
+          `<text class="${cls}" x="${n(x)}" y="${n(y)}" text-anchor="${a}">${t}</text>`;
+        const lead = (x1, y1, x2, y2, t, a = "start") =>
+          `<path class="lead" d="M${n(x1)},${n(y1)} L${n(x2)},${n(y2)}"/><circle class="dot" cx="${n(x1)}" cy="${n(y1)}" r=".7"/>` +
+          T(x2 + (a === "end" ? -1.5 : 1.5), y2 + 1.2, t, a);
+        const H0 = HEADER + 22;
+
+        // ---------- Section A–A through a mounting block ----------
+        let A = "";
+        A +=
+          R(D, -6, 8, H0 + 6, "hatch") +
+          `<path class="wall" d="M${D},-6 L${D},${H0}"/>` +
+          T(D + 2, -8, "WALL", "start", "small");
+        A += R(0, 0, D, TB, "wood") + R(D / 2 - VENT.d / 2, 0, VENT.d, TB, "beyond");
+        A += R(0, RT0, D, STILE, "wood"); // divider rail
+        A +=
+          R(FACE, monTop, BODY.d, H0 - monTop, "mon") +
+          `<path class="glass" d="M${FACE},${HEADER} L${FACE},${H0}"/>`;
+        A += R(0, RT1, TRIM_T, HEADER - RT1, "pla"); // top trim strip on the bezel
+        A += Pg(
+          [
+            [g.cleat.z0, g.cleat.y0],
+            [D, g.cleat.y0],
+            [D, H0],
+            [g.cleat.z0, H0],
+          ],
+          "wood",
+        );
+        // block on the rail, screwed down; plate piece's flange + key; thumbscrew down into an insert
+        A += R(BLK.z0, bY0, BLK.long, BLK.h, "fix");
+        [BLK.z0 + 40, bz1 - 6].forEach(
+          (z) =>
+            (A +=
+              R(z - 1.6, bY0 + 2.5, 3.2, BLK.h - 2.5 + 13, "steel") +
+              R(z - 3, bY0 + 1, 6, 1.6, "steel")),
+        );
+        A += R(BLK.z0 + 24 - 2.3, bY0 + 2, 4.6, BLK.h - 3, "brass");
+        A += Pg(
+          [
+            [0, TB],
+            [PLATE_T, TB],
+            [PLATE_T, oy0],
+            [0, oy0],
+          ],
+          "pla",
+        );
+        A += Pg(
+          [
+            [0, oy1],
+            [PLATE_T, oy1],
+            [PLATE_T, fY0],
+            [BLK.z0 + 34, fY0],
+            [BLK.z0 + 34, bY0],
+            [0, bY0],
+            [0, RT0],
+            [0, oy1],
+          ],
+          "pla",
+        ); // plate below the opening + flange
+        A += R(0, bY0, PLATE_T, BLK.h, "pla");
+        A += R(BLK.z0 + 3, bY0, 31, BLK.h - 3, "key"); // dovetail key in the block
+        A += R(BLK.z0 + 24 - 3, fY0 - 2.6, 6, 2.6, "thumb");
+        // beyond the cut: saddle tray on the rail, speakerphone, gate
+        A += R(PLATE_T, sy1, backZ - PLATE_T, RT0 - sy1, "beyond");
+        A +=
+          `<rect class="spk spkb" x="${sz0}" y="${n(sy0)}" width="${SPK.d}" height="${SPK.h}" rx="9"/>` +
+          T(sz0 + SPK.d / 2, MIC_Y + 1.5, SPK.name, "middle", "small");
+        A += R(PLATE_T, oy0 + 2, GASKET, oy1 - oy0 - 4, "tpu");
+        A += R(gz0, sy0 + 14, GATE_T, RT0 - sy0 - 14, "beyond");
+        // labels
+        A += lead(1.5, (TB + oy0) / 2, -10, 22, "3 mm plate, flush", "end");
+        A += lead(PLATE_T + 0.5, MIC_Y + 10, -10, MIC_Y + 6, "1 mm TPU gasket", "end");
+        A += lead(BLK.z0 + 1.5, bY0 + 4, -10, bY0 - 6, "Front stop sets it flush", "end");
+        A += lead(4, RT0 + 9, -10, RT0 + 9, `Divider rail, 1×4`, "end");
+        A += lead(1, RT1 + 9, -10, RT1 + 12, "Top trim strip", "end");
+        A += lead(BLK.z0 + 24, fY0 - 1.3, D + 12, fY0 - 26, "M3 thumbscrew, from above");
+        A += lead(BLK.z0 + 24, bY0 + 5, D + 12, fY0 - 16, "M3 heat-set insert in the block");
+        A += lead(BLK.z0 + 15, bY0 + 3, D + 12, fY0 - 6, "Dovetail key on the piece's flange");
+        A += lead(BLK.z0 + 50, bY0 + 5, D + 12, RT0 + 1, "Mounting block (permanent)");
+        A += lead(bz1 - 6, RT0 + 8, D + 12, RT0 + 11, "Wood screws DOWN into the rail");
+        A += lead(gz0 + 2, sy0 + 26, D + 12, sy0 + 16, "Drop-in gate (beyond)");
+        A += lead(40, sy0 + 8, D + 12, sy0 + 2, "Speakerphone + saddle (beyond, dashed)");
+        A += lead(D / 2, 3, D + 12, -2, "Vent hole + topper socket (beyond)");
+        A += lead(30, HEADER + 12, D + 12, HEADER + 16, "Monitor");
+        A += lead(80, g.cleat.y0 + 6, D + 12, g.cleat.y0 + 4, "French cleat, under the rail");
+
+        // ---------- Back view ----------
+        const mx = (x) => IW - x;
+        const pc = HP.side,
+          cx0 = pc,
+          cx1 = IW - pc,
+          sx0 = IW / 2 - SPK.w / 2,
+          sx1 = IW / 2 + SPK.w / 2;
+        const camX = IW / 2 + CAM_DX,
+          camY = MIC_Y;
+        const blocks = [sx0 - 1.5 - BLK.w / 2, sx1 + 1.5 + BLK.w / 2, pc / 2, IW - pc / 2];
+        let Bv = "";
+        Bv +=
+          R(-STILE, 0, IW + 2 * STILE, TB, "wood") +
+          R(-STILE, TB, STILE, RT1 - TB + 8, "wood") +
+          R(IW, TB, STILE, RT1 - TB + 8, "wood") +
+          R(0, RT0, IW, STILE, "wood");
+        const plate = (x0, x1, name) =>
+          R(mx(x1), TB, x1 - x0, RT0 - TB, "pla") +
+          T(mx((x0 + x1) / 2), TB + 8, name, "middle", "small inv");
+        Bv +=
+          plate(0, cx0, "left piece") +
+          plate(cx0, cx1, "centre piece") +
+          plate(cx1, IW, "right piece");
+        Bv +=
+          R(mx(cx0), TB + 4, 8, RT0 - TB - 18, "lap") +
+          R(mx(cx1 + 8), TB + 4, 8, RT0 - TB - 18, "lap");
+        Bv += `<rect class="hid" x="${n(mx(sx1 + 1))}" y="${n(oy0)}" width="${SPK.w + 2}" height="${n(oy1 - oy0)}" rx="15"/>`;
+        Bv += R(mx(sx1 + 1), sy1, SPK.w + 2, RT0 - sy1, "pla2"); // saddle tray on the rail
+        Bv += `<path class="pla2" d="M${n(mx(sx1))},${n(sy0 + 14)} H${n(mx(sx0))} V${n(sy1)} H${n(mx(IW / 2 - 12))} V${n(sy1 - 8)} H${n(mx(IW / 2 + 12))} V${n(sy1)} H${n(mx(sx1))} Z"/>`;
+        blocks.forEach((x) => {
+          const X = mx(x),
+            w = BLK.w;
+          Bv += R(X - w / 2, bY0, w, BLK.h, "fix");
+          Bv += Pg(
+            [
+              [X - 3.5, bY0],
+              [X + 3.5, bY0],
+              [X + 5.5, RT0 - 3],
+              [X - 5.5, RT0 - 3],
+            ],
+            "key",
+          );
+          Bv += R(X - w / 2 - 2, fY0, w + 4, 3, "key") + R(X - 3, fY0 - 2.6, 6, 2.6, "thumb");
+          Bv +=
+            R(X - 6.5, bY0 + 3, 1.4, BLK.h - 3 + 9, "steel") +
+            R(X + 5.1, bY0 + 3, 1.4, BLK.h - 3 + 9, "steel");
+        });
+        Bv += R(mx(camX + CAM.w / 2), camY - CAM.h / 2, CAM.w, CAM.h, "pcb");
+        [
+          [-10.5, -6.25],
+          [10.5, -6.25],
+          [-10.5, 6.25],
+          [10.5, 6.25],
+        ].forEach(
+          ([dx, dy]) =>
+            (Bv += `<circle class="steel" cx="${n(mx(camX + dx))}" cy="${n(camY + dy)}" r="1.3"/>`),
+        );
+        Bv += R(mx(camX + 8), TB, 16, camY - CAM.h / 2 - TB, "ribbon");
+        const bl = (x, y, tx, ty, t, a) => lead(mx(x), y, tx, ty, t, a);
+        Bv += bl(
+          blocks[1],
+          bY0 + 5,
+          mx(blocks[1]) - 10,
+          RT1 + 14,
+          "4 blocks screwed down into the rail, for good",
+          "start",
+        );
+        Bv += bl(blocks[0], fY0 - 1.3, IW + STILE + 4, fY0 - 1.3, "Thumbscrew from above", "start");
+        Bv += bl(
+          IW / 2,
+          RT0 - 4,
+          mx(IW / 2) - 40,
+          RT1 + 26,
+          "Saddle tray: the speakerphone's weight goes into the rail",
+          "start",
+        );
+        Bv += bl(camX, camY + CAM.h / 2, -STILE, RT1 + 38, "Pi Camera 3 on 4 × M2", "start");
+        Bv += bl(IW / 2 + 60, sy0 + 20, IW + STILE + 4, sy0 + 20, "Drop-in gate", "start");
+
+        const S1 = 2.2,
+          S2 = 1.05,
+          padL = 125,
+          bvW = IW + 2 * STILE + 70;
+        const W = Math.max(padL + (D + 8) * S1 + 170, bvW * S2 + 60),
+          H1 = (H0 + 6) * S1 + 30,
+          H2 = (RT1 + 50) * S2;
+        return `<div class="dt-card">
+    <h3>Header detail · divider rail</h3>
+    <p>The divider rail does the heavy lifting. Four printed blocks are screwed <b>down</b> into it once (easy to reach, even before the box goes together). The centre piece is a front plate with a saddle tray behind it that sits right on the rail, so the speakerphone's weight goes into the wood, not into a hanging part. Each piece slides in from the back on a dovetail to the block's front stop (flush) and locks with one M3 thumbscrew from above.</p>
+    <svg class="dt" viewBox="${-padL} -16 ${W} ${H1 + H2 + 50}" width="${W * 2.4}" height="${(H1 + H2 + 50) * 2.4}">
+      <defs><pattern id="dtHatch" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2.4" stroke="#9aa0a6" stroke-width=".5"/></pattern></defs>
+      <g transform="scale(${S1})">${A.replace(/class="(lbl|small|dimt|lead|dim)"/g, 'class="$1 sA"')}</g>
+      ${T(0, -8, "SECTION A–A · through a mounting block, front on the left", "start", "h")}
+      <g transform="translate(${-padL + 30},${H1 + 40}) scale(${S2})">${T(-STILE, -18, "BACK VIEW · looking along the slide", "start", "h")}${Bv}</g>
+    </svg>
+    <div class="dt-cols">
+      <div><h4>Printed parts</h4><table>
+        <tr><th>Part</th><th>Size (mm)</th><th>Print</th></tr>
+        <tr><td>Mounting blocks × 4</td><td>${BLK.w} × ${BLK.long} × ${BLK.h}</td><td>PETG, screw face down</td></tr>
+        <tr><td>Centre piece (plate + saddle)</td><td>${Math.round(HP.mid)} × ${Math.round(RT0 - TB)} face, ${Math.round(backZ)} deep</td><td>PETG, face down, no supports</td></tr>
+        <tr><td>Gate</td><td>${SPK.w} × ${Math.round(RT0 - sy0 - 14)} × ${GATE_T}</td><td>PETG or PLA, flat</td></tr>
+        <tr><td>Left / right pieces</td><td>${Math.round(pc)} × ${Math.round(RT0 - TB)} face</td><td>PLA, face down</td></tr>
+        <tr><td>Gasket</td><td>${Math.round(SPK.w + 2)} × ${Math.round(SPK.h + 2)} ring, ${GASKET} thick</td><td>TPU, flat</td></tr>
+      </table></div>
+      <div><h4>Hardware</h4><table>
+        <tr><td>8 × #6 × 3/4″ wood screws</td><td>2 per block, down into the rail, once</td></tr>
+        <tr><td>4 × M3 heat-set inserts</td><td>one in each block</td></tr>
+        <tr><td>4 × M3 × 10 thumbscrews</td><td>from above, through each piece's flange</td></tr>
+        <tr><td>4 × M2 × 5 self-tapping</td><td>camera board to its standoffs</td></tr>
+      </table>
+      <h4>Swap a part</h4><ol>
+        <li>Lift the cabinet off the cleat (or reach in from the back).</li>
+        <li>Speakerphone: lift the gate out, slide it back off the saddle.</li>
+        <li>Any piece: undo its thumbscrew and slide it out the back; slide the new one in to the stop and tighten.</li>
+      </ol></div>
+    </div>
+    <p class="dt-note">To place the blocks: slide each onto its piece, hold the piece flush against a straightedge on the face, and screw the block down into the rail. Nothing in the header touches the monitor: the rail sits between them. Check the camera's hole pattern (21 × 12.5 mm) and lens position against Raspberry Pi's drawing before printing.</p>
+  </div>`;
+      }
+
+      function headerDetailHtml(g) {
+        if (RAIL) return headerDetailRail(g);
+        if (BOT())
+          return `<div class="dt-card"><h3>Header detail</h3><p>This detail is drawn for the speakerphone-at-top layout. Switch <b>Speakerphone</b> to <b>Top</b> to see it. With the speakerphone at the bottom the same cradle flips into the footer and slides onto blocks screwed to the bottom board.</p></div>`;
+        const D = g.depth,
+          TB = STILE,
+          IW = WIN.w,
+          monTop = HEADER - BEZEL.t;
+        const sy0 = MIC_Y - SPK.h / 2,
+          sy1 = MIC_Y + SPK.h / 2;
+        const sz0 = PLATE_T + GASKET,
+          sz1 = sz0 + SPK.d;
+        const shY1 = sy1 + SHELF_T,
+          gz0 = sz1 + 0.5,
+          gz1 = gz0 + GATE_T,
+          backZ = gz1 + 1;
+        const plateBot = monTop - 0.5,
+          oy0 = sy0 - SPK_GAP,
+          oy1 = sy1 + SPK_GAP;
+        const clear = monTop - shY1,
+          bY1 = TB + BLK.h,
+          bz1 = BLK.z0 + BLK.long,
+          topClear = sy0 - bY1;
+        const n = (v) => +v.toFixed(2);
+        const R = (x, y, w, h, cls, extra = "") =>
+          `<rect class="${cls}" x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" ${extra}/>`;
+        const Pg = (pts, cls) =>
+          `<polygon class="${cls}" points="${pts.map(([a, b]) => `${n(a)},${n(b)}`).join(" ")}"/>`;
+        const T = (x, y, t, a = "start", cls = "lbl") =>
+          `<text class="${cls}" x="${n(x)}" y="${n(y)}" text-anchor="${a}">${t}</text>`;
+        const lead = (x1, y1, x2, y2, t, a = "start") =>
+          `<path class="lead" d="M${n(x1)},${n(y1)} L${n(x2)},${n(y2)}"/><circle class="dot" cx="${n(x1)}" cy="${n(y1)}" r=".7"/>` +
+          T(x2 + (a === "end" ? -1.5 : 1.5), y2 + 1.2, t, a);
+        const dimH = (x1, x2, y, t) =>
+          `<path class="dim" d="M${n(x1)},${n(y)} L${n(x2)},${n(y)} M${n(x1)},${n(y - 1.5)} L${n(x1)},${n(y + 1.5)} M${n(x2)},${n(y - 1.5)} L${n(x2)},${n(y + 1.5)}"/>` +
+          T((x1 + x2) / 2, y - 2, t, "middle", "dimt");
+
+        // ---------- Section A–A: through a cradle mounting block, front on the left, wall on the right ----------
+        let A = "";
+        A +=
+          R(D, -6, 8, 136, "hatch") +
+          `<path class="wall" d="M${D},-6 L${D},130"/>` +
+          T(D + 2, -8, "WALL", "start", "small");
+        A += R(0, 0, D, TB, "wood") + R(D / 2 - VENT.d / 2, 0, VENT.d, TB, "beyond"); // top board; topper insert from the top
+        A +=
+          R(FACE, monTop, BODY.d, 130 - monTop, "mon") +
+          `<path class="glass" d="M${FACE},${HEADER} L${FACE},130"/>`;
+        A += Pg(
+          [
+            [g.cleat.z0, g.cleat.y0],
+            [D, g.cleat.y0],
+            [D, 130],
+            [g.cleat.z0, 130],
+          ],
+          "wood",
+        );
+        // mounting block (fixed): wood screws up into the top board, a front stop, a heat-set insert at the back
+        A += R(BLK.z0, TB, BLK.long, BLK.h, "fix");
+        [BLK.z0 + 14, bz1 - 22].forEach(
+          (z) =>
+            (A +=
+              R(z - 1.6, TB - 13, 3.2, 13 + BLK.h - 2.5, "steel") +
+              R(z - 3, TB + BLK.h - 3, 6, 1.6, "steel")),
+        );
+        A += R(bz1 - 9, TB + 2, 4.6, BLK.h - 2, "brass");
+        // cradle: plate, lip, shelf, cheek (cut), key in the block's dovetail, rear lug + thumbscrew
+        A += Pg(
+          [
+            [0, TB],
+            [PLATE_T, TB],
+            [PLATE_T, oy0],
+            [0, oy0],
+          ],
+          "pla",
+        );
+        A += Pg(
+          [
+            [0, oy1],
+            [PLATE_T, oy1],
+            [PLATE_T, sy1],
+            [backZ, sy1],
+            [backZ, shY1],
+            [PLATE_T, shY1],
+            [PLATE_T, plateBot],
+            [LIP_T, plateBot],
+            [LIP_T, HEADER],
+            [0, HEADER],
+          ],
+          "pla",
+        );
+        A += Pg(
+          [
+            [48, shY1],
+            [68, shY1],
+            [68, shY1 + 6],
+            [52, shY1 + 3],
+          ],
+          "pla",
+        );
+        A += R(PLATE_T, bY1, backZ - PLATE_T, sy1 - bY1, "beyond"); // cheek outline (beside the speakerphone)
+        A += R(PLATE_T, bY1, backZ - PLATE_T, 2.5, "pla"); // cheek top rail
+        A += R(BLK.z0 + 3, TB + 3, BLK.long - 3, BLK.h - 3, "key"); // dovetail key inside the block
+        A += R(bz1 - 12, bY1 + 2.5, 12, 3, "pla") + R(bz1 - 9.5, bY1 + 5.5, 4, 2.6, "thumb"); // rear lug + thumbscrew
+        A += R(PLATE_T, oy0 + 2, GASKET, oy1 - oy0 - 4, "tpu");
+        A +=
+          `<rect class="spk spkb" x="${sz0}" y="${n(sy0)}" width="${SPK.d}" height="${SPK.h}" rx="9"/>` +
+          T(sz0 + SPK.d / 2, MIC_Y + 1.5, SPK.name, "middle", "small");
+        A += R(gz0, sy0 + 10, GATE_T, sy1 - sy0 - 10, "pla");
+        // labels
+        A += lead(BLK.z0 + 20, TB + 5, -10, 4, "Mounting block (permanent)", "end");
+        A += lead(BLK.z0 + 14, TB - 6, -10, 12, "Wood screws, put in once", "end");
+        A += lead(1.5, oy0 - 2, -10, 22, "3 mm plate, flush", "end");
+        A += lead(BLK.z0 + 1.5, TB + 5, -10, 30, "Front stop sets it flush", "end");
+        A += lead(PLATE_T + 0.5, MIC_Y + 12, -10, MIC_Y + 10, "1 mm TPU gasket", "end");
+        A += lead(0.8, 98, -10, 104, "Lip over top bezel", "end");
+        A += lead(40, TB + 6, D + 12, 22, "Dovetail key slides in from the back");
+        A += lead(bz1 - 7, TB + 4, D + 12, 10, "M3 heat-set insert in the block");
+        A += lead(bz1 - 7.5, bY1 + 7, D + 12, 36, "M3 thumbscrew locks it");
+        A += lead(gz1 - 1, sy0 + 22, D + 12, 50, "Drop-in gate (no tools)");
+        A += lead(40, sy1 + 1.5, D + 12, 86, `Shelf, ${SHELF_T} mm`);
+        A += lead(60, shY1 + 3, D + 12, 98, "Ribs behind the monitor");
+        A += lead(30, sy0 + 6, D + 12, 64, "Speakerphone beyond the cheek (dashed)");
+        A += lead(D / 2, 3, D + 12, -2, "Vent hole + topper socket (beyond)");
+        A += lead(30, 112, D + 12, 112, "Monitor");
+        A += lead(80, 118, D + 12, 124, "French cleat");
+        A +=
+          `<path class="dim" d="M-3,${n(shY1)} L-3,${n(monTop)} M-4.5,${n(shY1)} L-1.5,${n(shY1)} M-4.5,${n(monTop)} L-1.5,${n(monTop)}"/>` +
+          T(-5, monTop + 0.6, `${clear.toFixed(1)} clear`, "end", "dimt");
+        A += dimH(sz0, sz1, sy0 + 8, `${SPK.d}`);
+        const secH = 136;
+
+        // ---------- Back view: looking along the slide, so the dovetails show in profile ----------
+        const mx = (x) => IW - x;
+        const pc = HP.side,
+          cx0 = pc,
+          cx1 = IW - pc,
+          sx0 = IW / 2 - SPK.w / 2,
+          sx1 = IW / 2 + SPK.w / 2;
+        const camX = IW / 2 + CAM_DX,
+          camY = MIC_Y;
+        const blocks = [sx0 - 1.5 - BLK.w / 2, sx1 + 1.5 + BLK.w / 2, pc / 2, IW - pc / 2]; // cradle blocks sit outboard of the speakerphone, over the cheeks
+        let Bv = "";
+        Bv +=
+          R(-STILE, 0, IW + 2 * STILE, TB, "wood") +
+          R(-STILE, TB, STILE, HEADER - TB + 6, "wood") +
+          R(IW, TB, STILE, HEADER - TB + 6, "wood");
+        const plate = (x0, x1, name) =>
+          R(mx(x1), TB, x1 - x0, HEADER - TB, "pla") +
+          T(mx((x0 + x1) / 2), HEADER - 3, name, "middle", "small inv");
+        Bv +=
+          plate(0, cx0, "left piece") +
+          plate(cx0, cx1, "centre cradle") +
+          plate(cx1, IW, "right piece");
+        Bv +=
+          R(mx(cx0), TB + BLK.h + 4, 8, HEADER - TB - BLK.h - 12, "lap") +
+          R(mx(cx1 + 8), TB + BLK.h + 4, 8, HEADER - TB - BLK.h - 12, "lap");
+        Bv += `<rect class="hid" x="${n(mx(sx1 + 1))}" y="${n(oy0)}" width="${SPK.w + 2}" height="${n(oy1 - oy0)}" rx="15"/>`;
+        Bv +=
+          R(mx(sx0 - 1), bY1, CHEEK_T, sy1 - bY1, "pla2") +
+          R(mx(sx1 + 1 + CHEEK_T), bY1, CHEEK_T, sy1 - bY1, "pla2");
+        Bv += R(mx(sx1 + 1 + CHEEK_T), sy1, SPK.w + 2 + 2 * CHEEK_T, SHELF_T, "pla2");
+        Bv += `<path class="pla2" d="M${n(mx(sx1))},${n(sy0 + 10)} H${n(mx(sx0))} V${n(sy1)} H${n(mx(IW / 2 - 12))} V${n(sy1 - 8)} H${n(mx(IW / 2 + 12))} V${n(sy1)} H${n(mx(sx1))} Z"/>`;
+        // blocks in profile: block body, dovetail key (wide at the top, so it can't drop out), screws, thumbscrew
+        blocks.forEach((x) => {
+          const X = mx(x),
+            w = BLK.w;
+          Bv += R(X - w / 2, TB, w, BLK.h, "fix");
+          Bv += Pg(
+            [
+              [X - 5.5, TB + 3],
+              [X + 5.5, TB + 3],
+              [X + 3.5, TB + BLK.h],
+              [X - 3.5, TB + BLK.h],
+            ],
+            "key",
+          );
+          Bv +=
+            R(X - 6.5, TB - 8, 1.4, 8 + 2.5, "steel") + R(X + 5.1, TB - 8, 1.4, 8 + 2.5, "steel");
+          Bv +=
+            R(X - 3.5, TB + BLK.h, 7, 3, "key") +
+            `<circle class="thumb" cx="${n(X)}" cy="${n(TB + BLK.h + 6)}" r="2.6"/>`;
+        });
+        Bv += R(mx(camX + CAM.w / 2), camY - CAM.h / 2, CAM.w, CAM.h, "pcb");
+        [
+          [-10.5, -6.25],
+          [10.5, -6.25],
+          [-10.5, 6.25],
+          [10.5, 6.25],
+        ].forEach(
+          ([dx, dy]) =>
+            (Bv += `<circle class="steel" cx="${n(mx(camX + dx))}" cy="${n(camY + dy)}" r="1.3"/>`),
+        );
+        Bv += R(mx(camX + 8), TB + BLK.h + 6, 16, camY - CAM.h / 2 - TB - BLK.h - 6, "ribbon");
+        const bl = (x, y, tx, ty, t, a) => lead(mx(x), y, tx, ty, t, a);
+        Bv += bl(
+          blocks[1],
+          TB + 5,
+          mx(blocks[1]) - 10,
+          -7,
+          "4 mounting blocks, screwed to the top board for good",
+          "start",
+        );
+        Bv += bl(
+          blocks[0],
+          TB + BLK.h + 6,
+          IW + STILE + 4,
+          TB + 24,
+          "Thumbscrew under each block",
+          "start",
+        );
+        Bv += bl(
+          camX,
+          camY + CAM.h / 2,
+          -STILE,
+          HEADER + 14,
+          "Pi Camera 3 on 4 × M2; ribbon out the back",
+          "start",
+        );
+        Bv += bl(
+          cx1 + 4,
+          MIC_Y,
+          -STILE + 30,
+          HEADER + 26,
+          "Half-lap hides each seam (no screw)",
+          "start",
+        );
+        Bv += bl(
+          IW / 2,
+          sy1 - 4,
+          mx(IW / 2) - 30,
+          HEADER + 14,
+          "Drop-in gate, notch for the USB cable",
+          "start",
+        );
+        const bvW = IW + 2 * STILE + 60;
+
+        const S1 = 2.2,
+          S2 = 1.05,
+          padL = 125,
+          W = Math.max(padL + (D + 8) * S1 + 150, bvW * S2 + 60),
+          H1 = secH * S1 + 30,
+          H2 = (HEADER + 46) * S2;
+        return `<div class="dt-card">
+    <h3>Header detail · printed mounting blocks</h3>
+    <p>Four small printed blocks are screwed to the underside of the top board once and stay there. Each header piece has a dovetail key on top: slide it in from the back until it hits the block's front stop (that sets it flush), then turn one M3 thumbscrew into a heat-set insert in the block. The speakerphone has no mounting points, so the centre piece is a cradle: it sits on a shelf, a gasket seals it to the opening, and a drop-in gate keeps it pushed forward.</p>
+    <svg class="dt" viewBox="${-padL} -16 ${W} ${H1 + H2 + 44}" width="${W * 2.4}" height="${(H1 + H2 + 44) * 2.4}">
+      <defs><pattern id="dtHatch" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2.4" stroke="#9aa0a6" stroke-width=".5"/></pattern></defs>
+      <g transform="scale(${S1})">${A.replace(/class="(lbl|small|dimt|lead|dim)"/g, 'class="$1 sA"')}</g>
+      ${T(0, -8, "SECTION A–A · through a cradle mounting block, front on the left", "start", "h")}
+      <g transform="translate(${-padL + 30},${H1 + 40}) scale(${S2})">${T(-STILE, -18, "BACK VIEW · looking along the slide, so the dovetails show in profile", "start", "h")}${Bv}</g>
+    </svg>
+    <div class="dt-cols">
+      <div><h4>Printed parts</h4><table>
+        <tr><th>Part</th><th>Size (mm)</th><th>Print</th></tr>
+        <tr><td>Mounting blocks × 2 (cradle)</td><td>${BLK.w} × ${BLK.long} × ${BLK.h}</td><td>PETG, screw face down</td></tr>
+        <tr><td>Mounting blocks × 2 (sides)</td><td>${BLK.w} × ${BLK.short} × ${BLK.h}</td><td>PETG, screw face down</td></tr>
+        <tr><td>Centre cradle</td><td>${Math.round(HP.mid)} × ${Math.round(HEADER - TB)} face, ${Math.round(backZ)} deep</td><td>PETG, face down, no supports</td></tr>
+        <tr><td>Gate</td><td>${SPK.w} × ${Math.round(sy1 - sy0 - 10)} × ${GATE_T}</td><td>PETG or PLA, flat</td></tr>
+        <tr><td>Left / right pieces</td><td>${Math.round(pc)} × ${Math.round(HEADER - TB)} face</td><td>PLA, face down</td></tr>
+        <tr><td>Gasket</td><td>${Math.round(SPK.w + 2)} × ${Math.round(SPK.h + 2)} ring, ${GASKET} thick</td><td>TPU, flat</td></tr>
+      </table></div>
+      <div><h4>Hardware</h4><table>
+        <tr><td>8 × #6 × 3/4″ wood screws</td><td>2 per block, into the top board, once</td></tr>
+        <tr><td>4 × M3 heat-set inserts</td><td>one in the back of each block</td></tr>
+        <tr><td>4 × M3 × 10 thumbscrews</td><td>one per piece (two for the cradle)</td></tr>
+        <tr><td>4 × M2 × 5 self-tapping</td><td>camera board to its standoffs</td></tr>
+      </table>
+      <h4>Swap a part</h4><ol>
+        <li>Lift the cabinet off the cleat (or reach in from the back).</li>
+        <li>Speakerphone: lift the gate out, slide it back off the shelf.</li>
+        <li>Any piece: undo its thumbscrew and slide it out the back. Slide the new one in to the stop and tighten.</li>
+      </ol></div>
+    </div>
+    <p class="dt-note">Clearances: the cradle's blocks and thumbscrews sit outboard of the speakerphone, so it slides straight out the back; the shelf is ${clear.toFixed(1)} mm above the monitor's top, so nothing rests on the monitor. To place the blocks, slide each one onto its piece, push the piece flush against a straightedge on the face, and screw the block up into the top board. Check the camera's hole pattern (21 × 12.5 mm) and lens position against Raspberry Pi's drawing before printing.</p>
+  </div>`;
+      }
+
+      function render() {
+        applySpk();
+        topperCacheReset();
+        G = geom();
+        $("railNote").textContent = BOT()
+          ? "The divider rail applies to the speakerphone-at-top layout."
+          : RAIL
+            ? `A third 1×4 runs across the box between the speakerphone and the monitor, like the top and bottom boards. The speakerphone sits on it, the printed panel only fills the ${Math.round(PANEL_BOT - STILE)} mm above it, and an 18 mm printed trim strip goes back under it so the screen has the same border all round.`
+            : "No rail: the printed header panel runs from under the top board straight down to the screen.";
+        $("spkNote").textContent = BOT()
+          ? "The speakerphone sits centred in a printed footer panel under the screen (it replaces the bottom trim). The camera sits alone, centred in a short header, so the top is only " +
+            Math.round(HEADER) +
+            " mm."
+          : "The speakerphone sits centred in the printed header with the camera in the piece to its right.";
+        svgSeq = 0;
+        const layout = "portrait-lower";
+        const zone = Math.round(px(G.zone)),
+          want = layout + zone;
+        if (!screenLayout)
+          $("frame").src = `screen.html?layout=${layout}&zone=${zone}&season=${opt.season}`;
+        else if (screenLayout !== want)
+          $("frame").contentWindow.postMessage({ type: "layout", layout, zone }, "*");
+        if (screenLayout)
+          $("frame").contentWindow.postMessage({ type: "season", season: opt.season }, "*");
+        screenLayout = want;
+
+        const S = SEASONS[opt.season];
+        MT = S ? Math.max(48, px(topperCrown(opt.season)) + 34) : M;
+        const W = px(G.W),
+          H = px(G.H),
+          ox = M + px(G.ext.l),
+          oy = MT;
+        const sx = M + px(G.OW) + SIDE_GAP;
+        const stage = $("stage");
+        stage.style.width = sx + px(G.depth) + M + "px";
+        stage.style.height = px(G.OH) + MT + M + (S ? 30 : 0) + "px";
+
+        // Frame: stiles full height, rails top and bottom between them.
+        const R = px(G.rail),
+          T = px(G.top),
+          P = px(PANEL.h);
+        Object.assign($("cab").style, {
+          left: M + "px",
+          top: oy + "px",
+          width: px(G.OW) + "px",
+          height: H + "px",
+        });
+        $("cab").innerHTML = cabinetSvg(G, WOODS[opt.wood]);
+        $("screen").style.display = opt.mon === "off" ? "none" : "";
+        Object.assign($("screen").style, {
+          left: ox + R + px(TRIM) + "px",
+          top: oy + T + px(TRIM) + "px",
+          width: px(PANEL.w) + "px",
+          height: px(PANEL.h) + "px",
+        });
+
+        const parts = $("parts");
+        parts.style.cssText = `position:absolute;left:${ox}px;top:${oy}px`;
+        parts.innerHTML = partsHtml(G);
+        const side = $("sideview");
+        side.style.cssText = `position:absolute;left:${sx}px;top:${oy}px`;
+        side.innerHTML = sideHtml(G);
+
+        const dims = $("dims");
+        dims.setAttribute("width", stage.style.width.replace("px", ""));
+        dims.setAttribute("height", stage.style.height.replace("px", ""));
+        dims.innerHTML = opt.dims === "on" ? dimsSvg(G, sx) : "";
+        document.body.classList.toggle("hide-ids", opt.dims !== "on");
+        $("spec").innerHTML = specHtml(G);
+        $("cuts").innerHTML = cutsHtml(G);
+        $("layoutNote").textContent = NOTE;
+        $("seasonNote").textContent = S
+          ? S.note +
+            ` Two pieces, each printed flat about ${TOPPER_T} mm thick in up to 4 colors. A foot on the back rests on the top with a hollow peg that drops into a top vent hole and twists to lock (air still flows through it); the rest hangs down the face, clear of the mic and camera. Swap a piece with a quarter turn.`
+          : `The two top vent holes, ${MOUNT_IN} mm in from each end, double as the topper mounts: each gets a printed vent sleeve with a twist-lock socket. Pick a season to see a pair of printed toppers on them.`;
+        $("seasonPal").innerHTML = S
+          ? Object.values(S.pal)
+              .map(([n, hex]) => `<span><i style="background:${hex}"></i>${n}</span>`)
+              .join("")
+          : "";
+        document
+          .querySelectorAll(".seg")
+          .forEach((seg) =>
+            seg
+              .querySelectorAll("button")
+              .forEach((b) => b.setAttribute("aria-pressed", opt[seg.dataset.opt] === b.dataset.v)),
+          );
+        const det = opt.view === "header";
+        $("stage").hidden = det;
+        $("detail").hidden = !det;
+        if (det) $("detail").innerHTML = headerDetailHtml(G);
+        bind();
+        fit();
+      }
+
+      function fit() {
+        const view = $("view"),
+          stage = opt.view === "header" ? $("detail") : $("stage");
+        const s = Math.min(
+          view.clientWidth / stage.offsetWidth,
+          view.clientHeight / stage.offsetHeight,
+          1.6,
+        );
+        const x = (view.clientWidth - stage.offsetWidth * s) / 2,
+          y = (view.clientHeight - stage.offsetHeight * s) / 2;
+        stage.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+      }
+      addEventListener("resize", fit);
+
+      /* ---- Controls ---- */
+      document.querySelectorAll(".seg").forEach((seg) =>
+        seg.addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          opt[seg.dataset.opt] = b.dataset.v;
+          const u = new URL(location);
+          u.searchParams.set(seg.dataset.opt, b.dataset.v);
+          ["layout", "base", "btn", "color", "spk", "btnpos", "place", "mount"].forEach((k) =>
+            u.searchParams.delete(k),
+          ); // retired options
+          history.replaceState(null, "", u);
+          b.blur();
+          render();
+        }),
+      );
+
+      /* ---- Buttons → screen ---- */
+      const frame = $("frame");
+      const KEYMAP = { a: "L1", s: "L2", d: "L3", f: "L4", j: "R1", k: "R2", l: "R3", ";": "R4" };
+      function press(id) {
+        flash(id);
+        frame.contentWindow.postMessage({ type: "press", id }, "*");
+      }
+      function flash(id) {
+        document.querySelectorAll(`.hb[data-id="${id}"]`).forEach((el) => {
+          el.classList.add("down");
+          setTimeout(() => el.classList.remove("down"), 130);
+        });
+      }
+      function bind() {
+        document
+          .querySelectorAll(".hb")
+          .forEach((el) => el.addEventListener("click", () => press(el.dataset.id)));
+        const mic = $("mic");
+        if (mic)
+          mic.addEventListener("click", () => {
+            micOn = !micOn;
+            mic.classList.toggle("listening", micOn);
+          });
+      }
+      document.addEventListener("keydown", (e) => {
+        const id = KEYMAP[e.key.toLowerCase()];
+        if (id && !e.repeat) {
+          e.preventDefault();
+          press(id);
+        }
+      });
+      addEventListener("message", (e) => {
+        if (e.data && e.data.type === "flash") flash(e.data.id);
+      });
+
+      render();
+    </script>
+  </body>
+</html>

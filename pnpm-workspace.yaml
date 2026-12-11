@@ -1,0 +1,71 @@
+packages:
+  - 20_Apps/*
+  - 30_Packages/*
+  - 40_Ifx/*
+  - 50_Infrastructure/apphost
+  - 60_UAT
+
+catalogMode: prefer
+
+catalog:
+  "@fontsource-variable/bodoni-moda": ^5.3.1
+  "@fontsource-variable/familjen-grotesk": ^5.3.1
+  "@fontsource-variable/figtree": ^5.3.1
+  "@fontsource-variable/fredoka": ^5.3.1
+  "@fontsource-variable/jost": ^5.3.1
+  "@fontsource-variable/newsreader": ^5.3.1
+  "@fontsource-variable/nunito": ^5.3.1
+  "@fontsource-variable/overpass": ^5.3.1
+  "@fontsource-variable/red-hat-display": ^5.3.1
+  "@fontsource-variable/schibsted-grotesk": ^5.3.1
+  "@fontsource-variable/sora": ^5.3.1
+  "@fontsource/alfa-slab-one": ^5.3.1
+  "@fontsource/anton": ^5.3.1
+  "@fontsource/bangers": ^5.3.1
+  "@fontsource/comic-neue": ^5.3.1
+  "@fontsource/courier-prime": ^5.3.1
+  "@fontsource/jersey-10": ^5.3.1
+  "@fontsource/lilita-one": ^5.3.1
+  "@fontsource/patrick-hand": ^5.3.1
+  "@fontsource/unifrakturcook": ^5.3.1
+  "@fontsource/yellowtail": ^5.3.1
+  "@effect/platform-node": ^4.2.1
+  "@effect/sql-pg": ^4.2.1
+  "@playwright/test": ^1.66.0
+  "@tailwindcss/vite": ^4.3.5
+  "@tanstack/react-router": ^1.171.0
+  "@tanstack/react-start": ^1.170.1
+  "@tanstack/router-cli": ^1.168.1
+  "@types/node": ^26.6.5
+  "@types/react": ^19.3.3
+  "@types/react-dom": ^19.3.0
+  # UI SDK is pre-release: exact pins, without ^.
+  "@ui-sdk/core": 0.1.0-beta.25
+  "@ui-sdk/react": 0.1.0-beta.25
+  "@vitejs/plugin-react": ^6.3.1
+  # Drizzle 1.0 is pre-release (needed for native Effect 4 support): exact pins, without ^.
+  drizzle-kit: 1.0.0-rc.6
+  drizzle-orm: 1.0.0-rc.6
+  effect: ^4.2.1
+  lucide-react: ^1.89.0
+  nanoid: ^6.0.2
+  # Nitro 3 publishes only release candidates.
+  nitro: 3.0.261103-rc
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  tailwindcss: ^4.3.5
+  typescript: ^7.0.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vite-plus: 1.10.0
+
+overrides:
+  vite@*: "catalog:"
+
+allowBuilds:
+  esbuild: true
+  lightningcss: true
+
+minimumReleaseAgeExclude:
+  - "@playwright/test@1.66.0"
+  - playwright-core@1.66.0
+  - playwright@1.66.0

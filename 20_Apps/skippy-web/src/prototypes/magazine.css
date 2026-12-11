@@ -1,0 +1,574 @@
+.p-mg {
+  --rail: 92px;
+  --ink: #160b10;
+  --pink: #d90f55;
+  --blue: #1f3fd6;
+  --yel: #ffc41f;
+  --green: #007a55;
+  --dana: #f06a1a;
+  --b: #2c6cf0;
+  --rose: #e0206c;
+  --mya: #00916a;
+  --didone: "Bodoni Moda Variable", serif;
+  background: #fff;
+  color: var(--ink);
+  font:
+    500 17px/1.28 "Figtree Variable",
+    sans-serif;
+  h1,
+  h2,
+  .td-name {
+    font-family: var(--didone);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+    font-optical-sizing: auto;
+  }
+  h3 {
+    font: 800 22px/1.1 var(--didone);
+  }
+  .nw-nav [data-page="home"] {
+    background: var(--pink);
+    color: #fff;
+  }
+  .nw-nav [data-page="calendar"] {
+    background: var(--blue);
+    color: #fff;
+  }
+  .nw-nav [data-page="food"] {
+    background: var(--yel);
+    color: var(--ink);
+  }
+  .nw-nav [data-page="todos"] {
+    background: var(--green);
+    color: #fff;
+  }
+  .nw-label {
+    font-weight: 700;
+  }
+  .mg-home {
+    background: var(--pink);
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+  .mg-home > h1 {
+    line-height: 0.8;
+    text-align: center;
+  }
+  .mg-line {
+    display: block;
+  }
+  .mg-line > b,
+  .mg-th {
+    display: block;
+    font: 800 33px/1.02 var(--didone);
+    letter-spacing: -0.02em;
+    margin-bottom: 5px;
+  }
+  .mg-line > span {
+    display: block;
+    line-height: 1.4;
+  }
+  .mg-line time {
+    display: inline-block;
+    width: 46px;
+    font-weight: 700;
+  }
+  .mg-big > b {
+    font-size: 62px;
+    letter-spacing: -0.04em;
+    line-height: 0.92;
+  }
+  .mg-th {
+    width: 100%;
+    min-height: 44px;
+  }
+  .mg-who {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 40px;
+    align-items: center;
+    border-top: 1px solid #fff9;
+  }
+  .mg-who em,
+  .mg-who i {
+    font-style: normal;
+    font-weight: 600;
+    font-size: 20px;
+  }
+  .mg-day b {
+    display: block;
+    font: 800 22px/1.1 var(--didone);
+  }
+  .mg-day span {
+    line-height: 1.15;
+    display: block;
+  }
+  .kick {
+    font-weight: 600;
+  }
+  .dek {
+    font-size: 20px;
+    line-height: 1.35;
+  }
+  .pg-cal .month {
+    background: var(--blue);
+    color: #fff;
+  }
+  .month > b {
+    font-weight: 600;
+  }
+  .month > div,
+  .month > button {
+    border-top: 1px solid #fff8;
+    font: 700 24px/1 var(--didone);
+  }
+  .month i {
+    font:
+      600 14px/1.1 "Figtree Variable",
+      sans-serif;
+    margin-top: 4px;
+  }
+  .month [data-on="true"] {
+    background: #fff;
+    color: var(--blue);
+  }
+  .pg-food,
+  .food-lead {
+    background: var(--yel);
+  }
+  .strip button > b {
+    font: 800 21px/1.1 var(--didone);
+  }
+  .food-days button {
+    border-top: 3px solid var(--ink);
+    padding: 8px 4px;
+  }
+  .food-days [data-on="true"] {
+    background: var(--ink);
+    color: var(--yel);
+  }
+  .food-list {
+    background: #fff;
+  }
+  .food-list > h2 {
+    font-size: 48px;
+    margin-bottom: 10px;
+  }
+  .td {
+    background: var(--me);
+    color: #fff;
+    --ck-mark: var(--me);
+  }
+  .td-next {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #fff9;
+  }
+  .pg-one {
+    background: #fff;
+  }
+  .one-main {
+    background: var(--me);
+    color: #fff;
+    --ck-mark: var(--me);
+  }
+  .one-side h2 {
+    font-size: 44px;
+  }
+  .one-side ul {
+    margin: 8px 0 24px;
+  }
+  .one-side li {
+    border-top: 1px solid #0003;
+  }
+}
+.p-mg[data-view="wall"] {
+  .nw-nav button {
+    flex: 1;
+    position: relative;
+    gap: 14px;
+  }
+  .nw-label {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font: 800 25px/1 var(--didone);
+  }
+  .nw-count {
+    display: none;
+  }
+  .nw-nav [data-on="true"]::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    top: calc(50% - 16px);
+    border: 16px solid transparent;
+    border-right-color: #fff;
+  }
+  .mg-home {
+    height: 100%;
+  }
+  .mg-home > h1 {
+    font-size: 356px;
+    letter-spacing: -0.055em;
+    margin: 14px 0 0 -20px;
+  }
+  .mg-date {
+    position: absolute;
+    top: 22px;
+    right: 34px;
+    font-size: 20px;
+  }
+  .mg-date b {
+    margin-left: 10px;
+  }
+  .mg-hero {
+    position: absolute;
+    width: 590px;
+    left: 300px;
+    top: 232px;
+  }
+  .mg-hero .food {
+    filter: drop-shadow(0 18px 0 #a30a3f);
+  }
+  .mg-left {
+    position: absolute;
+    left: 34px;
+    top: 342px;
+    width: 270px;
+    display: grid;
+    gap: 20px;
+  }
+  .mg-right {
+    position: absolute;
+    right: 34px;
+    top: 310px;
+    width: 250px;
+    display: grid;
+    gap: 20px;
+  }
+  .mg-week {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--ink);
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 18px;
+    padding: 0 34px;
+  }
+  .mg-day {
+    padding: 10px 0 12px;
+    min-height: 70px;
+  }
+  .pg {
+    display: grid;
+  }
+  .pg-cal {
+    grid-template: 120px 1fr / 1.25fr 1fr;
+    background: var(--blue);
+    color: #fff;
+  }
+  .pg-cal .pg-head {
+    padding: 26px 32px 0;
+  }
+  .pg-head h1 {
+    font-size: 100px;
+  }
+  .pg-cal .pg-head span {
+    display: none;
+  }
+  .cal-days {
+    display: none;
+  }
+  .cal-lead {
+    grid-area: 1 / 2 / 3 / 3;
+    background: #fff;
+    color: var(--ink);
+    padding: 36px 38px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .cal-lead h2 {
+    font-size: 70px;
+    margin: 12px 0 16px;
+  }
+  .cal-lead .events {
+    margin: 14px 0 8px;
+  }
+  .cal-lead .events li {
+    border-top: 1px solid #0003;
+    min-height: 35px;
+  }
+  .month {
+    padding: 12px 32px 28px;
+  }
+  .pg-food {
+    grid-template: 1fr 128px / 1fr 360px;
+  }
+  .pg-food .pg-head {
+    display: none;
+  }
+  .food-lead {
+    padding: 26px 36px 10px;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 30px;
+    align-items: center;
+    --ck-row: 36px;
+  }
+  .food-lead h2 {
+    font-size: 84px;
+    margin: 8px 0 10px;
+  }
+  .needs {
+    margin-top: 14px;
+  }
+  .needs-none {
+    margin-top: 14px;
+  }
+  .food-days {
+    grid-area: 2 / 1;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+    padding: 0 30px;
+  }
+  .food-days button {
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+  .food-days .food {
+    display: none;
+  }
+  .food-list {
+    grid-area: 1 / 2 / 3 / 3;
+    padding: 26px 34px;
+    --ck-row: 33px;
+  }
+  .aisle + .aisle {
+    margin-top: 9px;
+  }
+  .pg-todos {
+    grid-template-rows: 1fr;
+  }
+  .pg-todos .pg-head {
+    display: none;
+  }
+  .td-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .td {
+    padding: 30px 24px;
+    --ck-row: 60px;
+    font-size: 19px;
+  }
+  .td-name {
+    font-size: 92px;
+    margin-bottom: 250px;
+    width: 100%;
+  }
+  .td-name {
+    margin-bottom: 120px;
+  }
+  .pg-one {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .one-main {
+    padding: 28px 38px;
+  }
+  .one-main h1 {
+    font-size: 210px;
+    margin: 20px 0 30px;
+  }
+  .one-main .ck {
+    font-size: 26px;
+    min-height: 62px;
+  }
+  .one-side {
+    padding: 38px;
+    font-size: 18px;
+  }
+}
+.p-mg[data-view="phone"] {
+  .nw-nav button {
+    border-top: 5px solid transparent;
+  }
+  .nw-nav [data-on="true"] {
+    border-top-color: currentColor;
+  }
+  .mg-home {
+    padding: 12px 20px 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .mg-home > h1 {
+    font-size: 126px;
+    line-height: 0.95;
+    letter-spacing: -0.06em;
+    margin: 0 -10px;
+  }
+  .mg-date {
+    order: -1;
+    display: flex;
+    justify-content: space-between;
+  }
+  .mg-hero {
+    margin: -22px -20px 12px;
+  }
+  .mg-left,
+  .mg-right {
+    display: grid;
+    gap: 22px;
+    margin-bottom: 22px;
+  }
+  .mg-big > b {
+    font-size: 60px;
+  }
+  .mg-week {
+    background: var(--ink);
+    margin: auto -20px 0;
+    padding: 16px 20px 20px;
+  }
+  .pg-head h1 {
+    font-size: 66px;
+  }
+  .pg-head span {
+    text-align: right;
+    font-size: 15px;
+  }
+  .pg-cal {
+    background: var(--blue);
+    color: #fff;
+    padding-bottom: 0;
+    min-height: 100%;
+  }
+  .cal-days button {
+    border-top: 3px solid #fff;
+    padding: 8px 6px;
+  }
+  .cal-days [data-on="true"] {
+    background: #fff;
+    color: var(--blue);
+  }
+  .cal-lead {
+    background: #fff;
+    color: var(--ink);
+    margin: 0 -20px;
+    padding: 24px 20px;
+    order: 3;
+  }
+  .lead h2 {
+    font-size: 56px;
+    margin: 8px 0 12px;
+  }
+  .cal-lead .events {
+    margin: 12px 0;
+  }
+  .food-days .food {
+    display: none;
+  }
+  .needs {
+    margin-top: 14px;
+  }
+  .food-list {
+    margin: 0 -20px -32px;
+    padding: 24px 20px 32px;
+  }
+  .pg-todos {
+    padding: 20px 0 0;
+    gap: 0;
+  }
+  .pg-todos .pg-head {
+    padding: 0 20px 16px;
+  }
+  .td-grid {
+    gap: 0;
+  }
+  .td {
+    padding: 20px;
+    font-size: 18px;
+  }
+  .td-name {
+    font-size: 68px;
+    min-height: 72px;
+  }
+  .one-main {
+    margin: -20px -20px 0;
+    padding: 16px 20px 24px;
+    font-size: 20px;
+  }
+  .one-main h1 {
+    font-size: 112px;
+    margin: 10px 0 14px;
+  }
+}
+
+.p-mg[data-view="wall"] {
+  .mg-home > h1 {
+    font-size: 300px;
+    margin: 8px 0 0 -10px;
+    text-align: left;
+    padding-left: 34px;
+  }
+  .mg-hero {
+    width: 560px;
+    left: 306px;
+    top: 226px;
+  }
+  .mg-left {
+    top: 290px;
+    gap: 14px;
+  }
+  .mg-right {
+    top: 300px;
+    gap: 14px;
+  }
+  .mg-right .mg-who {
+    min-height: 38px;
+  }
+  .food-lead {
+    grid-template-columns: 1.35fr 1fr;
+    gap: 20px;
+  }
+  .food-lead h2 {
+    font-size: 66px;
+  }
+  .td-name {
+    margin-bottom: 36px;
+  }
+  .td {
+    --ck-row: 50px;
+  }
+  .td-list {
+    border-color: #fff9;
+  }
+}
+.p-mg[data-view="phone"] {
+  .mg-home > h1 {
+    font-size: 116px;
+  }
+  .mg-hero {
+    margin-top: -6px;
+  }
+  .pg-cal .pg-head span {
+    display: none;
+  }
+  .month i {
+    background: currentColor;
+  }
+  .pg-head h1 {
+    font-size: 58px;
+  }
+  .nw-nav [data-on="true"] {
+    border-top-color: #fff;
+  }
+}

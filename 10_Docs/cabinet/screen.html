@@ -1,0 +1,2203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=800, height=480" />
+    <title>Home Panel Screen</title>
+    <style>
+      :root {
+        --bg: #0e1116;
+        /* Glass: translucent fills + backdrop blur over the wallpaper */
+        --wallpaper: url("assets/wallpaper.svg"); /* swap for any photo, e.g. assets/wallpaper.jpg */
+        --scrim: rgba(6, 8, 14, 0.3); /* darkens the wallpaper for legibility */
+        --panel: rgba(18, 22, 32, 0.38);
+        --panel-2: rgba(255, 255, 255, 0.1);
+        --line: rgba(255, 255, 255, 0.14);
+        --sel: color-mix(in srgb, var(--accent) 20%, transparent);
+        --glass-blur: blur(18px) saturate(160%);
+        --text: #e8ebf0;
+        --muted: #8a93a3;
+        --dim: #4b5363;
+        --accent: #5aa9ff;
+        --warm: #ffb44d;
+        --good: #4cd18a;
+        --bad: #ff6b6b;
+        --key-w: 112px;
+        --w: 800px;
+        --h: 480px;
+        --bar-h: 64px;
+      }
+      :root.portrait {
+        --w: 540px;
+        --h: 960px;
+      } /* 9:16 — a 1080×1920 panel at 2× */
+
+      /* ---- Seasonal themes: match the printed topper on the cabinet (?season=… or a 'season' message) ---- */
+      :root[data-season="winter"] {
+        --wallpaper: url("assets/wallpaper-winter.svg");
+        --bg: #07122a;
+        --scrim: rgba(4, 10, 26, 0.28);
+        --panel: rgba(16, 34, 70, 0.42);
+        --accent: #8cc8ee;
+        --warm: #ee7a1f;
+        --dim: #4d6a8f;
+        --muted: #9fb3cc;
+      }
+      :root[data-season="holiday"] {
+        --wallpaper: url("assets/wallpaper-holiday.svg");
+        --bg: #06180d;
+        --scrim: rgba(3, 14, 7, 0.3);
+        --panel: rgba(10, 40, 22, 0.44);
+        --accent: #f2c230;
+        --warm: #e0384f;
+        --good: #5fc77d;
+        --dim: #4c6b55;
+        --muted: #a3b8a8;
+      }
+      :root[data-season="halloween"] {
+        --wallpaper: url("assets/wallpaper-halloween.svg");
+        --bg: #0c0614;
+        --scrim: rgba(10, 4, 18, 0.3);
+        --panel: rgba(32, 14, 50, 0.46);
+        --accent: #f07c1e;
+        --warm: #a77be0;
+        --good: #74b84a;
+        --dim: #5b4a73;
+        --muted: #b0a2c4;
+      }
+      :root[data-season="fall"] {
+        --wallpaper: url("assets/wallpaper-fall.svg");
+        --bg: #1c0f08;
+        --scrim: rgba(18, 8, 2, 0.32);
+        --panel: rgba(46, 22, 10, 0.46);
+        --accent: #f2b632;
+        --warm: #e8781f;
+        --bad: #ff6a4d;
+        --dim: #6e5038;
+        --muted: #c4a98c;
+      }
+      :root[data-season="spring"] {
+        --wallpaper: url("assets/wallpaper-spring.svg");
+        --bg: #10262a;
+        --scrim: rgba(6, 20, 18, 0.3);
+        --panel: rgba(14, 40, 34, 0.44);
+        --accent: #f48fb1;
+        --warm: #f9d648;
+        --good: #7cc95a;
+        --dim: #4d6e62;
+        --muted: #a7c2b6;
+      }
+      :root[data-season="summer"] {
+        --wallpaper: url("assets/wallpaper-summer.svg");
+        --bg: #050b1f;
+        --scrim: rgba(3, 6, 20, 0.26);
+        --panel: rgba(14, 26, 70, 0.44);
+        --accent: #7fa8ff;
+        --warm: #ff5a6a;
+        --dim: #4a5a8a;
+        --muted: #a3b0d4;
+      }
+      :root {
+        --sel: color-mix(in srgb, var(--accent) 20%, transparent);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: var(--w);
+        height: var(--h);
+        overflow: hidden;
+        background:
+          linear-gradient(var(--scrim), var(--scrim)),
+          var(--wallpaper) center / cover no-repeat,
+          var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        user-select: none;
+        cursor: default;
+      }
+
+      .ui {
+        display: grid;
+        grid-template-columns: var(--key-w) 1fr var(--key-w);
+        height: 100%;
+      }
+
+      /* ---- Soft keys: labels that sit beside each physical button ---- */
+      .keys {
+        display: grid;
+        grid-template-rows: repeat(4, 1fr);
+        background: rgba(8, 10, 16, 0.35);
+        -webkit-backdrop-filter: var(--glass-blur);
+        backdrop-filter: var(--glass-blur);
+      }
+      .card,
+      .item,
+      .wday,
+      .strip > div {
+        -webkit-backdrop-filter: var(--glass-blur);
+        backdrop-filter: var(--glass-blur);
+        box-shadow:
+          0 8px 24px rgba(0, 0, 0, 0.18),
+          inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      }
+      .bar h1,
+      .bar .meta,
+      .legend {
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+      }
+      .key {
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.2;
+        color: var(--text);
+        position: relative;
+      }
+      .keys.left .key {
+        justify-content: flex-start;
+        border-right: 1px solid var(--line);
+        padding-left: 16px;
+      }
+      .keys.right .key {
+        justify-content: flex-end;
+        text-align: right;
+        border-left: 1px solid var(--line);
+        padding-right: 16px;
+      }
+      .key::before {
+        /* tick pointing at the button */
+        content: "";
+        position: absolute;
+        top: 50%;
+        width: 6px;
+        height: 28px;
+        margin-top: -14px;
+        background: var(--dim);
+      }
+      .keys.left .key::before {
+        left: 0;
+        border-radius: 0 3px 3px 0;
+      }
+      .keys.right .key::before {
+        right: 0;
+        border-radius: 3px 0 0 3px;
+      }
+      .key.empty {
+        color: transparent;
+      }
+      .key.empty::before {
+        background: #1c2028;
+      }
+      .key.on::before {
+        background: var(--accent);
+      }
+      .key.on {
+        color: var(--accent);
+      }
+      .key .sub {
+        display: block;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .key.hit {
+        background: color-mix(in srgb, var(--accent) 18%, transparent);
+      }
+      .key.hit::before {
+        background: var(--accent);
+      }
+
+      /* ---- Main content ---- */
+      .main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 14px 16px;
+        gap: 10px;
+      }
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 10px;
+      }
+      .bar h1 {
+        margin: 0;
+        font-size: 19px;
+        font-weight: 650;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+      .bar .meta {
+        color: var(--muted);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .body {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+      .label {
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--dim);
+        flex: none;
+        display: inline-block;
+      }
+
+      /* Home */
+      .clock {
+        font-size: 56px;
+        font-weight: 300;
+        line-height: 1;
+        letter-spacing: -0.02em;
+      }
+      .date {
+        color: var(--muted);
+        font-size: 14px;
+        margin-top: 6px;
+      }
+      .wx-big {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 4px;
+      }
+      .wx-big .ic {
+        font-size: 40px;
+      }
+      .wx-big .t {
+        font-size: 44px;
+        font-weight: 300;
+        line-height: 1;
+      }
+      .mini-hours {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+        font-size: 12px;
+        text-align: center;
+      }
+      .mini-hours .h {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .agenda {
+        list-style: none;
+        margin: 6px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 2px;
+      }
+      .agenda li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        padding: 4px 0;
+      }
+      .agenda li.past {
+        color: rgba(232, 235, 240, 0.45);
+      }
+      .agenda li.past .dot {
+        opacity: 0.4;
+      }
+      .agenda .when {
+        color: var(--muted);
+        width: 58px;
+        flex: none;
+        font-variant-numeric: tabular-nums;
+      }
+      .agenda li.past .when {
+        color: rgba(232, 235, 240, 0.4);
+      }
+      .agenda .who {
+        margin-left: auto;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .agenda li.now {
+        color: var(--accent);
+      }
+
+      /* Calendar — week */
+      .week {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+        flex: 1;
+        min-height: 0;
+      }
+      .wday {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+        overflow: hidden;
+      }
+      .wday.sel {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent) inset;
+        background: var(--sel);
+      }
+      .wday .dh {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 0 2px 3px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 1px;
+      }
+      .wday .dn {
+        font-size: 10px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .wday .dd {
+        font-size: 15px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .wday.today .dd {
+        background: var(--accent);
+        color: #0e1116;
+        border-radius: 999px;
+        padding: 0 6px;
+      }
+      .wday.past {
+        opacity: 0.55;
+      }
+      .ev {
+        border-left: 3px solid var(--dim);
+        padding: 2px 4px;
+        background: var(--panel-2);
+        border-radius: 0 4px 4px 0;
+        min-width: 0;
+      }
+      .ev .et {
+        font-size: 9.5px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .ev .en {
+        font-size: 11px;
+        line-height: 1.2;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .more {
+        font-size: 10px;
+        color: var(--muted);
+        padding: 0 4px;
+      }
+      .legend {
+        display: flex;
+        gap: 12px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .legend span {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      /* Calendar — day */
+      .strip {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+      }
+      .strip > div {
+        text-align: center;
+        padding: 4px 0;
+        border-radius: 8px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .strip b {
+        display: block;
+        font-size: 15px;
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .strip .sel {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent) inset;
+        background: var(--sel);
+      }
+      .strip .today b {
+        color: var(--accent);
+      }
+      .strip .n {
+        font-size: 10px;
+        margin-top: 1px;
+      }
+      .list {
+        display: grid;
+        gap: 5px;
+        align-content: start;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        font-size: 14px;
+      }
+      .item .name {
+        flex: 1;
+        min-width: 0;
+      }
+      .item .state {
+        color: var(--muted);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+
+      /* Weather */
+      .hours {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 4px;
+        text-align: center;
+      }
+      .hours .h {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .hours .ic {
+        font-size: 20px;
+        margin: 3px 0;
+      }
+      .hours .p {
+        font-size: 10px;
+        color: var(--accent);
+      }
+      .days {
+        display: grid;
+        gap: 0;
+      }
+      .day {
+        display: grid;
+        grid-template-columns: 50px 28px 34px 1fr 34px 34px;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        padding: 3px 0;
+      }
+      .range {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--panel-2);
+        position: relative;
+      }
+      .range > i {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border-radius: 3px;
+        background: linear-gradient(90deg, var(--accent), var(--warm));
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(4, auto);
+        gap: 4px 18px;
+        font-size: 13px;
+      }
+      .facts .label {
+        font-size: 10px;
+      }
+
+      /* Finances */
+      .networth {
+        font-size: 36px;
+        font-weight: 300;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+      }
+      .up {
+        color: var(--good);
+      }
+      .down {
+        color: var(--bad);
+      }
+      .acct {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 12px;
+        font-size: 13px;
+      }
+      .acct .v {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .acct .grp {
+        grid-column: 1 / -1;
+        margin-top: 4px;
+      }
+      .budget {
+        display: grid;
+        gap: 16px;
+      }
+      .bline {
+        display: grid;
+        grid-template-columns: 96px 1fr 104px;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+      }
+      .bbar {
+        position: relative;
+        height: 10px;
+        border-radius: 5px;
+        background: var(--panel-2);
+        overflow: visible;
+      }
+      .bbar > i {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 5px;
+        background: var(--good);
+      }
+      .bbar > i.warn {
+        background: var(--warm);
+      }
+      .bbar > i.over {
+        background: var(--bad);
+      }
+      .bbar > b {
+        position: absolute;
+        top: -3px;
+        bottom: -3px;
+        width: 2px;
+        background: var(--text);
+        opacity: 0.6;
+      }
+      .bline .v {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .tag {
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: var(--panel-2);
+        color: var(--muted);
+        border: 1px solid var(--line);
+      }
+      .tag.auto {
+        color: var(--good);
+      }
+
+      /* Cameras */
+      .cams {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 6px;
+        flex: 1;
+        min-height: 0;
+      }
+      .cam {
+        position: relative;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 2px solid transparent;
+        background: #000;
+      }
+      .cam.sel {
+        border-color: var(--accent);
+      }
+      .cam .feed {
+        position: absolute;
+        inset: 0;
+      }
+      .cam .feed::after {
+        /* scanlines + vignette */
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+          repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px),
+          radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55));
+        animation: flicker 4s infinite steps(1);
+      }
+      @keyframes flicker {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        47% {
+          opacity: 0.85;
+        }
+        48% {
+          opacity: 1;
+        }
+      }
+      .cam .ov {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: 600;
+        text-shadow: 0 1px 2px #000;
+      }
+      .cam .ov.top {
+        top: 6px;
+      }
+      .cam .ov.bot {
+        bottom: 6px;
+        font-weight: 500;
+      }
+      .live {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .live i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--bad);
+        animation: blink 1.4s infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0.2;
+        }
+      }
+      .motion {
+        background: rgba(255, 180, 77, 0.9);
+        color: #000;
+        text-shadow: none;
+        padding: 1px 6px;
+        border-radius: 4px;
+      }
+
+      .toast {
+        position: absolute;
+        left: 50%;
+        bottom: 18px;
+        transform: translate(-50%, 20px);
+        background: #f1f3f6;
+        color: #0e1116;
+        padding: 8px 14px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 600;
+        opacity: 0;
+        transition:
+          opacity 0.2s,
+          transform 0.2s;
+        pointer-events: none;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      .wx-card {
+        width: 270px;
+      }
+      .wx-now {
+        align-items: center;
+        gap: 16px;
+      }
+      .wx-now .facts {
+        margin-left: auto;
+      }
+      .evs {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+      }
+
+      /* =======================================================================
+     Layouts. <html> gets data-layout + .portrait / .bars classes.
+       landscape        800×480, soft keys in left/right columns
+       portrait-sides   480×800, narrow left/right columns
+       portrait-split   480×800, L row on top, R row on bottom
+       portrait-bottom  480×800, both rows stacked under the content
+     ======================================================================= */
+
+      /* -- Side columns, narrow -- */
+      [data-layout="portrait-sides"] {
+        --key-w: 84px;
+      }
+      [data-layout="portrait-sides"] .key {
+        font-size: 13px;
+      }
+      [data-layout="portrait-sides"] .keys.left .key {
+        padding-left: 12px;
+        padding-right: 6px;
+      }
+      [data-layout="portrait-sides"] .keys.right .key {
+        padding-right: 12px;
+        padding-left: 6px;
+      }
+      [data-layout="portrait-sides"] .key .sub {
+        font-size: 10px;
+      }
+
+      /* -- Horizontal bars of soft keys -- */
+      [data-layout="portrait-bottom"] {
+        --bar-h: 56px;
+      }
+      .bars .ui {
+        grid-template-columns: 1fr;
+      }
+      [data-layout="portrait-split"] .ui {
+        grid-template-rows: var(--bar-h) 1fr var(--bar-h);
+        grid-template-areas: "kl" "main" "kr";
+      }
+      [data-layout="portrait-bottom"] .ui {
+        grid-template-rows: 1fr var(--bar-h) var(--bar-h);
+        grid-template-areas: "main" "kl" "kr";
+      }
+      .bars .keys.left {
+        grid-area: kl;
+      }
+      .bars .keys.right {
+        grid-area: kr;
+      }
+      .bars .main {
+        grid-area: main;
+        min-height: 0;
+      }
+      .bars .keys {
+        grid-template-rows: none;
+        grid-template-columns: repeat(4, 1fr);
+        border-top: 1px solid var(--line);
+      }
+      [data-layout="portrait-split"] .keys.left {
+        border-top: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .bars .keys .key {
+        justify-content: center;
+        text-align: center;
+        padding: 0 6px;
+        border: 0;
+      }
+      .bars .keys .key + .key {
+        border-left: 1px solid var(--line);
+      }
+      .bars .keys .key::before {
+        left: 50%;
+        top: auto;
+        bottom: 0;
+        width: 40px;
+        height: 5px;
+        margin: 0 0 0 -20px;
+        border-radius: 3px 3px 0 0;
+      }
+      [data-layout="portrait-split"] .keys.left .key::before {
+        top: 0;
+        bottom: auto;
+        border-radius: 0 0 3px 3px;
+      }
+
+      /* -- One column of 8 keys down the right: L1–L4 above R1–R4 -- */
+      [data-layout="portrait-one"] {
+        --key-w: 112px;
+      }
+      [data-layout="portrait-one"] .ui {
+        grid-template-columns: 1fr var(--key-w);
+        grid-template-rows: 1fr 1fr;
+        grid-template-areas: "main kl" "main kr";
+      }
+      [data-layout="portrait-one"] .main {
+        grid-area: main;
+      }
+      [data-layout="portrait-one"] .keys.left {
+        grid-area: kl;
+      }
+      [data-layout="portrait-one"] .keys.right {
+        grid-area: kr;
+        border-top: 1px solid var(--line);
+      }
+      [data-layout="portrait-one"] .keys.left .key {
+        justify-content: flex-end;
+        text-align: right;
+        border-right: 0;
+        border-left: 1px solid var(--line);
+        padding: 0 14px 0 8px;
+      }
+      [data-layout="portrait-one"] .keys.left .key::before {
+        left: auto;
+        right: 0;
+        border-radius: 3px 0 0 3px;
+      }
+
+      /* -- Keys only in a zone at the bottom of each side; an agent chat sits between them -- */
+      .dock {
+        display: none;
+      }
+      [data-layout="portrait-lower"] {
+        --key-w: 104px;
+      }
+      [data-layout="portrait-lower"] .ui {
+        grid-template-columns: var(--key-w) 1fr var(--key-w);
+        grid-template-rows: 1fr var(--zone, 340px);
+        grid-template-areas: "main main main" "kl dock kr";
+      }
+      [data-layout="portrait-lower"] .main {
+        grid-area: main;
+        min-height: 0;
+      }
+      [data-layout="portrait-lower"] .keys.left {
+        grid-area: kl;
+      }
+      [data-layout="portrait-lower"] .keys.right {
+        grid-area: kr;
+      }
+      [data-layout="portrait-lower"] .keys {
+        border-top: 1px solid var(--line);
+      }
+      [data-layout="portrait-lower"] .key {
+        font-size: 13px;
+      }
+      [data-layout="portrait-lower"] .dock {
+        grid-area: dock;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+        border-top: 1px solid var(--line);
+        background: rgba(8, 10, 16, 0.32);
+        -webkit-backdrop-filter: var(--glass-blur);
+        backdrop-filter: var(--glass-blur);
+      }
+      .chat-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--muted);
+        flex: none;
+      }
+      .chat-head b {
+        color: var(--text);
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .chat-head .when {
+        margin-left: auto;
+      }
+      .orb {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 8px var(--accent);
+        flex: none;
+      }
+      .orb.listening {
+        background: var(--good);
+        box-shadow: 0 0 10px var(--good);
+        animation: pulse 1s ease-in-out infinite;
+      }
+      .orb.thinking {
+        background: var(--warm);
+        box-shadow: 0 0 10px var(--warm);
+        animation: pulse 0.6s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          transform: scale(0.65);
+          opacity: 0.6;
+        }
+      }
+      .chat-log {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 6px;
+        padding: 8px 10px;
+        -webkit-mask-image: linear-gradient(transparent, #000 28px);
+        mask-image: linear-gradient(transparent, #000 28px);
+      }
+      .msg {
+        max-width: 88%;
+        padding: 6px 10px;
+        border-radius: 12px;
+        font-size: 13px;
+        line-height: 1.35;
+        flex: none;
+      }
+      .msg.you {
+        align-self: flex-end;
+        background: var(--sel);
+        border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+        border-bottom-right-radius: 4px;
+      }
+      .msg.agent {
+        align-self: flex-start;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-bottom-left-radius: 4px;
+      }
+      .msg .k {
+        display: block;
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 2px;
+      }
+      .msg.live {
+        color: var(--muted);
+        font-style: italic;
+      }
+      .typing {
+        display: inline-flex;
+        gap: 4px;
+        padding: 3px 0;
+      }
+      .typing i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--muted);
+        animation: typing 1s infinite;
+      }
+      .typing i:nth-child(2) {
+        animation-delay: 0.15s;
+      }
+      .typing i:nth-child(3) {
+        animation-delay: 0.3s;
+      }
+      @keyframes typing {
+        0%,
+        80%,
+        100% {
+          opacity: 0.25;
+        }
+        40% {
+          opacity: 1;
+        }
+      }
+      .msg .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 5px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+        border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+      }
+      /* Whatever the agent just changed or pointed at glows for a few seconds */
+      .flash {
+        position: relative;
+        animation: flash 3.2s ease-out;
+        border-radius: 8px;
+      }
+      @keyframes flash {
+        0% {
+          box-shadow:
+            0 0 0 2px var(--accent),
+            0 0 22px color-mix(in srgb, var(--accent) 75%, transparent);
+          background-color: color-mix(in srgb, var(--accent) 28%, transparent);
+          transform: scale(1.03);
+        }
+        15% {
+          transform: scale(1);
+        }
+        70% {
+          box-shadow:
+            0 0 0 2px var(--accent),
+            0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
+          background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+        }
+        100% {
+          box-shadow: 0 0 0 0 transparent;
+        }
+      }
+      .new-tag {
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #06121f;
+        background: var(--accent);
+        border-radius: 4px;
+        padding: 1px 5px;
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+      .chat-foot {
+        flex: none;
+        padding: 6px 12px 8px;
+        font-size: 11px;
+        color: var(--dim);
+        border-top: 1px solid var(--line);
+      }
+
+      /* -- Content reflow for a tall, narrow screen -- */
+      .portrait .main {
+        padding: 12px 14px;
+      }
+      .portrait .bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+      }
+      .portrait .legend {
+        flex-wrap: wrap;
+        gap: 4px 12px;
+      }
+
+      /* Home: stack clock / weather / agenda */
+      .portrait .row.stack {
+        flex-direction: column;
+      }
+      .portrait .wx-card {
+        width: auto;
+      }
+      .portrait .clock {
+        font-size: 64px;
+      }
+
+      /* Calendar week: one row per day, events flow as chips */
+      .portrait .week {
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(7, 1fr);
+      }
+      .portrait .wday {
+        flex-direction: row;
+        align-items: stretch;
+        gap: 8px;
+        padding: 4px 6px;
+      }
+      .portrait .wday .dh {
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        width: 40px;
+        flex: none;
+        border-bottom: 0;
+        border-right: 1px solid var(--line);
+        padding: 0 6px 0 0;
+        margin: 0;
+      }
+      .portrait .evs {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-content: center;
+        flex: 1;
+        gap: 4px;
+        overflow: hidden;
+      }
+      .portrait .ev {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        max-width: 100%;
+      }
+      .portrait .ev .en {
+        -webkit-line-clamp: 1;
+      }
+      .portrait .more {
+        align-self: center;
+      }
+
+      /* Weather */
+      .portrait .wx-now {
+        flex-wrap: wrap;
+        row-gap: 10px;
+      }
+      .portrait .wx-now .facts {
+        margin-left: 0;
+        width: 100%;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .portrait .hours {
+        grid-template-columns: repeat(4, 1fr);
+        row-gap: 10px;
+      }
+      .portrait .days {
+        align-content: space-evenly;
+      }
+
+      /* Finances */
+      .portrait .accts {
+        flex-direction: column;
+      }
+      .portrait .accts > .card {
+        flex: none;
+      }
+      .portrait .networth {
+        font-size: 32px;
+      }
+      .portrait .bline {
+        grid-template-columns: 1fr auto;
+        grid-template-areas: "n v" "b b";
+        gap: 6px 10px;
+      }
+      .portrait .bline > span:first-child {
+        grid-area: n;
+      }
+      .portrait .bline > .bbar {
+        grid-area: b;
+      }
+      .portrait .bline > .v {
+        grid-area: v;
+      }
+
+      /* Cameras: selected feed big on top, the rest as thumbnails */
+      .portrait .cams {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 2fr 1fr;
+      }
+      .portrait .cam.sel {
+        grid-column: 1 / -1;
+        grid-row: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="ui">
+      <div class="keys left" id="keysL"></div>
+      <div class="main">
+        <div class="bar">
+          <h1 id="title"></h1>
+          <span class="meta" id="meta"></span>
+        </div>
+        <div class="body" id="body"></div>
+      </div>
+      <div class="keys right" id="keysR"></div>
+      <div class="dock" id="dock"></div>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <script>
+      /* =========================================================================
+   Mock data — everything here is fake for the prototype.
+   ========================================================================= */
+      const TODAY = startOfDay(new Date());
+
+      const PEOPLE = {
+        mom: { n: "Mom", c: "#ff7aa8" },
+        dad: { n: "Dad", c: "#5aa9ff" },
+        sam: { n: "Sam", c: "#4cd18a" },
+        ava: { n: "Ava", c: "#b48cff" },
+        all: { n: "Family", c: "#ffb44d" },
+      };
+
+      // Recurring events by weekday (0 = Sunday): [hour, min, title, who]
+      const RECURRING = [
+        [
+          [9, 30, "Church", "all"],
+          [13, 0, "Grocery run", "dad"],
+          [17, 30, "Family dinner", "all"],
+        ],
+        [
+          [7, 30, "Gym", "dad"],
+          [8, 15, "School drop-off", "mom"],
+          [15, 30, "Piano lesson", "ava"],
+          [19, 0, "Book club", "mom"],
+        ],
+        [
+          [8, 15, "School drop-off", "dad"],
+          [16, 0, "Soccer practice", "sam"],
+          [18, 30, "Trash night", "dad"],
+        ],
+        [
+          [7, 30, "Gym", "dad"],
+          [8, 15, "School drop-off", "mom"],
+          [15, 30, "Swim", "ava"],
+        ],
+        [
+          [8, 15, "School drop-off", "dad"],
+          [16, 0, "Soccer practice", "sam"],
+          [19, 30, "Choir", "mom"],
+        ],
+        [
+          [8, 15, "School drop-off", "mom"],
+          [18, 0, "Pizza & movie night", "all"],
+        ],
+        [
+          [8, 0, "Pancake breakfast", "all"],
+          [10, 30, "Soccer game", "sam"],
+          [14, 0, "Ava — dance recital", "ava"],
+        ],
+      ];
+      // One-off events, scattered across weeks deterministically.
+      const ONE_OFFS = [
+        [12, 0, "Dentist", "mom"],
+        [17, 0, "Parent-teacher conf.", "all"],
+        [11, 0, "Vet — Biscuit", "dad"],
+        [14, 0, "Birthday party (Lily)", "ava"],
+        [20, 0, "Date night", "mom"],
+        [10, 0, "Haircut", "sam"],
+        [18, 0, "Dinner with the Parks", "all"],
+        [13, 30, "Field trip", "sam"],
+        [9, 0, "Car service", "dad"],
+        [16, 30, "Orthodontist", "ava"],
+        [19, 0, "HOA meeting", "dad"],
+        [15, 0, "Playdate", "sam"],
+      ];
+
+      // Events added by the agent: { id, date, h, m, t, w }
+      const ADDED = [];
+
+      function eventsOn(date) {
+        const d = startOfDay(date);
+        const list = RECURRING[d.getDay()].map((e) => e);
+        ADDED.filter((a) => sameDay(a.date, d)).forEach((a) =>
+          list.push([a.h, a.m, a.t, a.w, a.id]),
+        );
+        const seed = Math.floor(d.getTime() / 864e5); // days since epoch
+        if (hash(seed) % 3 === 0) list.push(ONE_OFFS[hash(seed + 7) % ONE_OFFS.length]);
+        if (hash(seed + 3) % 7 === 0) list.push(ONE_OFFS[hash(seed + 11) % ONE_OFFS.length]);
+        return list
+          .map(([h, m, t, w, id]) => ({ h, m, t, who: PEOPLE[w], id }))
+          .sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m));
+      }
+
+      const WEATHER = {
+        now: {
+          t: 54,
+          ic: "☁️",
+          cond: "Cloudy",
+          feels: 51,
+          hi: 61,
+          lo: 47,
+          wind: "8 mph NW",
+          hum: 62,
+          rain: 10,
+          uv: 2,
+          sunrise: "6:52a",
+          sunset: "4:51p",
+        },
+        hours: [
+          ["Now", "☁️", 54, 10],
+          ["11a", "☁️", 56, 10],
+          ["12p", "🌤️", 58, 5],
+          ["1p", "🌤️", 60, 0],
+          ["2p", "☀️", 61, 0],
+          ["3p", "☀️", 60, 0],
+          ["4p", "🌤️", 58, 5],
+          ["5p", "☁️", 55, 10],
+        ],
+        days: [
+          ["Today", "☁️", 47, 61, 10],
+          ["Sun", "🌧️", 45, 55, 80],
+          ["Mon", "🌦️", 44, 57, 40],
+          ["Tue", "☀️", 48, 64, 0],
+          ["Wed", "☀️", 50, 66, 0],
+          ["Thu", "🌤️", 49, 63, 10],
+          ["Fri", "☁️", 46, 58, 20],
+        ],
+      };
+
+      const FIN = {
+        accounts: [
+          [
+            "Cash",
+            [
+              ["Joint checking", 4210.55],
+              ["Emergency savings", 18400.0],
+            ],
+          ],
+          [
+            "Assets",
+            [
+              ["Home (est.)", 485000.0],
+              ["Dad 401(k)", 142880.12],
+              ["Mom IRA", 61240.33],
+              ["Kids 529", 23115.9],
+              ["Brokerage", 36210.04],
+            ],
+          ],
+          [
+            "Debt",
+            [
+              ["Visa", -1284.19],
+              ["Mortgage", -286400.0],
+              ["Car loan", -9850.0],
+            ],
+          ],
+        ],
+        change: 3420.18, // this month
+        budget: [
+          ["Groceries", 214, 800],
+          ["Dining out", 96, 300],
+          ["Gas", 58, 200],
+          ["Kids", 172, 250],
+          ["Fun", 45, 150],
+          ["Household", 260, 300],
+        ],
+        bills: [
+          ["Nov 10", "Internet", 79.99, true],
+          ["Nov 12", "Car loan", 412.0, true],
+          ["Nov 15", "Electric", 138.4, false],
+          ["Nov 15", "Water / sewer", 64.21, false],
+          ["Nov 18", "Visa", 1284.19, false],
+          ["Dec 1", "Mortgage", 2140.0, true],
+        ],
+      };
+
+      const CAMERAS = [
+        {
+          name: "Front Door",
+          sky: "#2b3a4a",
+          ground: "#3a3326",
+          motion: "9:12a · Package delivered",
+        },
+        { name: "Driveway", sky: "#34475a", ground: "#3b3d40", motion: "8:15a · Car left" },
+        { name: "Backyard", sky: "#2e4458", ground: "#2c3d29", motion: null },
+        { name: "Garage", sky: "#1b1f25", ground: "#2a2a2c", motion: null, indoor: true },
+      ];
+
+      /* =========================================================================
+   UI state
+   ========================================================================= */
+      const state = {
+        screen: "home",
+        cal: { view: "week", date: TODAY }, // date = selected day
+        fin: { tab: "overview", hide: false },
+        cam: { view: "grid", sel: 0 },
+        hl: null, // what the agent is pointing at: { kind, key }
+      };
+      // Class for an element the agent just touched. Cleared a few seconds later.
+      const hl = (kind, key) =>
+        state.hl && state.hl.kind === kind && state.hl.key === key ? "flash" : "";
+      const isNew = (e) => (e.id ? '<span class="new-tag">NEW</span>' : "");
+
+      /* =========================================================================
+   Screens. Each has a title, optional meta, its soft keys, and render().
+   A key is { label, sub?, on?, run() }. L1 is always Home (added below).
+   ========================================================================= */
+      const screens = {
+        home: {
+          title: () => greeting(),
+          meta: () => longDate(new Date()),
+          keys: {
+            L2: {
+              label: "Calendar",
+              sub: () => `${eventsOn(TODAY).length} today`,
+              run: () => go("calendar"),
+            },
+            L3: {
+              label: "Weather",
+              sub: () => `${WEATHER.now.t}° ${WEATHER.now.cond}`,
+              run: () => go("weather"),
+            },
+            L4: {
+              label: "Finances",
+              sub: () => money(FIN.accounts[0][1][0][1], true),
+              run: () => go("finance"),
+            },
+            R1: { label: "Cameras", sub: () => `${CAMERAS.length} live`, run: () => go("cameras") },
+          },
+          render() {
+            const w = WEATHER.now,
+              nowMin = minutesNow();
+            const ev = eventsOn(TODAY);
+            return `
+        <div class="row stack">
+          <div class="card grow clock-card" style="display:flex;flex-direction:column;justify-content:center">
+            <div class="clock num" data-clock></div>
+            <div class="date">${ev.length} events today</div>
+          </div>
+          <div class="card wx-card">
+            <div class="label">Weather today</div>
+            <div class="wx-big"><span class="ic">${w.ic}</span><span class="t num">${w.t}°</span>
+              <span class="muted" style="font-size:13px;line-height:1.35">${w.cond}<br>H ${w.hi}° · L ${w.lo}°</span></div>
+            <div class="mini-hours">${WEATHER.hours
+              .slice(1, 6)
+              .map(
+                (h) =>
+                  `<div><div class="h">${h[0]}</div>${h[1]}<div class="num">${h[2]}°</div></div>`,
+              )
+              .join("")}</div>
+          </div>
+        </div>
+        <div class="card grow">
+          <div class="label">Today</div>
+          <ul class="agenda">${
+            ev
+              .map((e) => {
+                const start = e.h * 60 + e.m,
+                  cls = start + 60 <= nowMin ? "past" : start <= nowMin ? "now" : "";
+                return `<li class="${cls} ${hl("event", e.id)}"><span class="when">${fmtTime(e.h, e.m)}</span><i class="dot" style="background:${e.who.c}"></i><span>${e.t}${isNew(e)}</span><span class="who">${e.who.n}</span></li>`;
+              })
+              .join("") || '<li class="muted">Nothing on the calendar</li>'
+          }</ul>
+        </div>`;
+          },
+        },
+
+        calendar: {
+          title: () => "Family Calendar",
+          meta: () =>
+            state.cal.view === "week" ? weekRange(state.cal.date) : longDate(state.cal.date),
+          keys: {
+            L2: { label: "‹ Prev week", run: () => shiftCal(-7) },
+            L3: { label: "Next week ›", run: () => shiftCal(7) },
+            L4: {
+              label: "Today",
+              on: () => sameDay(state.cal.date, TODAY),
+              run: () => (state.cal.date = TODAY),
+            },
+            R1: {
+              label: () => (state.cal.view === "week" ? "Day view" : "Week view"),
+              sub: () => (state.cal.view === "week" ? "Open selected day" : "Show whole week"),
+              run: () => (state.cal.view = state.cal.view === "week" ? "day" : "week"),
+            },
+            R2: { label: "‹ Prev day", run: () => shiftCal(-1) },
+            R3: { label: "Next day ›", run: () => shiftCal(1) },
+          },
+          render() {
+            return state.cal.view === "week" ? renderWeek() : renderDay();
+          },
+        },
+
+        weather: {
+          title: () => "Weather",
+          meta: () => "Updated " + fmtClock(new Date(Date.now() - 12 * 6e4)),
+          keys: {},
+          render() {
+            const w = WEATHER.now,
+              lo = 40,
+              hi = 70;
+            return `
+        <div class="card row wx-now">
+          <span style="font-size:44px">${w.ic}</span>
+          <div><div style="font-size:44px;font-weight:300;line-height:1" class="num">${w.t}°</div><div class="muted" style="font-size:12px">Feels ${w.feels}°</div></div>
+          <div style="margin-left:8px"><div style="font-size:16px">${w.cond}</div><div class="muted" style="font-size:13px">H ${w.hi}° · L ${w.lo}°</div></div>
+          <div class="facts">
+            <div><div class="label">Wind</div>${w.wind}</div><div><div class="label">Humidity</div>${w.hum}%</div>
+            <div><div class="label">Rain</div>${w.rain}%</div><div><div class="label">UV</div>${w.uv}</div>
+            <div><div class="label">Sunrise</div>${w.sunrise}</div><div><div class="label">Sunset</div>${w.sunset}</div>
+          </div>
+        </div>
+        <div class="card hours">${WEATHER.hours.map((h) => `<div><div class="h">${h[0]}</div><div class="ic">${h[1]}</div><div class="num">${h[2]}°</div><div class="p">${h[3] ? h[3] + "%" : "&nbsp;"}</div></div>`).join("")}</div>
+        <div class="card days grow">${WEATHER.days
+          .map(
+            (d) => `
+          <div class="day ${state.hl && state.hl.kind === "rain" && d[4] >= 40 ? "flash" : ""}"><span>${d[0]}</span><span>${d[1]}</span><span class="num" style="color:var(--accent);font-size:11px">${d[4] ? d[4] + "%" : ""}</span>
+            <span class="range"><i style="left:${((d[2] - lo) / (hi - lo)) * 100}%;right:${100 - ((d[3] - lo) / (hi - lo)) * 100}%"></i></span>
+            <span class="num muted" style="text-align:right">${d[2]}°</span><span class="num" style="text-align:right">${d[3]}°</span>
+          </div>`,
+          )
+          .join("")}</div>`;
+          },
+        },
+
+        finance: {
+          title: () => "Finances",
+          meta: () =>
+            ({ overview: "Net worth", budget: monthName() + " budget", bills: "Upcoming bills" })[
+              state.fin.tab
+            ],
+          keys: {
+            R1: {
+              label: "Overview",
+              on: () => state.fin.tab === "overview",
+              run: () => (state.fin.tab = "overview"),
+            },
+            R2: {
+              label: "Budget",
+              on: () => state.fin.tab === "budget",
+              run: () => (state.fin.tab = "budget"),
+            },
+            R3: {
+              label: "Bills",
+              on: () => state.fin.tab === "bills",
+              run: () => (state.fin.tab = "bills"),
+            },
+            R4: {
+              label: () => (state.fin.hide ? "Show $" : "Hide $"),
+              sub: () => "Privacy",
+              on: () => state.fin.hide,
+              run: () => (state.fin.hide = !state.fin.hide),
+            },
+          },
+          render() {
+            return { overview: renderFinOverview, budget: renderBudget, bills: renderBills }[
+              state.fin.tab
+            ]();
+          },
+        },
+
+        cameras: {
+          title: () => (state.cam.view === "grid" ? "Cameras" : CAMERAS[state.cam.sel].name),
+          meta: () =>
+            state.cam.view === "grid"
+              ? `${CAMERAS.length} cameras · live`
+              : `Camera ${state.cam.sel + 1} of ${CAMERAS.length}`,
+          keys: {
+            L2: {
+              label: "‹ Prev cam",
+              run: () => (state.cam.sel = (state.cam.sel + CAMERAS.length - 1) % CAMERAS.length),
+            },
+            L3: {
+              label: "Next cam ›",
+              run: () => (state.cam.sel = (state.cam.sel + 1) % CAMERAS.length),
+            },
+            R1: {
+              label: () => (state.cam.view === "grid" ? "Full screen" : "Grid view"),
+              run: () => (state.cam.view = state.cam.view === "grid" ? "single" : "grid"),
+            },
+          },
+          render() {
+            const list =
+              state.cam.view === "grid"
+                ? CAMERAS.map((c, i) => [c, i])
+                : [[CAMERAS[state.cam.sel], state.cam.sel]];
+            return `<div class="cams" style="${state.cam.view === "single" ? "grid-template-columns:1fr;grid-template-rows:1fr" : ""}">
+        ${list
+          .map(
+            ([c, i]) => `
+          <div class="cam ${state.cam.view === "grid" && i === state.cam.sel ? "sel" : ""}">
+            <div class="feed" style="${camScene(c)}"></div>
+            <div class="ov top"><span>${c.name}</span><span class="live"><i></i>LIVE</span></div>
+            <div class="ov bot"><span data-camtime></span>${c.motion ? `<span class="motion">${c.motion}</span>` : "<span></span>"}</div>
+          </div>`,
+          )
+          .join("")}
+      </div>`;
+          },
+        },
+      };
+
+      // L1 is Home on every screen.
+      for (const [name, s] of Object.entries(screens)) {
+        s.keys.L1 = { label: "Home", on: () => name === "home", run: () => go("home") };
+      }
+
+      /* ---- Calendar views ---- */
+      function renderWeek() {
+        const start = startOfWeek(state.cal.date);
+        const days = [...Array(7)].map((_, i) => addDays(start, i));
+        const MAX = 5;
+        return `
+    <div class="week">${days
+      .map((d) => {
+        const ev = eventsOn(d);
+        const cls = [
+          sameDay(d, state.cal.date) && "sel",
+          sameDay(d, TODAY) && "today",
+          d < TODAY && "past",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return `<div class="wday ${cls} ${hl("day", d.toDateString())}">
+        <div class="dh"><span class="dn">${d.toLocaleDateString(undefined, { weekday: "short" })}</span><span class="dd">${d.getDate()}</span></div>
+        <div class="evs">
+          ${ev
+            .slice(0, MAX)
+            .map(
+              (e) =>
+                `<div class="ev ${hl("event", e.id)}" style="border-left-color:${e.who.c}"><div class="et">${fmtTime(e.h, e.m)}</div><div class="en">${e.t}</div></div>`,
+            )
+            .join("")}
+          ${ev.length > MAX ? `<div class="more">+${ev.length - MAX} more</div>` : ""}
+        </div>
+      </div>`;
+      })
+      .join("")}</div>
+    ${legend()}`;
+      }
+
+      function renderDay() {
+        const d = state.cal.date,
+          start = startOfWeek(d);
+        const ev = eventsOn(d);
+        return `
+    <div class="strip">${[...Array(7)]
+      .map((_, i) => {
+        const x = addDays(start, i);
+        return `<div class="${sameDay(x, d) ? "sel" : ""} ${sameDay(x, TODAY) ? "today" : ""}">${x.toLocaleDateString(undefined, { weekday: "short" })}<b>${x.getDate()}</b><div class="n">${eventsOn(x).length} ev</div></div>`;
+      })
+      .join("")}</div>
+    <div class="list grow" style="overflow:hidden">${
+      ev
+        .map(
+          (e) => `
+      <div class="item ${hl("event", e.id)} ${state.hl && state.hl.kind === "evening" && e.h >= 17 ? "flash" : ""}">
+        <span class="num muted" style="width:62px">${fmtTime(e.h, e.m)}</span>
+        <i class="dot" style="background:${e.who.c}"></i>
+        <span class="name">${e.t}${isNew(e)}</span>
+        <span class="state">${e.who.n}</span>
+      </div>`,
+        )
+        .join("") || '<div class="card muted">Nothing scheduled</div>'
+    }</div>
+    ${legend()}`;
+      }
+
+      function legend() {
+        return `<div class="legend">${Object.values(PEOPLE)
+          .map((p) => `<span><i class="dot" style="background:${p.c}"></i>${p.n}</span>`)
+          .join("")}</div>`;
+      }
+
+      /* ---- Finance views ---- */
+      function renderFinOverview() {
+        const all = FIN.accounts.flatMap((g) => g[1]);
+        const net = all.reduce((s, a) => s + a[1], 0);
+        const sum = (g) => g[1].reduce((s, a) => s + a[1], 0);
+        return `
+    <div class="card row" style="align-items:flex-end;justify-content:space-between">
+      <div><div class="label">Net worth</div><div class="networth">${money(net)}</div></div>
+      <div style="text-align:right"><div class="label">This month</div>
+        <div class="num ${FIN.change >= 0 ? "up" : "down"}" style="font-size:18px">${FIN.change >= 0 ? "▲" : "▼"} ${money(Math.abs(FIN.change))}</div></div>
+    </div>
+    <div class="row grow accts">
+      ${FIN.accounts
+        .map(
+          (g) => `
+        <div class="card grow acct" style="align-content:start">
+          <div class="label grp" style="margin-top:0">${g[0]}</div>
+          ${g[1].map((a) => `<span>${a[0]}</span><span class="v ${a[1] < 0 ? "down" : ""}">${money(a[1], true)}</span>`).join("")}
+          <span style="border-top:1px solid var(--line);padding-top:4px;margin-top:2px" class="muted">Total</span>
+          <span class="v" style="border-top:1px solid var(--line);padding-top:4px;margin-top:2px">${money(sum(g), true)}</span>
+        </div>`,
+        )
+        .join("")}
+    </div>`;
+      }
+
+      function renderBudget() {
+        const now = new Date();
+        const daysIn = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        const pace = now.getDate() / daysIn;
+        const spent = FIN.budget.reduce((s, b) => s + b[1], 0),
+          total = FIN.budget.reduce((s, b) => s + b[2], 0);
+        return `
+    <div class="card row" style="justify-content:space-between;align-items:flex-end">
+      <div><div class="label">Spent so far</div><div class="networth">${money(spent, true)} <span class="muted" style="font-size:16px">of ${money(total, true)}</span></div></div>
+      <div class="muted" style="font-size:12px;text-align:right">Day ${now.getDate()} of ${daysIn}<br>${money(total - spent, true)} left</div>
+    </div>
+    <div class="card budget grow" style="align-content:center">
+      ${FIN.budget
+        .map(([n, s, b]) => {
+          const r = s / b,
+            cls = r > 1 ? "over" : r > pace + 0.1 ? "warn" : "";
+          return `<div class="bline ${hl("budget", n)}"><span>${n}</span>
+          <span class="bbar"><i class="${cls}" style="width:${Math.min(100, r * 100)}%"></i><b style="left:${pace * 100}%"></b></span>
+          <span class="v">${money(s, true)} / ${money(b, true)}</span></div>`;
+        })
+        .join("")}
+      <div class="muted" style="font-size:11px">White line = where you should be today</div>
+    </div>`;
+      }
+
+      function renderBills() {
+        const due = FIN.bills.reduce((s, b) => s + b[2], 0);
+        return `
+    <div class="list grow">${FIN.bills
+      .map(
+        ([d, n, amt, auto]) => `
+      <div class="item">
+        <span class="num muted" style="width:52px">${d}</span>
+        <span class="name">${n}</span>
+        <span class="tag ${auto ? "auto" : ""}">${auto ? "Autopay" : "Manual"}</span>
+        <span class="state" style="width:90px;color:var(--text)">${money(amt)}</span>
+      </div>`,
+      )
+      .join("")}</div>
+    <div class="card row" style="justify-content:space-between"><span class="muted">Due next 30 days</span><span class="num">${money(due)}</span></div>`;
+      }
+
+      /* ---- Fake camera "feeds" ---- */
+      function camScene(c) {
+        if (c.indoor)
+          return `background:
+    linear-gradient(180deg, transparent 0 55%, ${c.ground} 55%),
+    linear-gradient(90deg, #15181d 0 20%, #23272e 20% 80%, #15181d 80%),
+    ${c.sky}; filter: grayscale(.5) contrast(1.1);`;
+        return `background:
+    radial-gradient(ellipse 30% 18% at 70% 62%, rgba(0,0,0,.35), transparent),
+    linear-gradient(180deg, transparent 0 58%, ${c.ground} 58%),
+    linear-gradient(180deg, #5f7a92, ${c.sky} 58%);
+    filter: saturate(.6) contrast(1.05);`;
+      }
+
+      /* =========================================================================
+   Helpers
+   ========================================================================= */
+      const val = (v) => (typeof v === "function" ? v() : v);
+      function go(name) {
+        state.screen = name;
+      }
+      function shiftCal(n) {
+        state.cal.date = addDays(state.cal.date, n);
+      }
+
+      function startOfDay(d) {
+        const x = new Date(d);
+        x.setHours(0, 0, 0, 0);
+        return x;
+      }
+      function addDays(d, n) {
+        const x = new Date(d);
+        x.setDate(x.getDate() + n);
+        return x;
+      }
+      function startOfWeek(d) {
+        return addDays(startOfDay(d), -d.getDay());
+      }
+      function sameDay(a, b) {
+        return a.toDateString() === b.toDateString();
+      }
+      function minutesNow() {
+        const n = new Date();
+        return n.getHours() * 60 + n.getMinutes();
+      }
+      function hash(n) {
+        n = n ^ 61 ^ (n >>> 16);
+        n = Math.imul(n, 9);
+        n ^= n >>> 4;
+        n = Math.imul(n, 0x27d4eb2d);
+        return (n ^ (n >>> 15)) >>> 0;
+      }
+
+      function fmtTime(h, m) {
+        return `${h % 12 || 12}:${String(m).padStart(2, "0")}${h < 12 ? "a" : "p"}`;
+      }
+      function fmtClock(d) {
+        return d
+          .toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+          .replace(/\s?[AP]M/i, "");
+      }
+      function longDate(d) {
+        return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+      }
+      function monthName() {
+        return new Date().toLocaleDateString(undefined, { month: "long" });
+      }
+      function weekRange(d) {
+        const s = startOfWeek(d),
+          e = addDays(s, 6);
+        const f = (x) => x.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        return `${f(s)} – ${f(e)}, ${e.getFullYear()}`;
+      }
+      function greeting() {
+        const h = new Date().getHours();
+        return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+      }
+      function money(n, noCents) {
+        if (state.fin.hide) return "$••••";
+        const s = Math.abs(n).toLocaleString(undefined, {
+          minimumFractionDigits: noCents ? 0 : 2,
+          maximumFractionDigits: noCents ? 0 : 2,
+        });
+        return (n < 0 ? "−$" : "$") + s;
+      }
+
+      let toastTimer;
+      function toast(msg) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+      }
+
+      /* =========================================================================
+   Render + input
+   ========================================================================= */
+      const IDS = { L: ["L1", "L2", "L3", "L4"], R: ["R1", "R2", "R3", "R4"] };
+
+      function render() {
+        const s = screens[state.screen];
+        document.getElementById("title").textContent = val(s.title);
+        document.getElementById("meta").textContent = s.meta ? val(s.meta) : "";
+        document.getElementById("body").innerHTML = s.render();
+        for (const side of ["L", "R"]) {
+          document.getElementById("keys" + side).innerHTML = IDS[side]
+            .map((id) => {
+              const k = s.keys[id];
+              if (!k) return `<div class="key empty" data-id="${id}">·</div>`;
+              const sub = k.sub ? `<span class="sub">${val(k.sub)}</span>` : "";
+              return `<div class="key ${k.on && val(k.on) ? "on" : ""}" data-id="${id}"><span>${val(k.label).replace(/ ›/g, "\u00a0›").replace(/‹ /g, "‹\u00a0")}${sub}</span></div>`;
+            })
+            .join("");
+        }
+        renderChat();
+        tick();
+      }
+
+      /* =========================================================================
+   Agent chat (bottom dock in the "portrait-lower" layout).
+   Mock: a voice assistant heard through the mic array. A scripted demo
+   plays a new exchange every so often; swap in a real agent later.
+   ========================================================================= */
+      const AGENT = "Assistant";
+      const chat = {
+        status: "idle", // idle | listening | thinking | speaking
+        live: "", // words heard so far while listening
+        log: [], // { who: 'you' | 'agent', text }
+      };
+      function chatSeed() {
+        const nowMin = minutesNow();
+        const next = eventsOn(TODAY).find((e) => e.h * 60 + e.m >= nowMin);
+        const w = WEATHER.now;
+        chat.log = [
+          { who: "you", text: "What's the weather like today?" },
+          {
+            who: "agent",
+            text: `${w.t}° and ${w.cond.toLowerCase()} right now, high of ${w.hi}°, low of ${w.lo}°.`,
+          },
+          { who: "you", text: "Anything coming up?" },
+          {
+            who: "agent",
+            text: next
+              ? `Next is ${next.t} at ${sayTime(next.h, next.m)} for ${next.who.n || "the family"}.`
+              : "Nothing else on the calendar today.",
+          },
+        ];
+      }
+      // Each demo turn: what you say, what the agent does to the app while it thinks
+      // (navigate), its reply, and what it changes when it answers (with a glow on the result).
+      const sayTime = (h, m) =>
+        `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+      const DAYNAME = {
+        Sun: "Sunday",
+        Mon: "Monday",
+        Tue: "Tuesday",
+        Wed: "Wednesday",
+        Thu: "Thursday",
+        Fri: "Friday",
+        Sat: "Saturday",
+      };
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      function nextWeekday(dow) {
+        const d = addDays(TODAY, (dow - TODAY.getDay() + 7) % 7 || 7);
+        return d;
+      }
+      function point(kind, key, ms = 3600) {
+        state.hl = { kind, key };
+        clearTimeout(point.t);
+        point.t = setTimeout(() => {
+          state.hl = null;
+          render();
+        }, ms);
+      }
+      const DEMO = [
+        () => {
+          const day = nextWeekday(6),
+            dn = day.toLocaleDateString(undefined, { weekday: "long" });
+          return {
+            q: `Schedule a soccer team party for Sam ${dn} at 1`,
+            think: () => {
+              go("calendar");
+              state.cal.date = day;
+              state.cal.view = "day";
+            },
+            a: `Done. Soccer team party is on ${dn} at 1:00 PM for Sam.`,
+            chip: "📅 Added to calendar",
+            act: () => {
+              const id = "a" + Date.now();
+              ADDED.push({ id, date: day, h: 13, m: 0, t: "Soccer team party", w: "sam" });
+              point("event", id);
+            },
+          };
+        },
+        () => {
+          const fri = nextWeekday(5),
+            ev = eventsOn(fri).filter((e) => e.h >= 17);
+          return {
+            q: "Are we free Friday night?",
+            think: () => {
+              go("calendar");
+              state.cal.date = fri;
+              state.cal.view = "day";
+            },
+            a: ev.length
+              ? `Not quite: ${ev.map((e) => `${e.t} at ${sayTime(e.h, e.m)}`).join(" and ")}.`
+              : "Yes, nothing is scheduled after 5 on Friday.",
+            act: () => point("evening", 1),
+          };
+        },
+        () => {
+          const wet = WEATHER.days.filter((d) => d[4] >= 40);
+          return {
+            q: "Is it going to rain this week?",
+            think: () => go("weather"),
+            a: wet.length
+              ? `Rain is likely ${wet.map((d) => `${DAYNAME[d[0]] || d[0]} (${d[4]}%)`).join(" and ")}. The rest of the week looks dry.`
+              : "No rain in the forecast this week.",
+            act: () => point("rain", 1),
+          };
+        },
+        () => {
+          const [n, spent, budget] = FIN.budget.find((b) => b[0] === "Groceries");
+          return {
+            q: "How are we doing on groceries this month?",
+            think: () => {
+              go("finance");
+              state.fin.tab = "budget";
+            },
+            a: `${money(spent, true)} of ${money(budget, true)} so far, ${money(budget - spent, true)} left. You're under pace.`,
+            act: () => point("budget", n),
+          };
+        },
+        () => ({
+          q: "Who's at the front door?",
+          think: () => {
+            go("cameras");
+            state.cam.sel = 0;
+            state.cam.view = "single";
+          },
+          a: `Nobody right now. Last motion: ${CAMERAS[0].motion.replace(" · ", ", ").toLowerCase()}.`,
+          chip: "📷 Front Door",
+        }),
+        () => {
+          const now = new Date(),
+            h = Math.min(now.getHours() + 2, 22),
+            hs = h % 12 || 12;
+          return {
+            q: `Remind me to call the dentist at ${hs}`,
+            think: () => go("home"),
+            a: `OK, I'll remind you at ${hs}:00 ${h < 12 ? "AM" : "PM"} to call the dentist.`,
+            chip: "⏰ Reminder set",
+            act: () => {
+              const id = "a" + Date.now();
+              ADDED.push({ id, date: TODAY, h, m: 0, t: "Call the dentist", w: "mom" });
+              point("event", id);
+            },
+          };
+        },
+      ];
+
+      let demoI = 0,
+        lastPress = 0,
+        demoBusy = false;
+      const show = () => render(); // re-render app + chat
+      async function chatTurn() {
+        if (demoBusy) return;
+        if (
+          document.documentElement.dataset.layout !== "portrait-lower" ||
+          Date.now() - lastPress < 20000
+        ) {
+          setTimeout(chatTurn, 3000);
+          return; // paused while someone is using the buttons
+        }
+        demoBusy = true;
+        if (demoI % DEMO.length === 0 && demoI) {
+          ADDED.length = 0;
+          chatSeed();
+        } // loop: start clean
+        const t = DEMO[demoI++ % DEMO.length]();
+
+        // 1. Listening: words arrive as they're recognised.
+        chat.status = "listening";
+        chat.live = "";
+        const words = t.q.split(" ");
+        for (let i = 1; i <= words.length; i++) {
+          chat.live = words.slice(0, i).join(" ");
+          renderChat();
+          await sleep(200);
+        }
+        await sleep(350);
+
+        // 2. Thinking: the app moves to where the answer is.
+        chat.log.push({ who: "you", text: t.q });
+        chat.live = "";
+        chat.status = "thinking";
+        if (t.think) t.think();
+        show();
+        await sleep(1300);
+
+        // 3. Answer: the change lands on screen, highlighted, as the reply appears.
+        if (t.act) t.act();
+        chat.log.push({ who: "agent", text: t.a, chip: t.chip });
+        chat.log = chat.log.slice(-12);
+        chat.status = "speaking";
+        show();
+        await sleep(2600);
+        chat.status = "idle";
+        renderChat();
+        demoBusy = false;
+        setTimeout(chatTurn, 6000);
+      }
+      function renderChat() {
+        const esc = (t) =>
+          t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+        const label = {
+          idle: "Ready",
+          listening: "Listening…",
+          thinking: "Thinking…",
+          speaking: "Speaking",
+        }[chat.status];
+        const msgs = chat.log.map(
+          (m) =>
+            `<div class="msg ${m.who}">${esc(m.text)}${m.chip ? `<br><span class="chip">${m.chip}</span>` : ""}</div>`,
+        );
+        if (chat.status === "listening")
+          msgs.push(`<div class="msg you live">${esc(chat.live) || "…"}</div>`);
+        if (chat.status === "thinking")
+          msgs.push(
+            `<div class="msg agent"><span class="typing"><i></i><i></i><i></i></span></div>`,
+          );
+        document.getElementById("dock").innerHTML = `
+    <div class="chat-head"><i class="orb ${chat.status}"></i><b>${AGENT}</b><span>${label}</span><span class="when num" data-clock></span></div>
+    <div class="chat-log">${msgs.join("")}</div>
+    <div class="chat-foot">Say “Hey ${AGENT.toLowerCase()}” to talk</div>`;
+        tick();
+      }
+
+      function tick() {
+        const now = new Date();
+        const clock = fmtClock(now);
+        const stamp =
+          now.toLocaleDateString(undefined, { month: "2-digit", day: "2-digit" }) +
+          " " +
+          now.toLocaleTimeString(undefined, { hour12: false });
+        document.querySelectorAll("[data-clock]").forEach((e) => (e.textContent = clock));
+        document.querySelectorAll("[data-camtime]").forEach((e) => (e.textContent = stamp));
+      }
+
+      function press(id) {
+        lastPress = Date.now();
+        const k = screens[state.screen].keys[id];
+        if (!k) return;
+        k.run();
+        render();
+        const el = document.querySelector(`.key[data-id="${id}"]`);
+        if (el) {
+          el.classList.add("hit");
+          setTimeout(() => el.classList.remove("hit"), 160);
+        }
+      }
+
+      // Screen layout (orientation + where the soft keys sit). See CSS "Layouts".
+      const LAYOUTS = [
+        "landscape",
+        "portrait-sides",
+        "portrait-split",
+        "portrait-bottom",
+        "portrait-one",
+        "portrait-lower",
+      ];
+      function setLayout(name, zone) {
+        if (zone) document.documentElement.style.setProperty("--zone", zone + "px");
+        if (!LAYOUTS.includes(name)) name = "landscape";
+        const root = document.documentElement;
+        root.dataset.layout = name;
+        root.classList.toggle("portrait", name !== "landscape");
+        root.classList.toggle("bars", name === "portrait-split" || name === "portrait-bottom");
+      }
+      setLayout(
+        new URLSearchParams(location.search).get("layout"),
+        new URLSearchParams(location.search).get("zone"),
+      );
+
+      // Input from the outer frame's hardware buttons.
+      function setSeason(k) {
+        const ok = ["winter", "holiday", "halloween", "fall", "spring", "summer"];
+        if (ok.includes(k)) document.documentElement.dataset.season = k;
+        else delete document.documentElement.dataset.season;
+      }
+      setSeason(new URLSearchParams(location.search).get("season"));
+      window.addEventListener("message", (e) => {
+        if (e.data && e.data.type === "season") setSeason(e.data.season);
+        if (e.data && e.data.type === "press") press(e.data.id);
+        if (e.data && e.data.type === "layout") {
+          setLayout(e.data.layout, e.data.zone);
+          render();
+        }
+      });
+
+      // Keyboard when the iframe itself has focus (or when opened standalone).
+      const KEYMAP = { a: "L1", s: "L2", d: "L3", f: "L4", j: "R1", k: "R2", l: "R3", ";": "R4" };
+      document.addEventListener("keydown", (e) => {
+        const id = KEYMAP[e.key.toLowerCase()];
+        if (!id || e.repeat) return;
+        e.preventDefault();
+        press(id);
+        if (window.parent !== window) window.parent.postMessage({ type: "flash", id }, "*");
+      });
+
+      // Clicking a soft-key label also works (handy when viewing screen.html alone).
+      document.addEventListener("click", (e) => {
+        const k = e.target.closest(".key");
+        if (k) press(k.dataset.id);
+      });
+
+      setInterval(tick, 1000);
+      chatSeed();
+      render();
+      setTimeout(chatTurn, 2500);
+
+      // Dev aid: screen.html#L2,R1 replays those button presses on load.
+      location.hash
+        .slice(1)
+        .split(",")
+        .filter((id) => /^[LR][1-4]$/.test(id))
+        .forEach(press);
+    </script>
+  </body>
+</html>

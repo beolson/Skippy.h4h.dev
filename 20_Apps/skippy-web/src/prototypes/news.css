@@ -1,0 +1,249 @@
+/* Shared skeleton for the interactive prototypes. Looks live in each prototype's own file. */
+.p-nw {
+  h1,
+  h2,
+  h3,
+  .kick,
+  .dek {
+    text-wrap: balance;
+  }
+  button {
+    cursor: pointer;
+    text-align: inherit;
+    font: inherit;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+  }
+  button:active {
+    opacity: 0.7;
+  }
+  .nw-main {
+    overflow: hidden auto;
+  }
+  .nw-nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .nw-icon svg {
+    width: 30px;
+    height: 30px;
+  }
+  .food {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+  .food .l {
+    fill: none;
+    stroke: #0005;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .food .l.thick {
+    stroke-width: 5;
+    stroke: currentColor;
+  }
+  .food .l.light {
+    stroke: #fff;
+  }
+  .food-paper {
+    fill: var(--paper);
+  }
+  .food-spot {
+    fill: var(--spot);
+  }
+  .jump {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .pg-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .events li {
+    display: grid;
+    grid-template-columns: 58px 1fr auto;
+    align-items: center;
+    min-height: 38px;
+  }
+  .events [data-past="true"] {
+    opacity: 0.5;
+  }
+  .events b {
+    font-weight: 700;
+  }
+  .month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: auto;
+    grid-auto-rows: 1fr;
+  }
+  .month > b {
+    text-align: center;
+  }
+  .month > div,
+  .month > button {
+    display: block;
+    padding: 4px 6px;
+    text-align: left;
+    line-height: 1.1;
+    overflow: hidden;
+    vertical-align: top;
+  }
+  .month > button {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .month i {
+    display: block;
+    font-style: normal;
+    font-size: 14px;
+    margin-top: 2px;
+  }
+  .month [data-past="true"] {
+    opacity: 0.5;
+  }
+  .line {
+    display: grid;
+    grid-template-columns: 96px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+  }
+  .td-name {
+    display: block;
+  }
+}
+.p-nw[data-view="wall"] {
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  .nw-main,
+  .pg {
+    height: 100%;
+    min-height: 0;
+  }
+  .nw-nav {
+    display: flex;
+    flex-direction: column;
+  }
+  .pg {
+    min-height: 0;
+  }
+}
+.p-nw[data-view="phone"] {
+  display: flex;
+  flex-direction: column-reverse;
+  overflow: hidden;
+  .nw-main {
+    flex: 1;
+    min-height: 0;
+  }
+  .nw-nav {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .nw-nav button {
+    min-height: 62px;
+    padding: 6px 2px 10px;
+    font-size: 13px;
+  }
+  .nw-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .nw-count,
+  .nw-brand {
+    display: none;
+  }
+  .pg {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding: 20px 20px 32px;
+  }
+  .strip {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    margin: 0 -20px;
+    padding: 4px 20px 8px;
+  }
+  .strip button {
+    flex: none;
+    width: 128px;
+    display: flex;
+    flex-direction: column;
+  }
+  .month {
+    grid-auto-rows: 52px;
+  }
+  .month i {
+    width: 10px;
+    height: 10px;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: var(--me, currentColor);
+    font-size: 0;
+  }
+  .aisle + .aisle {
+    margin-top: 16px;
+  }
+  .td-grid {
+    display: grid;
+    gap: 20px;
+  }
+  .one-side {
+    margin-top: 12px;
+  }
+}
+
+.p-nw {
+  .dinner .food,
+  .td-list {
+    display: none;
+  }
+  .food .w,
+  .food .a {
+    stroke: #00000026;
+    stroke-width: 1.5;
+  }
+  .td-ev {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+  }
+  .events {
+    margin-top: 10px;
+  }
+}
+.p-dy,
+.p-kp,
+.p-mg {
+  &[data-view="wall"] .td-list {
+    display: block;
+    margin: 16px 0 6px;
+    padding-top: 10px;
+    border-top: 1px solid;
+    font-size: 16px;
+  }
+  &[data-view="wall"] .td-next {
+    display: none;
+  }
+}

@@ -1,0 +1,185 @@
+.gal {
+  min-height: 100svh;
+  padding: 48px max(24px, 4vw) 80px;
+  background: #fff;
+  color: #17181a;
+  font-family: "Geist Variable", sans-serif;
+}
+.gal-head {
+  max-width: 640px;
+  margin-bottom: 48px;
+}
+.gal-head h1 {
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.gal-head p {
+  margin-top: 14px;
+  font-size: 17px;
+  color: #55585e;
+}
+.gal-list {
+  display: grid;
+  gap: 64px;
+}
+.gal-item {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  max-width: 1500px;
+}
+.gal-text h2 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.gal-text p {
+  margin-top: 8px;
+}
+.gal-text dl {
+  margin-top: 16px;
+  font-size: 15px;
+}
+.gal-text dt {
+  margin-top: 10px;
+  color: #6a6d74;
+}
+/* Widths are set so a 16:9 wall and a 390:844 phone come out the same height. */
+.gal-shots {
+  display: grid;
+  grid-template-columns: 1.7778fr 0.4621fr;
+  gap: 24px;
+}
+.gal-wall,
+.gal-phone {
+  align-self: start;
+  display: block;
+  overflow: hidden;
+  background: #111;
+  border: 6px solid #17181a;
+  border-radius: 12px;
+  transition: transform 0.15s;
+}
+.gal-wall > div,
+.gal-phone > div {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+.gal-phone {
+  border-radius: 20px;
+}
+.gal-phone > div {
+  aspect-ratio: 390 / 844;
+}
+.gal-wall:hover,
+.gal-phone:hover {
+  transform: translateY(-3px);
+}
+.gal-wall:focus-visible,
+.gal-phone:focus-visible {
+  outline: 3px solid #2f7bea;
+  outline-offset: 3px;
+}
+@media (max-width: 1000px) {
+  .gal-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+@media (max-width: 600px) {
+  .gal-shots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gal-phone {
+    width: 62%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gal-wall,
+  .gal-phone {
+    transition: none;
+  }
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: #17181a;
+}
+.view-screen {
+  flex: 1;
+  min-height: 0;
+}
+.view[data-view="auto"] .view-phone,
+.view[data-view="wall"] .view-phone,
+.view[data-view="phone"] .view-wall {
+  display: none;
+}
+@media (max-width: 767px) {
+  .view[data-view="auto"] .view-wall {
+    display: none;
+  }
+  .view[data-view="auto"] .view-phone {
+    display: block;
+  }
+}
+@media (min-width: 768px) {
+  .view-phone {
+    align-self: center;
+    flex: 1;
+    aspect-ratio: 390 / 844;
+    max-height: 900px;
+    margin: 16px 0;
+    border-radius: 28px;
+    overflow: hidden;
+  }
+}
+.view-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
+  background: #17181a;
+  color: #fff;
+  font:
+    14px "Geist Variable",
+    sans-serif;
+}
+.view-bar a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 6px;
+}
+.view-bar a:hover {
+  text-decoration: underline;
+}
+.view-pager,
+.view-modes {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .view-modes {
+    display: none;
+  }
+}
+
+.gal-round {
+  grid-column: 1 / -1;
+  padding-top: 20px;
+  border-top: 2px solid #17181a;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}

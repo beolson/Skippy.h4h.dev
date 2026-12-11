@@ -1,0 +1,25 @@
+{
+  "name": "@h4hkit/skippy-cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vp build",
+    "startup": "vp build && node dist/cli.mjs startup"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@h4hkit/skippy-message-access-postgres": "workspace:*",
+    "@h4hkit/skippy-service-ifx": "workspace:*",
+    "@h4hkit/skippy-startup-manager": "workspace:*",
+    "@h4hkit/skippy-startup-manager-contract": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "skippy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Home dashboard mockup",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  }
+}

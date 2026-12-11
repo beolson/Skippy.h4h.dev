@@ -1,0 +1,160 @@
+.p-mt {
+  --dana: #f47a1f;
+  --b: #1f6fe0;
+  --rose: #e6398b;
+  --mya: #00a15c;
+  background: #fff;
+  color: #111;
+  font:
+    500 16px/1.2 "Overpass Variable",
+    sans-serif;
+
+  .mt-sign {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 4px 24px 0;
+    background: #111;
+    color: #fff;
+    border-top: 3px solid #111;
+    box-shadow:
+      inset 0 5px 0 #111,
+      inset 0 7px 0 #fff;
+    font-size: 22px;
+  }
+  .mt-sign h1 {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .mt-sign strong {
+    margin-left: auto;
+    font-size: 34px;
+    font-weight: 800;
+  }
+  .mt-bullet {
+    font-size: 21px;
+    font-weight: 800;
+    fill: #fff;
+  }
+  .mt-now {
+    font-size: 17px;
+    font-weight: 700;
+    fill: #fff;
+  }
+  .mt-stop {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .mt-hub {
+    font-size: 21px;
+    font-weight: 800;
+  }
+  .mt-time,
+  .mt-small {
+    font-size: 17px;
+    fill: #444a50;
+  }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 800;
+  }
+  .mt-line {
+    border-top: 10px solid var(--me);
+    --ck-color: var(--me);
+    --ck-radius: 50%;
+  }
+  .mt-groc {
+    border-top: 10px solid #111;
+    --ck-radius: 50%;
+  }
+}
+.p-mt[data-view="wall"] {
+  display: grid;
+  grid-template-rows: 64px 1fr 208px 46px;
+
+  .mt-map {
+    width: 100%;
+    height: 100%;
+  }
+  .mt-boards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr) 1.9fr;
+    gap: 16px;
+    padding: 0 24px;
+  }
+  .mt-line,
+  .mt-groc {
+    padding-top: 10px;
+  }
+  .mt-line {
+    --ck-gap: 9px;
+  }
+  .mt-line .ck-list {
+    margin-top: 4px;
+  }
+  .mt-groc .ck-list {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(4, 36px);
+    grid-template-columns: 1fr 1.15fr 1.15fr;
+    column-gap: 12px;
+    --ck-gap: 8px;
+    --ck-size: 20px;
+    --ck-row: 36px;
+    font-size: 15px;
+  }
+  .mt-week {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 24px 0;
+    background: #111;
+    color: #fff;
+  }
+  .mt-week b {
+    margin-right: 5px;
+    color: #ffd23f;
+  }
+}
+.mt-phone {
+  .mt-sign {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 64px;
+  }
+  .mt-sign h1,
+  .mt-sign strong {
+    font-size: 26px;
+  }
+  .mt-stack {
+    display: grid;
+    gap: 24px;
+    padding: 12px 20px 32px;
+    font-size: 18px;
+  }
+  .mt-line,
+  .mt-groc,
+  .mt-dinners {
+    padding-top: 12px;
+  }
+  .mt-dinners {
+    border-top: 10px solid #ffd23f;
+  }
+  .mt-dinners p {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: 40px;
+  }
+  .mt-dinners b {
+    width: 44px;
+  }
+  .mt-dinners span {
+    margin-left: auto;
+    color: #444a50;
+  }
+}

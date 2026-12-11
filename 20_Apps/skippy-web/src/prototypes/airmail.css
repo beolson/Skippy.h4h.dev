@@ -1,0 +1,371 @@
+.p-am {
+  --rail: 136px;
+  --body: "Overpass Variable", sans-serif;
+  --display: "Overpass Variable", sans-serif;
+  --dw: 800;
+  --bg: #dbe9f6;
+  --ink: #17294d;
+  --r: 4px;
+  --sh: 0 2px 6px #17294d33;
+  --acc: #17294d;
+  --nav: #1f4fa8;
+  --line: #c3cfe0;
+  --ck-radius: 3px;
+  --dana: #d9602b;
+  --b: #1f5fbf;
+  --rose: #d02f6b;
+  --mya: #1f8a5b;
+  --air: repeating-linear-gradient(
+    -45deg,
+    #d62f3a 0 16px,
+    #fff 16px 32px,
+    #1f4fa8 32px 48px,
+    #fff 48px 64px
+  );
+  .nw-nav button {
+    background: #163c85;
+    border: 3px solid #5c86d1;
+    border-radius: 10px;
+    box-shadow: inset 0 14px 0 -4px #0b2353;
+    padding-top: 12px;
+  }
+  .nw-nav [data-on="true"] {
+    background: #fff;
+    color: #17294d;
+    border-color: #fff;
+    box-shadow: inset 0 14px 0 -4px #d62f3a;
+  }
+  .lead,
+  .am-card,
+  .one-main {
+    border: 12px solid;
+    border-image: var(--air) 12;
+  }
+  .am-card {
+    display: grid;
+    background: #fff;
+    box-shadow: var(--sh);
+  }
+  .am-view {
+    display: flex;
+    flex-direction: column;
+    background: #f5a623;
+    overflow: hidden;
+    position: relative;
+  }
+  .am-view b {
+    font:
+      400 48px/1 "Yellowtail",
+      cursive;
+    color: #fff;
+    text-shadow: 2px 2px 0 #b5301f;
+  }
+  .am-note {
+    display: block;
+    font:
+      400 24px/1.3 "Patrick Hand",
+      cursive;
+  }
+  .am-mark {
+    width: 200px;
+    color: #17294d;
+    opacity: 0.75;
+  }
+  .am-stamp {
+    display: block;
+    padding: 6px;
+    background: radial-gradient(circle at 5px 5px, #0000 3px, #fff 3.5px) -5px -5px / 10px 10px;
+  }
+  .am-stamp > span {
+    display: block;
+    background: var(--c);
+    padding: 5px 8px;
+    color: #fff;
+  }
+  .am-stamp em {
+    font-style: normal;
+    font-weight: 800;
+    font-size: 18px;
+    display: block;
+    text-align: right;
+    line-height: 1;
+  }
+  .am-letter,
+  .td {
+    background: #f7f1e3;
+    box-shadow: var(--sh);
+    position: relative;
+  }
+  [data-who] {
+    --ck-color: var(--me);
+  }
+  .am-flap {
+    display: block;
+    width: 100%;
+    height: 62px;
+    overflow: visible;
+  }
+  .am-to,
+  .td-name {
+    font:
+      400 33px/1 "Yellowtail",
+      cursive !important;
+  }
+  .am-to {
+    padding: 4px 14px 0;
+    min-height: 40px;
+  }
+  .am-letter .ck-list {
+    padding: 0 14px 8px;
+  }
+  .am-parcel,
+  .food-list {
+    background: #d9b382;
+  }
+  .am-today {
+    border-left: 10px solid #d62f3a;
+  }
+  .td .am-flap {
+    margin: -14px -20px 14px;
+    width: calc(100% + 40px);
+    height: 84px;
+  }
+  .td-name {
+    font-size: 52px !important;
+  }
+  .one-main .am-flap {
+    display: none;
+  }
+  .one-main h1 {
+    font:
+      400 130px/1 "Yellowtail",
+      cursive;
+  }
+  .strip .am-stamp .food {
+    height: 44px;
+    margin: 0;
+  }
+  .food-days button {
+    padding: 8px;
+  }
+  .food-days button b {
+    margin-top: 4px;
+  }
+}
+.p-am[data-view="wall"] {
+  .home {
+    grid-template: minmax(0, 1fr) 222px 96px / 1fr 340px;
+  }
+  .am-card {
+    grid-template-columns: 1.1fr 1fr;
+    overflow: hidden;
+  }
+  .am-view {
+    padding: 16px 20px;
+    justify-content: space-between;
+    flex-direction: column-reverse;
+  }
+  .am-view .food {
+    width: 112%;
+    margin-left: 2%;
+  }
+  .am-back {
+    padding: 14px 22px;
+    display: flex;
+    flex-direction: column;
+  }
+  .am-mark {
+    align-self: flex-end;
+    width: 170px;
+    flex: none;
+  }
+  .am-note {
+    font-size: 24px;
+  }
+  .am-letters {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .am-letter {
+    --ck-row: 46px;
+    font-size: 16px;
+    line-height: 1.1;
+  }
+  .am-parcel {
+    grid-area: 2 / 2 / 4 / 3;
+    --ck-row: 40px;
+  }
+  .am-sheet {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  .am-sheet button {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .am-sheet .am-stamp .food {
+    float: left;
+    height: 64px;
+    width: 92px;
+    margin: 0;
+  }
+  .am-sheet em {
+    line-height: 64px;
+  }
+  .pg-food {
+    grid-template-rows: 52px 132px minmax(0, 1fr);
+  }
+  .am-today .events li {
+    min-height: 42px;
+  }
+}
+.p-am[data-view="phone"] {
+  .am-view {
+    padding: 14px 18px;
+  }
+  .am-back {
+    padding: 12px 18px 18px;
+    display: block;
+  }
+  .am-mark {
+    margin-left: auto;
+    display: block;
+    width: 150px;
+  }
+  .am-letters {
+    display: grid;
+    gap: 16px;
+  }
+  .am-sheet {
+    margin: 0 -18px;
+    padding: 4px 18px 8px;
+  }
+  .am-sheet button {
+    padding: 0;
+    width: 104px;
+  }
+  .nw-nav {
+    padding: 8px;
+    gap: 6px;
+  }
+}
+.p-am {
+  .am-flap {
+    position: relative;
+  }
+  .am-flap svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .am-flap b {
+    position: absolute;
+    left: 50%;
+    top: 66%;
+    translate: -50% -50%;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--me);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    box-shadow:
+      inset 0 0 0 4px var(--me),
+      inset 0 0 0 6px #fff9;
+  }
+}
+.p-am[data-view="wall"] {
+  .home {
+    grid-template-rows: minmax(0, 1fr) 196px 88px;
+  }
+  .am-view .food {
+    height: 190px;
+  }
+  .am-view b {
+    font-size: 44px;
+  }
+  .am-mark {
+    width: 150px;
+  }
+  .am-note {
+    font-size: 22px;
+    line-height: 1.25;
+  }
+  .am-letters,
+  .am-letter {
+    min-height: 0;
+  }
+  .am-letter {
+    --ck-row: 42px;
+    overflow: hidden;
+  }
+  .am-flap {
+    height: 56px;
+  }
+  .am-today .events li {
+    min-height: 46px;
+  }
+  /* Stamps as a sheet to tear from */
+  .pg-food {
+    grid-template: 52px minmax(0, 1fr) / 250px 1.2fr 1fr;
+  }
+  .food-days {
+    grid-column: 1;
+    grid-template: repeat(4, 1fr) / 1fr 1fr;
+    gap: 0;
+    background: #fff;
+    padding: 6px;
+    box-shadow: var(--sh);
+  }
+  .food-days button {
+    border: 1px dashed #9fb1cc;
+    box-shadow: none;
+    padding: 6px;
+  }
+  .food-days .food {
+    height: 66px !important;
+  }
+  .food-days button:first-child {
+    grid-column: span 2;
+  }
+  .food-days button:first-child .food {
+    height: 70px !important;
+  }
+  .food-lead {
+    grid-template: auto 1fr / 1fr;
+    gap: 4px;
+  }
+  .food-lead > .food {
+    height: 170px;
+    transform: none;
+  }
+  .aisles {
+    grid-template-columns: 1fr;
+    --ck-row: 34px;
+    gap: 2px;
+  }
+  .food-list {
+    overflow: hidden;
+  }
+}
+.p-am[data-view="wall"] {
+  .am-parcel {
+    grid-area: 2 / 2;
+  }
+  .am-parcel .ck-list {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    font-size: 16px;
+    line-height: 1.1;
+  }
+  .am-sheet {
+    grid-area: 3 / 1 / 4 / 3;
+  }
+  .am-view .food {
+    height: 230px;
+  }
+}

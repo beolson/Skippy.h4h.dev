@@ -1,0 +1,82 @@
+import { DeliveryJob } from "@h4hkit/skippy-delivery-manager-contract";
+import { FormattingEngine, FormattingError } from "@h4hkit/skippy-formatting-engine-contract";
+import { IdUtility } from "@h4hkit/skippy-id-utility-contract";
+import { MessageAccess, type MessageRecord } from "@h4hkit/skippy-message-access-contract";
+import {
+  Engine,
+  Job,
+  QueueUtilityMemory,
+  ResourceAccess,
+  Utility,
+} from "@h4hkit/skippy-service-ifx";
+import { WelcomeManager } from "@h4hkit/skippy-welcome-manager-contract";
+import { Effect, Layer, Ref } from "effect";
+import { expect, test } from "vite-plus/test";
+import { WelcomeManagerLive } from "./welcome-manager-live";
+
+// Stand-ins for the implementation packages, which this package must not depend on.
+const FormattingStub = Engine.succeed(FormattingEngine, {
+  format: (name) =>
+    name.trim() === ""
+      ? Effect.fail(new FormattingError({ name, reason: "The name is blank." }))
+      : Effect.succeed(`Hello, ${name}!`),
+});
+const IdStub = Utility.layer(
+  IdUtility,
+  Effect.map(Ref.make(0), (count) => ({
+    next: () =>
+      Effect.map(
+        Ref.updateAndGet(count, (n) => n + 1),
+        (n) => `id-${n}`,
+      ),
+  })),
+);
+const MessageAccessStub = ResourceAccess.layer(
+  MessageAccess,
+  Effect.map(Ref.make<ReadonlyArray<MessageRecord>>([]), (store) => ({
+    migrate: () => Effect.void,
+    store: (message: MessageRecord) => Ref.update(store, (all) => [message, ...all]),
+    markDelivered: () => Effect.void,
+    listRecent: (limit: number) => Effect.map(Ref.get(store), (all) => all.slice(0, limit)),
+  })),
+);
+
+/** Records queued deliveries, standing in for the worker that would run them. */
+const queued = Ref.makeUnsafe<ReadonlyArray<string>>([]);
+const RecordingWorker = Job.worker(DeliveryJob, ({ messageId }) =>
+  Ref.update(queued, (ids) => [...ids, messageId]),
+);
+
+const layer = Layer.mergeAll(WelcomeManagerLive, RecordingWorker).pipe(
+  Layer.provide([FormattingStub, IdStub, MessageAccessStub, Job.client(DeliveryJob)]),
+  Layer.provide(QueueUtilityMemory),
+);
+const run = <A, E>(f: (manager: WelcomeManager["Service"]) => Effect.Effect<A, E>) =>
+  Effect.runPromise(WelcomeManager.use(f).pipe(Effect.provide(layer)));
+
+test("welcome stores a delivered message", async () => {
+  await expect(run((m) => m.welcome("world"))).resolves.toEqual({
+    id: "id-1",
+    name: "world",
+    message: "Hello, world!",
+    status: "delivered",
+  });
+});
+
+test("welcomeLater stores a pending message and queues its delivery", async () => {
+  const [welcome, ids] = await run((m) =>
+    Effect.gen(function* () {
+      const welcome = yield* m.welcomeLater("world");
+      // Give the worker a chance to take the job.
+      while ((yield* Ref.get(queued)).length === 0) yield* Effect.sleep("1 millis");
+      return [welcome, yield* Ref.get(queued)] as const;
+    }),
+  );
+  expect(welcome.status).toBe("pending");
+  expect(ids).toEqual([welcome.id]);
+});
+
+test("a blank name is an InvalidName", async () => {
+  const error = await run((m) => Effect.flip(m.welcome(" ")));
+  expect(error).toMatchObject({ _tag: "InvalidName", reason: "The name is blank." });
+});

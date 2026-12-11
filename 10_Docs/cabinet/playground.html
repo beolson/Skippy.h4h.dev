@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Home Panel · Layout Playground</title>
+    <style>
+      :root {
+        --page: #d9dce1;
+        --bezel: #1b1d21;
+        --bezel-edge: #34373d;
+        --btn: #2c2f35;
+        --btn-top: #3b3f46;
+        --btn-press: #1f2226;
+        --ink: #4a4f57;
+        /* Screen geometry — keep in sync with screen.html */
+        --screen-w: 800px;
+        --screen-h: 480px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--page);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: var(--ink);
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+      }
+      .stage {
+        transform-origin: center center;
+      }
+
+      .device {
+        display: grid;
+        grid-template-areas: "l s r";
+        grid-template-columns: 72px var(--screen-w) 72px;
+        gap: 18px;
+        padding: 28px 22px;
+        background: linear-gradient(180deg, #24272c, var(--bezel));
+        border: 1px solid var(--bezel-edge);
+        border-radius: 28px;
+        box-shadow:
+          0 30px 60px rgba(0, 0, 0, 0.35),
+          inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      }
+
+      .rail {
+        display: grid;
+        grid-template-rows: repeat(4, 1fr);
+        height: var(--screen-h);
+      }
+      .hw-btn {
+        align-self: center;
+        justify-self: center;
+        width: 60px;
+        height: 60px;
+        border-radius: 14px;
+        border: 1px solid #111;
+        background: linear-gradient(180deg, var(--btn-top), var(--btn));
+        box-shadow:
+          0 4px 0 #0d0e10,
+          0 6px 10px rgba(0, 0, 0, 0.4),
+          inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        color: #7d838c;
+        font:
+          600 11px/1 system-ui,
+          sans-serif;
+        letter-spacing: 0.06em;
+        cursor: pointer;
+        transition:
+          transform 0.06s,
+          box-shadow 0.06s;
+      }
+      .hw-btn:hover {
+        color: #aab0b8;
+      }
+      .hw-btn:focus-visible {
+        outline: 2px solid #6aa6ff;
+        outline-offset: 3px;
+      }
+      .hw-btn.down {
+        transform: translateY(3px);
+        background: var(--btn-press);
+        box-shadow:
+          0 1px 0 #0d0e10,
+          0 2px 4px rgba(0, 0, 0, 0.4);
+      }
+
+      .screen {
+        width: var(--screen-w);
+        height: var(--screen-h);
+        border-radius: 6px;
+        overflow: hidden;
+        background: #000;
+        box-shadow:
+          0 0 0 3px #0a0b0c,
+          0 0 0 4px #2a2d32;
+      }
+      .screen iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+      }
+
+      /* ---- Layouts (keep in sync with screen.html) ---- */
+      .rail-l {
+        grid-area: l;
+      }
+      .screen {
+        grid-area: s;
+      }
+      .rail-r {
+        grid-area: r;
+      }
+      .device[data-layout^="portrait"] {
+        --screen-w: 540px;
+        --screen-h: 960px;
+      }
+      .device[data-layout="portrait-split"] {
+        grid-template-areas: "l" "s" "r";
+        grid-template-columns: var(--screen-w);
+        padding: 22px 28px;
+      }
+      .device[data-layout="portrait-bottom"] {
+        grid-template-areas: "s" "l" "r";
+        grid-template-columns: var(--screen-w);
+        row-gap: 8px;
+        padding: 28px 28px 22px;
+      }
+      .device[data-layout="portrait-bottom"] .screen {
+        margin-bottom: 12px;
+      }
+      .device[data-layout="portrait-split"] .rail,
+      .device[data-layout="portrait-bottom"] .rail {
+        grid-template-rows: none;
+        grid-template-columns: repeat(4, 1fr);
+        height: 72px;
+        width: var(--screen-w);
+      }
+
+      .picker {
+        position: fixed;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 1;
+        display: flex;
+        gap: 2px;
+        padding: 3px;
+        background: #c5c9d0;
+        border-radius: 10px;
+      }
+      .picker button {
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font:
+          600 12px/1 system-ui,
+          sans-serif;
+        padding: 7px 11px;
+        border-radius: 7px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .picker button:hover {
+        background: #d6d9de;
+      }
+      .picker button[aria-pressed="true"] {
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+      }
+      .picker kbd {
+        font-size: 10px;
+        min-width: 0;
+        padding: 0 4px;
+      }
+
+      .hint {
+        margin-top: 18px;
+        text-align: center;
+        font-size: 13px;
+      }
+      kbd {
+        display: inline-block;
+        min-width: 1.6em;
+        padding: 1px 5px;
+        border: 1px solid #b7bcc4;
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        background: #eef0f3;
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="picker" id="picker" role="group" aria-label="Layout">
+      <button data-layout="landscape"><kbd>1</kbd>Landscape</button>
+      <button data-layout="portrait-sides"><kbd>2</kbd>Portrait · sides</button>
+      <button data-layout="portrait-split"><kbd>3</kbd>Portrait · top/bottom</button>
+      <button data-layout="portrait-bottom"><kbd>4</kbd>Portrait · bottom</button>
+    </div>
+    <div class="stage" id="stage">
+      <div class="device" id="device">
+        <div class="rail rail-l" aria-label="L buttons">
+          <button class="hw-btn" data-id="L1" title="L1 (A)">L1</button>
+          <button class="hw-btn" data-id="L2" title="L2 (S)">L2</button>
+          <button class="hw-btn" data-id="L3" title="L3 (D)">L3</button>
+          <button class="hw-btn" data-id="L4" title="L4 (F)">L4</button>
+        </div>
+        <div class="screen">
+          <iframe id="screen" title="Dashboard screen"></iframe>
+        </div>
+        <div class="rail rail-r" aria-label="R buttons">
+          <button class="hw-btn" data-id="R1" title="R1 (J)">R1</button>
+          <button class="hw-btn" data-id="R2" title="R2 (K)">R2</button>
+          <button class="hw-btn" data-id="R3" title="R3 (L)">R3</button>
+          <button class="hw-btn" data-id="R4" title="R4 (;)">R4</button>
+        </div>
+      </div>
+      <div class="hint">
+        Click the buttons, or use keys
+        <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd> (<span id="whereL">left</span>) ·
+        <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><kbd>;</kbd> (<span id="whereR">right</span>)
+      </div>
+    </div>
+
+    <script>
+      const frame = document.getElementById("screen");
+      const KEYMAP = { a: "L1", s: "L2", d: "L3", f: "L4", j: "R1", k: "R2", l: "R3", ";": "R4" };
+
+      // Send a button press into the screen. The iframe is the "device firmware";
+      // the outer page only knows button IDs.
+      function press(id) {
+        flash(id);
+        frame.contentWindow.postMessage({ type: "press", id }, "*");
+      }
+
+      function flash(id) {
+        const el = document.querySelector(`.hw-btn[data-id="${id}"]`);
+        if (!el) return;
+        el.classList.add("down");
+        setTimeout(() => el.classList.remove("down"), 120);
+      }
+
+      document.querySelectorAll(".hw-btn").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          press(btn.dataset.id);
+          btn.blur();
+        }),
+      );
+
+      document.addEventListener("keydown", (e) => {
+        if (LAYOUTS[e.key - 1]) {
+          setLayout(LAYOUTS[e.key - 1]);
+          return;
+        }
+        const id = KEYMAP[e.key.toLowerCase()];
+        if (id && !e.repeat) {
+          e.preventDefault();
+          press(id);
+        }
+      });
+
+      // ---- Layouts: 1–4 or the picker. Remembered in the URL (?layout=…). ----
+      const LAYOUTS = ["landscape", "portrait-sides", "portrait-split", "portrait-bottom"];
+      const WHERE = {
+        landscape: ["left", "right"],
+        "portrait-sides": ["left", "right"],
+        "portrait-split": ["top", "bottom"],
+        "portrait-bottom": ["upper row", "lower row"],
+      };
+      const device = document.getElementById("device");
+      function setLayout(name, first) {
+        if (!LAYOUTS.includes(name)) name = "landscape";
+        device.dataset.layout = name;
+        document
+          .querySelectorAll("#picker button")
+          .forEach((b) => b.setAttribute("aria-pressed", b.dataset.layout === name));
+        [whereL.textContent, whereR.textContent] = WHERE[name];
+        if (first) frame.src = "screen.html?layout=" + name; // no flash of the wrong layout
+        else frame.contentWindow.postMessage({ type: "layout", layout: name }, "*"); // keeps UI state
+        const u = new URL(location);
+        u.searchParams.set("layout", name);
+        history.replaceState(null, "", u);
+        if (typeof fit === "function") fit();
+      }
+      document.querySelectorAll("#picker button").forEach((b) =>
+        b.addEventListener("click", () => {
+          setLayout(b.dataset.layout);
+          b.blur();
+        }),
+      );
+
+      // If the iframe has focus it handles keys itself and asks us to animate.
+      window.addEventListener("message", (e) => {
+        if (e.data && e.data.type === "flash") flash(e.data.id);
+      });
+
+      // Scale the whole device: 1.5× by default, shrinking if the window is too small.
+      const SCALE = 1.5;
+      const stage = document.getElementById("stage");
+      function fit() {
+        stage.style.transform = "none";
+        const r = stage.getBoundingClientRect();
+        const s = Math.min(SCALE, (innerWidth - 32) / r.width, (innerHeight - 32 - 96) / r.height);
+        stage.style.transform = `scale(${s})`;
+      }
+      addEventListener("resize", fit);
+      setLayout(new URLSearchParams(location.search).get("layout"), true);
+    </script>
+  </body>
+</html>

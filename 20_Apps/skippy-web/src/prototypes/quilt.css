@@ -1,0 +1,267 @@
+.p-qu {
+  --rail: 132px;
+  --body: "Nunito Variable", sans-serif;
+  --display: "Fredoka Variable", sans-serif;
+  --dw: 600;
+  --bg: #f6ecda;
+  --ink: #3a2a22;
+  --card: #fffaf0;
+  --r: 6px;
+  --acc: #2c5a86;
+  --nav: #2c5a86;
+  --line: #3a2a2230;
+  --ck-radius: 4px;
+  --dana: #c8452f;
+  --b: #2c5a86;
+  --rose: #b9506a;
+  --mya: #47703e;
+  .nw-nav {
+    background:
+      repeating-linear-gradient(90deg, #ffffff1f 0 10px, #0000 10px 30px),
+      repeating-linear-gradient(#ffffff1f 0 10px, #0000 10px 30px), #a83a28;
+  }
+  .nw-nav button {
+    background: #f6ecda;
+    color: #3a2a22;
+    border-radius: 6px;
+    outline: 2px dashed #c8452f88;
+    outline-offset: -8px;
+  }
+  .nw-nav [data-on="true"] {
+    background: #f0bd4b;
+  }
+  .blk,
+  .lead,
+  .food-list,
+  .td,
+  .one-main,
+  .one-side,
+  .qu-dinner {
+    outline: 2px dashed #c9a67a;
+    outline-offset: -7px;
+    box-shadow: 0 2px 5px #3a2a2226;
+  }
+  .qu-quilt {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    background: #a83a28;
+    padding: 12px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px #3a2a2250;
+    outline: 2px dashed #f6ecda;
+    outline-offset: -7px;
+  }
+  .qu-quilt > b {
+    text-align: center;
+    color: #fff;
+    font: 600 16px/20px var(--display);
+  }
+  .qu-cell {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    background: #ead9bd;
+    min-width: 0;
+  }
+  .qu-patch {
+    display: block;
+    width: 100%;
+  }
+  .qu-cell[data-past="true"] .qu-patch {
+    opacity: 0.35;
+  }
+  .qu-cell em {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    background: #fffaf0;
+    border-radius: 4px;
+    font: 600 15px/20px var(--display);
+    min-width: 22px;
+    text-align: center;
+  }
+  .qu-cell i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+    background: #fffaf0;
+    font: 700 13px/18px var(--body);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .qu-cell[data-on="true"] {
+    outline: 5px solid #f0bd4b;
+    outline-offset: -5px;
+    z-index: 1;
+  }
+  .qu-cell[data-on="true"] em {
+    background: #f0bd4b;
+  }
+  .qu-square {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+  }
+  .qu-dinner {
+    background: #f0bd4b;
+    border-radius: 6px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .qu-dinner .food {
+    width: 120px;
+    flex: none;
+  }
+  .qu-dinner b {
+    font: 600 34px/1 var(--display);
+  }
+  .qu-who b {
+    display: block;
+    font: 600 20px/1.3 var(--display);
+  }
+  .qu-people {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 16px;
+  }
+  .td .qu-square {
+    margin-bottom: 8px;
+  }
+  .one-main .qu-square {
+    max-width: 330px;
+    margin: 6px 0 14px;
+  }
+  .food-lead {
+    background: #f0bd4b;
+  }
+  .cal-days {
+    display: none !important;
+  }
+}
+.p-qu[data-view="wall"] {
+  .home {
+    grid-template: 112px minmax(0, 1fr) auto / 700px 1fr;
+    gap: 12px 22px;
+    padding: 18px 22px;
+  }
+  .qu-quilt {
+    grid-area: 1 / 1 / 5 / 2;
+    grid-template-rows: 20px repeat(5, 1fr);
+  }
+  .qu-cell .qu-patch {
+    height: 100%;
+    position: absolute;
+    inset: 0;
+  }
+  .qu-basket {
+    display: none;
+  }
+  .home .blk {
+    padding: 8px 22px;
+  }
+  .qu-who .qu-square {
+    max-width: 100%;
+  }
+  .pg-cal {
+    grid-template: 52px minmax(0, 1fr) / 720px 1fr;
+  }
+  .pg-cal .qu-quilt {
+    grid-area: 2 / 1;
+  }
+  .cal-lead {
+    padding: 24px 28px;
+  }
+  .cal-lead .events:has(li:nth-child(5)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row;
+  }
+}
+.p-qu[data-view="phone"] {
+  .qu-quilt {
+    margin: 0 -10px;
+  }
+  .qu-cell i {
+    display: none;
+  }
+  .qu-dinner {
+    order: -1;
+  }
+  .pg-cal .qu-quilt {
+    margin: 0 -12px 14px;
+  }
+  .nw-nav {
+    padding: 8px;
+    gap: 8px;
+  }
+  .nw-nav button {
+    outline-offset: -5px;
+  }
+}
+.p-qu[data-view="wall"] {
+  .home {
+    grid-template-rows: 104px auto minmax(0, 1fr) auto;
+  }
+  .qu-quilt {
+    grid-row: 1 / 5;
+  }
+  .qu-basket {
+    display: block;
+    grid-row: 3;
+    overflow: hidden;
+  }
+  .qu-basket .ck-list {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+    --ck-row: 36px;
+  }
+  .qu-people {
+    grid-row: 4;
+  }
+  .td-grid {
+    grid-template: 1fr 1fr / 1fr 1fr;
+  }
+  .td {
+    display: grid;
+    grid-template: auto 1fr auto / 1.1fr 1fr;
+    column-gap: 24px;
+    padding: 18px 26px;
+  }
+  .td .qu-square {
+    grid-area: 2 / 2 / 4 / 3;
+    grid-template-columns: 110px;
+    justify-content: end;
+    align-self: end;
+    margin: 0;
+  }
+  .td .qu-square {
+    grid-area: 1 / 2 / 4 / 3;
+    grid-template-columns: 1fr 1fr 1fr;
+    align-self: center;
+    width: 100%;
+  }
+  .td > :not(.qu-square) {
+    grid-column: 1;
+  }
+  .td-list {
+    display: none;
+  }
+}
+.p-qu[data-view="wall"] {
+  .home {
+    grid-template-rows: 84px auto minmax(0, 1fr) auto;
+    gap: 10px 22px;
+  }
+  .qu-dinner {
+    padding: 8px 20px;
+  }
+  .qu-dinner .food {
+    width: 100px;
+  }
+  .qu-basket .ck-list {
+    --ck-row: 32px;
+  }
+}

@@ -1,0 +1,603 @@
+.p-dy {
+  --rail: 136px;
+  --paper: #ecebe6;
+  --ink: #141414;
+  --spot: #d8232f;
+  --ck-mark: var(--paper);
+  --ck-radius: 0;
+  --ck-size: 19px;
+  --dana: #141414;
+  --b: #141414;
+  --rose: #141414;
+  --mya: #141414;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 17px/1.28 "Newsreader Variable",
+    serif;
+  .who {
+    background: none;
+    color: var(--ink);
+    border: 1.5px solid;
+    font-size: 12px;
+  }
+  .who + .who {
+    margin-left: 2px;
+  }
+  h2 {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .food {
+    stroke: var(--ink);
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+  }
+  .food .a {
+    fill: var(--dots);
+  }
+  .food .b {
+    fill: var(--dense);
+  }
+  .food .c {
+    fill: var(--ink);
+  }
+  .food .d {
+    fill: var(--spot);
+  }
+  .food .w {
+    fill: var(--paper);
+  }
+  .food .l {
+    stroke: var(--ink);
+    stroke-width: 2.2;
+  }
+  .food .l.light {
+    stroke: var(--paper);
+  }
+  .food pattern * {
+    stroke: none;
+  }
+  .jump {
+    font-weight: 400;
+    font-style: italic;
+  }
+  .dy-mast {
+    border-bottom: 5px double var(--ink);
+  }
+  .dy-mast h1,
+  .pg-head h1 {
+    font:
+      700 58px/1.08 "UnifrakturCook",
+      serif;
+    white-space: nowrap;
+  }
+  .dy-mast h1 {
+    text-align: center;
+  }
+  .pg-head {
+    border-bottom: 5px double var(--ink);
+    padding-bottom: 8px;
+  }
+  .dy-home section > h2,
+  .month + h2,
+  .food-list > h2 {
+    padding-bottom: 6px;
+    border-bottom: 1px solid;
+    margin-bottom: 4px;
+  }
+  .dy-head,
+  .lead h2,
+  .one-main h1 {
+    display: block;
+    font-weight: 800;
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+  }
+  .dy-head {
+    font-size: 82px;
+  }
+  .dek {
+    display: block;
+    font-size: 19px;
+  }
+  .dy-name,
+  .td-name {
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .dy-name {
+    font-size: 25px;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    text-decoration: underline 1px;
+    text-underline-offset: 4px;
+  }
+  .td-name {
+    font-size: 60px;
+    min-height: 64px;
+  }
+  .dy-week,
+  .strip {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .dy-day b,
+  .dy-day span {
+    display: block;
+  }
+  .strip button > b {
+    font-size: 19px;
+  }
+  .strip button > span {
+    line-height: 1.12;
+  }
+  .cal-days [data-on="true"],
+  .food-days [data-on="true"] {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .month > b {
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .month > div,
+  .month > button {
+    border: 1px solid var(--ink);
+    margin: 0 -1px -1px 0;
+  }
+  .month [data-on="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .aisle h3 {
+    font-weight: 800;
+    font-size: 19px;
+    border-bottom: 1px solid;
+    margin-bottom: 4px;
+  }
+  .needs h3 {
+    font-weight: 800;
+    margin: 12px 0 2px;
+  }
+  .needs-none {
+    margin-top: 12px;
+    font-style: italic;
+  }
+  .events b {
+    font-size: 18px;
+  }
+  .td-next {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid;
+    font-size: 18px;
+  }
+  .one-side h2 {
+    padding-bottom: 6px;
+    border-bottom: 1px solid;
+  }
+  .one-side ul {
+    margin-bottom: 22px;
+  }
+}
+.p-dy[data-view="wall"] {
+  .nw-nav {
+    border-right: 1px solid var(--ink);
+  }
+  .nw-nav button {
+    flex: 1;
+    gap: 2px;
+    border-bottom: 1px solid var(--ink);
+  }
+  .nw-icon {
+    font:
+      700 68px/1 "UnifrakturCook",
+      serif;
+  }
+  .nw-label {
+    font-weight: 700;
+    font-size: 18px;
+  }
+  .nw-count {
+    font-size: 16px;
+    font-style: italic;
+    min-height: 20px;
+  }
+  .nw-nav [data-on="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .dy-home {
+    height: 100%;
+    padding: 12px 28px 0;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto auto / 262px 1fr 232px;
+  }
+  .dy-mast,
+  .dy-jobs,
+  .dy-week {
+    grid-column: 1 / -1;
+  }
+  .dy-mast {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+    padding-bottom: 6px;
+  }
+  .dy-mast span:last-child {
+    text-align: right;
+  }
+  .dy-today,
+  .dy-market {
+    padding: 12px 0 4px;
+    display: flex;
+    flex-direction: column;
+  }
+  .dy-today .jump,
+  .dy-market .jump {
+    margin-top: auto;
+  }
+  .dy-today {
+    padding-right: 18px;
+    border-right: 1px solid;
+  }
+  .dy-market {
+    padding-left: 18px;
+    border-left: 1px solid;
+    --ck-row: 33px;
+  }
+  .dy-lead {
+    min-height: 0;
+    padding: 14px 20px 0;
+  }
+  .dy-story {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    text-align: center;
+  }
+  .dy-head {
+    white-space: nowrap;
+  }
+  .dy-story .dek {
+    margin: 10px auto 4px;
+    max-width: 520px;
+    line-height: 1.22;
+  }
+  .dy-story .food {
+    flex: 1;
+    min-height: 0;
+  }
+  .dy-jobs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 3px solid;
+    padding: 5px 0 5px;
+    --ck-row: 31px;
+  }
+  .dy-jobs section + section {
+    border-left: 1px solid;
+    padding-left: 18px;
+  }
+  .dy-week {
+    margin: 0 -28px;
+    padding: 0 28px;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 16px;
+  }
+  .dy-day {
+    padding: 9px 0 10px;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .dy-day span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pg {
+    padding: 14px 28px 0;
+  }
+  .pg-cal {
+    display: grid;
+    grid-template: auto 1fr 108px / 1fr 540px;
+    column-gap: 28px;
+  }
+  .pg-cal .pg-head,
+  .cal-days {
+    grid-column: 1 / -1;
+  }
+  .cal-lead {
+    grid-area: 2 / 1;
+    padding-top: 18px;
+  }
+  .cal-lead h2 {
+    font-size: 66px;
+    margin: 6px 0 12px;
+  }
+  .cal-lead .events {
+    margin-top: 12px;
+    border-top: 1px solid;
+    padding-top: 4px;
+  }
+  .cal-lead .events li {
+    min-height: 33px;
+  }
+  .month {
+    grid-area: 2 / 2;
+    padding: 18px 0 18px;
+  }
+  .month i {
+    font-size: 15px;
+  }
+  .cal-days {
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin: 0 -28px;
+    padding: 0 14px;
+  }
+  .cal-days button {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .pg-food {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / 196px 1fr 248px;
+  }
+  .pg-food .pg-head {
+    grid-column: 1 / -1;
+  }
+  .food-days {
+    margin-left: -28px;
+    padding-left: 14px;
+    display: grid;
+  }
+  .food-days button {
+    padding: 4px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .food-days .food {
+    display: none;
+  }
+  .food-lead {
+    padding: 18px 32px;
+    display: flex;
+    flex-direction: column;
+  }
+  .food-lead > .food {
+    flex: 1;
+    min-height: 0;
+    height: 200px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid;
+  }
+  .food-text {
+    padding-top: 12px;
+  }
+  .food-lead h2 {
+    font-size: 72px;
+    margin: 2px 0 8px;
+  }
+  .needs .ck-list {
+    grid-template-columns: repeat(3, 1fr);
+    column-gap: 18px;
+    --ck-row: 36px;
+  }
+  .food-list {
+    padding: 14px 0 0 20px;
+    border-left: 1px solid;
+    --ck-row: 32px;
+  }
+  .aisle + .aisle {
+    margin-top: 8px;
+  }
+  .pg-todos {
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+  .td-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 18px 0;
+    --ck-row: 58px;
+    font-size: 20px;
+  }
+  .td + .td {
+    border-left: 1px solid;
+    padding-left: 20px;
+  }
+  .td {
+    padding-right: 16px;
+  }
+  .pg-one {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 40px;
+    padding-top: 18px;
+  }
+  .one-main h1 {
+    font-size: 190px;
+    margin: 14px 0 20px;
+  }
+  .one-main .dek {
+    font-size: 24px;
+  }
+  .one-main .ck {
+    font-size: 26px;
+    min-height: 60px;
+  }
+  .one-side {
+    border-left: 1px solid;
+    padding-left: 32px;
+    font-size: 19px;
+  }
+}
+.p-dy[data-view="phone"] {
+  .nw-nav {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .nw-icon {
+    font:
+      700 25px/1 "UnifrakturCook",
+      serif;
+  }
+  .nw-nav [data-on="true"] {
+    background: var(--paper);
+    color: var(--ink);
+    border-top: 4px solid var(--spot);
+  }
+  .dy-home {
+    padding: 0 20px;
+  }
+  .dy-mast {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 16px 0 6px;
+    font-size: 15px;
+  }
+  .dy-mast h1 {
+    order: -1;
+    width: 100%;
+    font-size: 45px;
+    margin-bottom: 6px;
+  }
+  .dy-home {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .dy-lead {
+    order: -1;
+  }
+  .dy-mast {
+    order: -2;
+  }
+  .dy-head {
+    font-size: 70px;
+  }
+  .dy-story .food {
+    margin: 12px 0 0;
+  }
+  .dy-jobs {
+    display: grid;
+    gap: 14px;
+  }
+  .dy-week {
+    margin: 0 -20px;
+    padding: 14px 20px 18px;
+    gap: 18px;
+  }
+  .strip button {
+    padding: 12px 10px;
+  }
+  .food-days .food {
+    display: none;
+  }
+  .pg-head h1 {
+    font-size: 40px;
+  }
+  .pg-head span {
+    font-size: 15px;
+    text-align: right;
+  }
+  .lead h2 {
+    font-size: 58px;
+    margin: 6px 0 10px;
+  }
+  .pg {
+    gap: 16px;
+    padding-top: 14px;
+  }
+  .pg > .strip {
+    margin-top: -16px;
+    padding: 0 20px;
+    gap: 0;
+  }
+  .one-main h1 {
+    font-size: 110px;
+    margin: 8px 0;
+  }
+}
+
+.p-dy[data-view="wall"] {
+  .dy-home {
+    grid-template-columns: 284px 1fr 226px;
+  }
+  .dy-today .events li {
+    grid-template-columns: 46px 1fr auto;
+  }
+  .dy-today .events {
+    margin-top: 4px;
+  }
+  .dy-head {
+    font-size: 78px;
+  }
+  .cal-lead {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .cal-lead .events {
+    flex: none;
+  }
+  .cal-lead .events li {
+    min-height: 29px;
+  }
+  .dinner {
+    flex: 1;
+    min-height: 44px;
+    align-items: flex-start;
+    gap: 24px;
+    width: 100%;
+    overflow: hidden;
+    text-decoration: none;
+  }
+  .dinner span {
+    padding-top: 10px;
+    text-decoration: underline;
+  }
+  .dinner .food {
+    display: block;
+    flex: 1;
+    height: 100%;
+    max-height: 190px;
+    padding: 8px 0;
+  }
+  .food-days {
+    padding: 0;
+  }
+  .food-days button {
+    padding-left: 28px;
+  }
+  .td-grid {
+    --ck-row: 48px;
+  }
+}
+.p-dy[data-view="wall"] .pg-cal:has(.events li:nth-child(5)) .dinner .food {
+  display: none;
+}
+.p-dy[data-view="phone"] .events li {
+  grid-template-columns: 50px 1fr auto;
+}
+.p-dy[data-view="phone"] .events b {
+  font-size: 17px;
+}
+.p-dy[data-view="wall"] .pg-cal {
+  grid-template-rows: auto minmax(0, 1fr) 108px;
+}
+.p-dy[data-view="wall"] .cal-lead {
+  overflow: hidden;
+}

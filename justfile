@@ -1,0 +1,65 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+apphost := "50_Infrastructure/apphost/apphost.mts"
+
+# Aspire installs the apphost with `--ignore-workspace`, so it can't see `allowBuilds` in
+# pnpm-workspace.yaml and fails on esbuild's skipped build script. Make that a warning.
+export pnpm_config_strict_dep_builds := "false"
+
+# List recipes
+default:
+    @just --list
+
+# Install dependencies, the Git hook and Playwright browsers; restore the apphost
+setup:
+    vp install
+    vp config --hooks --no-agent
+    vp -C 60_UAT exec playwright install chromium
+    aspire restore --apphost {{ apphost }}
+
+# Start the whole app through Aspire
+dev:
+    aspire run --apphost {{ apphost }}
+
+# Verify format, lint and types
+check: _routes
+    vp check
+
+# Auto-fix format and lint
+fix: _routes
+    vp check --fix
+
+# Run Vitest in every package
+test:
+    vp run -r test
+
+# Start Aspire, wait for web, run Playwright, then always stop Aspire
+uat:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'aspire stop --apphost {{ apphost }} || true' EXIT
+    aspire start --apphost {{ apphost }}
+    aspire wait web --apphost {{ apphost }}
+    UAT_BASE_URL="$(aspire describe web --format Json --apphost {{ apphost }} \
+        | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).resources[0].urls.find((url) => url.name === "http").url')"
+    export UAT_BASE_URL
+    vp -C 60_UAT exec playwright test
+
+# Production build
+build:
+    vp run -r build
+
+# Generate a Drizzle migration from schema changes, e.g. `just db-generate add-status`
+db-generate name:
+    vp -C 30_Packages/30-skippy-message-access-postgres exec drizzle-kit generate --name {{ name }}
+
+# Run the system startup tasks (such as migrations) against DB_URI. `just dev` and `just uat` do this first.
+startup:
+    vp -C 20_Apps/skippy-cli run startup
+
+# Everything CI verifies: check, test and build
+ci: check test build
+
+# Type checking needs the generated route tree, which is not committed.
+_routes:
+    vp -C 20_Apps/skippy-web exec tsr generate

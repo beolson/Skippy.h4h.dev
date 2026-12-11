@@ -1,0 +1,277 @@
+.p-ou {
+  --teal: #0f8f8c;
+  --red: #d9262e;
+  --ink: #26231f;
+  --ck-radius: 3px;
+  --ck-size: 19px;
+  background: linear-gradient(#19a5a0, #0f8f8c);
+  color: var(--ink);
+  font:
+    400 16px/1.2 "Courier Prime",
+    monospace;
+
+  .ou-sign {
+    color: #fff;
+  }
+  .ou-sign b {
+    font:
+      400 64px/1 "Yellowtail",
+      cursive;
+    color: #fff;
+    text-shadow:
+      2px 2px 0 var(--red),
+      4px 4px 0 var(--red);
+  }
+  /* Steel ticket rail: tickets tuck under it. */
+  .ou-rail {
+    position: relative;
+    background: linear-gradient(#f5f8f9, #b4bfc4 45%, #87949a 55%, #cfd7da);
+    background-size: 100% 30px;
+    background-repeat: no-repeat;
+  }
+  .ou-ticket {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 12px 14px;
+    background: #fffdf5;
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 7px),
+      95% 100%,
+      90% calc(100% - 7px),
+      85% 100%,
+      80% calc(100% - 7px),
+      75% 100%,
+      70% calc(100% - 7px),
+      65% 100%,
+      60% calc(100% - 7px),
+      55% 100%,
+      50% calc(100% - 7px),
+      45% 100%,
+      40% calc(100% - 7px),
+      35% 100%,
+      30% calc(100% - 7px),
+      25% 100%,
+      20% calc(100% - 7px),
+      15% 100%,
+      10% calc(100% - 7px),
+      5% 100%,
+      0 calc(100% - 7px)
+    );
+  }
+  .ou-ticket header {
+    display: flex;
+    justify-content: space-between;
+    padding-bottom: 5px;
+    border-bottom: 2px dashed #a39f93;
+  }
+  .ou-ticket h3 {
+    margin-top: 10px;
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .ou-ticket p {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.1;
+  }
+  .ou-ticket footer {
+    margin-top: auto;
+    font-size: 15px;
+  }
+  .ou-ticket[data-today="true"] {
+    background: #ffe173;
+  }
+  .ou-ticket[data-today="true"] h3 {
+    font-size: 42px;
+    color: var(--red);
+  }
+  .ou-board {
+    border: 10px solid #c99a5b;
+    border-radius: 6px;
+    padding: 14px 20px;
+    background: repeating-linear-gradient(#1c1b1b 0 9px, #262525 9px 11px);
+    color: #fff;
+    font-family: "Overpass Variable", sans-serif;
+    font-weight: 700;
+  }
+  .ou-board h2 {
+    margin-bottom: 8px;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #ffd84d;
+  }
+  .ou-board p {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    font-size: 22px;
+    letter-spacing: 0.03em;
+    line-height: 1.1;
+    margin-top: 11px;
+  }
+  .ou-board small {
+    grid-column: 1 / -1;
+    font-size: 16px;
+    font-weight: 500;
+    color: #d8d4cc;
+  }
+  .ou-receipt {
+    padding: 16px 18px;
+    background: #fff;
+    --ck-row: 28px;
+    --ck-gap: 9px;
+    --ck-size: 17px;
+  }
+  .ou-receipt h2 {
+    padding-bottom: 6px;
+    border-bottom: 2px dashed #a39f93;
+    font-size: 25px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .ou-receipt h3 {
+    margin-top: 8px;
+    font-weight: 700;
+    color: var(--red);
+  }
+  .ou-check {
+    background: #e3f2dc;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .ou-check header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 7px 14px 4px;
+    background: var(--me);
+    color: #fff;
+  }
+  .ou-check b {
+    font-size: 22px;
+  }
+  .ou-check .ck {
+    padding: 0 12px;
+    border-bottom: 1px solid #94bf8a;
+  }
+  .ou-tiles {
+    height: 32px;
+    background: conic-gradient(#1c1b1b 25%, #fff 0 50%, #1c1b1b 0 75%, #fff 0) 0 0 / 32px 32px;
+  }
+  --dana: #c2500a;
+  --b: #1d5fc4;
+  --rose: #c81e64;
+  --mya: #0b7a55;
+}
+.p-ou[data-view="wall"] {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 282px;
+  grid-template-rows: 212px 76px 1fr 32px;
+  gap: 0 24px;
+
+  .ou-rail {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1.7fr repeat(6, 1fr);
+    gap: 14px;
+    padding: 16px 28px 0;
+  }
+  .ou-ticket:nth-child(even) {
+    transform: rotate(0.8deg);
+    transform-origin: top;
+  }
+  .ou-ticket:nth-child(3n) {
+    transform: rotate(-0.9deg);
+    transform-origin: top;
+  }
+  .ou-sign {
+    grid-column: 1 / 3;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    padding: 4px 28px 0;
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .ou-sign span:last-child {
+    margin-left: auto;
+    margin-right: -28px;
+    font-size: 40px;
+  }
+  .ou-board {
+    grid-row: 3;
+    margin: 8px 0 24px 28px;
+  }
+  .ou-checks {
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 8px 0 24px;
+  }
+  .ou-check .ck {
+    min-height: 42px;
+  }
+  .ou-receipt {
+    grid-column: 3;
+    grid-row: 2 / 4;
+    margin: 18px 28px 0 0;
+    font-size: 15px;
+    --ck-row: 25px;
+    overflow: hidden;
+  }
+  .ou-receipt h3 {
+    margin-top: 6px;
+  }
+  .ou-tiles {
+    grid-column: 1 / -1;
+    position: relative;
+  }
+}
+.ou-phone {
+  .ou-sign {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 22px 16px;
+    font-size: 19px;
+    font-weight: 700;
+  }
+  .ou-sign b {
+    font-size: 56px;
+  }
+  .ou-rail {
+    gap: 12px;
+    padding: 16px 24px 0;
+    height: 226px;
+    scroll-padding: 24px;
+  }
+  .ou-ticket {
+    width: 152px;
+    scroll-snap-align: start;
+  }
+  .ou-ticket[data-today="true"] {
+    width: 220px;
+  }
+  .ou-board,
+  .ou-receipt,
+  .ou-checks {
+    margin: 24px 20px 0;
+  }
+  .ou-receipt {
+    --ck-row: 42px;
+    --ck-size: 22px;
+    font-size: 18px;
+  }
+  .ou-checks {
+    display: grid;
+    gap: 18px;
+    font-size: 18px;
+  }
+  .ou-tiles {
+    margin-top: 28px;
+  }
+}

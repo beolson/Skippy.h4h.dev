@@ -1,0 +1,241 @@
+.p-ln {
+  --dana: #ff8a4c;
+  --b: #79aeff;
+  --rose: #ff8fb9;
+  --mya: #37cf9c;
+  --ink: #161214;
+  --ck-mark: #fff;
+  background: var(--ink);
+  color: var(--ink);
+  font:
+    500 16px/1.2 "Familjen Grotesk Variable",
+    sans-serif;
+
+  h2 {
+    font-size: 22px;
+    font-weight: 700;
+  }
+}
+.p-ln[data-view="wall"] {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) 268px;
+  grid-template-rows: 92px 1fr 168px;
+
+  .ln-name {
+    background: var(--me);
+    padding: 12px 18px 0;
+    font-size: 64px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .ln-clock {
+    background: var(--ink);
+    color: #fff;
+    padding: 14px 22px 0;
+  }
+  .ln-clock b {
+    display: block;
+    font-size: 52px;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+  }
+  .ln-clock span {
+    font-size: 16px;
+  }
+  .ln-times {
+    grid-column: 1 / 5;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .ln-lane {
+    position: relative;
+    background: repeating-linear-gradient(
+        #0000 0 calc(12.5% - 1px),
+        rgb(22 18 20 / 0.18) calc(12.5% - 1px) 12.5%
+      )
+      var(--me);
+  }
+  .ln-ev {
+    z-index: 2;
+    position: absolute;
+    left: 34px;
+    right: 12px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 15px;
+    overflow: hidden;
+  }
+  .ln-ev b {
+    display: block;
+    font-size: 18px;
+  }
+  .ln-ev[style*="6.25%"] {
+    padding-block: 2px;
+  }
+  .ln-hour {
+    position: absolute;
+    left: 10px;
+    margin-top: 3px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ln-shared {
+    position: absolute;
+    left: 34px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 18px;
+    border-radius: 8px;
+    border-bottom: 3px solid var(--ink);
+    background: #fff;
+    font-size: 16px;
+  }
+  .ln-shared b {
+    font-size: 26px;
+    letter-spacing: -0.02em;
+  }
+  .ln-now {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 4px;
+    margin-top: -2px;
+    background: #fff;
+    z-index: 1;
+  }
+  .ln-now::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: -8px;
+    border: 10px solid transparent;
+    border-left: 16px solid #fff;
+  }
+  .ln-todo {
+    background: var(--me);
+    border-top: 3px solid var(--ink);
+    padding: 12px 14px 8px 16px;
+    font-size: 17px;
+    --ck-gap: 10px;
+    --ck-row: 46px;
+  }
+  .ln-all {
+    grid-column: 5;
+    grid-row: 2 / 4;
+    background: #fff;
+    padding: 16px 22px;
+    overflow: hidden;
+    --ck-row: 33px;
+    --ck-size: 20px;
+  }
+  .ln-all ul {
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+  .ln-all h2:not(:first-child) {
+    margin-top: 12px;
+  }
+  .ln-all li span {
+    display: inline-block;
+    width: 44px;
+  }
+}
+.ln-phone {
+  display: flex;
+  flex-direction: column;
+
+  .ln-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 18px 24px 12px;
+    color: #fff;
+    font-size: 18px;
+  }
+  .ln-top b {
+    font-size: 34px;
+    letter-spacing: -0.03em;
+  }
+  .snap {
+    flex: 1;
+    gap: 10px;
+    padding: 0 24px;
+    scroll-padding: 24px;
+  }
+  .ln-card {
+    width: 324px;
+    padding: 18px 20px;
+    border-radius: 24px;
+    background: var(--me);
+    overflow-y: auto;
+    font-size: 18px;
+  }
+  .ln-home {
+    background: #fff;
+    --ck-row: 40px;
+  }
+  .ln-card h1 {
+    font-size: 72px;
+    font-weight: 700;
+    line-height: 0.95;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+  }
+  .ln-home h1 {
+    font-size: 60px;
+  }
+  .ln-card h2 {
+    margin: 18px 0 4px;
+  }
+  .ln-list {
+    margin-top: 16px;
+    display: grid;
+    gap: 6px;
+  }
+  .ln-list li {
+    display: grid;
+    grid-template-columns: 64px 1fr auto;
+    align-items: baseline;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+  }
+  .ln-list [data-shared="true"] {
+    background: #fff;
+    color: var(--ink);
+  }
+  .ln-list span {
+    font-size: 15px;
+  }
+  .ln-din li {
+    padding: 4px 0;
+  }
+  .ln-din span {
+    display: inline-block;
+    width: 54px;
+  }
+  .ln-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px;
+  }
+  .ln-dots i {
+    display: grid;
+    place-items: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 16px;
+    background: var(--me, #fff);
+    font-style: normal;
+    font-weight: 700;
+  }
+}

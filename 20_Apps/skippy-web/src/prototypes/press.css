@@ -1,0 +1,572 @@
+.p-kp {
+  --rail: 148px;
+  --ink: #17251b;
+  --deep: #17412d;
+  --serif: "Newsreader Variable", serif;
+  background: #cfe0c8;
+  color: var(--ink);
+  font:
+    500 16px/1.25 "Figtree Variable",
+    sans-serif;
+  h1,
+  h2,
+  h3,
+  .kp-head {
+    font-family: var(--serif);
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  h2 {
+    font-size: 25px;
+  }
+  .kp-mast h1 {
+    font:
+      700 46px/1 "UnifrakturCook",
+      serif;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .tile,
+  .lead,
+  .food-list,
+  .td,
+  .one-main,
+  .one-side {
+    background: #fff;
+    border-radius: 18px;
+    padding: 16px 18px;
+    box-shadow: 0 3px 0 #a9bfa1;
+    position: relative;
+    overflow: hidden;
+  }
+  .tile-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+  }
+  .tile-head i {
+    font-style: normal;
+    font-size: 22px;
+    margin-left: auto;
+  }
+  .kick {
+    font-weight: 600;
+  }
+  .nw-nav {
+    background: var(--deep);
+    color: #cfe0c8;
+    gap: 10px;
+  }
+  .nw-nav button {
+    border-radius: 14px;
+  }
+  .nw-label {
+    font-weight: 700;
+  }
+  .nw-nav [data-on="true"] {
+    background: #f9cf4a;
+    color: var(--ink);
+  }
+  .kp-lead {
+    display: block;
+    background: #e8492f;
+    color: #fff;
+    box-shadow: 0 3px 0 #a92f1b;
+  }
+  .kp-lead > span {
+    display: block;
+    position: relative;
+    z-index: 1;
+  }
+  .kp-head {
+    font-size: 66px;
+    margin: 8px 0 12px;
+    line-height: 0.95;
+  }
+  .dek {
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .kp-groc,
+  .food-list {
+    background: #f9cf4a;
+    box-shadow: 0 3px 0 #c79c1c;
+    --ck-mark: #f9cf4a;
+    --ck-color: var(--ink);
+  }
+  [data-who] {
+    --ck-color: var(--me);
+  }
+  .kp-name {
+    font: 700 20px/1 var(--serif);
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .kp-name::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--me);
+  }
+  .kp-week b {
+    display: block;
+    font: 700 19px/1.1 var(--serif);
+  }
+  .kp-week span {
+    display: block;
+    margin-top: 3px;
+  }
+  .kp-week em {
+    font-style: normal;
+    font-weight: 700;
+    color: #c2361d;
+  }
+  .pg-head h1 {
+    font-size: 46px;
+  }
+  .lead h2 {
+    font-size: 48px;
+    margin: 8px 0 12px;
+  }
+  .aisle h3 {
+    font-size: 20px;
+    margin-bottom: 2px;
+  }
+  .strip button {
+    background: #fff;
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 3px 0 #a9bfa1;
+  }
+  .strip [data-on="true"] {
+    background: var(--deep);
+    color: #fff;
+  }
+  .strip button > b {
+    font: 700 19px/1.1 var(--serif);
+  }
+  .strip button > span {
+    line-height: 1.15;
+    margin-top: 3px;
+  }
+  .food-lead {
+    background: #e8492f;
+    color: #fff;
+    box-shadow: 0 3px 0 #a92f1b;
+    --ck-mark: #e8492f;
+    --ck-color: #fff;
+  }
+  .food-lead h3 {
+    font-size: 20px;
+    margin-top: 14px;
+  }
+  .needs-none {
+    margin-top: 14px;
+  }
+  .td {
+    border-top: 10px solid var(--me);
+  }
+  .td-name {
+    font: 750 44px/1 var(--serif);
+    letter-spacing: -0.02em;
+    min-height: 52px;
+  }
+  .td-next {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #cfd8c8;
+    line-height: 1.35;
+  }
+  .one-main {
+    border-top: 14px solid var(--me);
+  }
+  .one-main h1 {
+    font-size: 88px;
+  }
+  .one-main .ck {
+    font-size: 24px;
+    min-height: 60px;
+  }
+  .one-side h2 + ul {
+    margin: 6px 0 22px;
+  }
+  .pweek {
+    display: grid;
+    grid-template-columns: 92px repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .pweek > * {
+    border-radius: 10px;
+    background: #eef4eb;
+    padding: 6px 8px;
+    min-height: 44px;
+  }
+  .pweek > span {
+    background: none;
+  }
+  .pweek button[data-on="true"] {
+    background: var(--deep);
+    color: #fff;
+  }
+  .pweek .pweek-who {
+    background: var(--me);
+    color: #fff;
+    font: 700 22px/1 var(--serif);
+  }
+  .pweek div[data-on="true"] {
+    box-shadow: inset 0 0 0 3px var(--deep);
+  }
+  .pweek div span {
+    display: block;
+    font-size: 14px;
+    line-height: 1.1;
+    margin-bottom: 4px;
+    padding-left: 8px;
+    border-left: 4px solid var(--me);
+  }
+  .pweek div [data-all="true"] {
+    border-color: var(--ink);
+  }
+}
+.p-kp[data-view="wall"] {
+  .nw-nav {
+    margin: 16px 0 16px 16px;
+    padding: 10px;
+    border-radius: 18px;
+  }
+  .nw-nav button {
+    height: 118px;
+    gap: 5px;
+  }
+  .nw-count {
+    font-size: 14px;
+  }
+  .kp-home {
+    height: 100%;
+    padding: 14px 16px 18px;
+    display: grid;
+    gap: 14px;
+    grid-template: 48px 1.04fr 1fr 106px / 1fr 1.12fr 288px;
+    grid-template-areas: "m m m" "l t g" "l d g" "w w w";
+  }
+  .kp-mast {
+    grid-area: m;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 0 4px;
+    font-size: 20px;
+  }
+  .kp-mast strong {
+    margin-left: auto;
+    font: 750 42px/1 var(--serif);
+  }
+  .kp-lead {
+    grid-area: l;
+  }
+  .kp-lead .food {
+    position: absolute;
+    left: 6%;
+    width: 100%;
+    bottom: -10px;
+  }
+  .kp-today {
+    grid-area: t;
+  }
+  .events li {
+    min-height: 35px;
+  }
+  .kp-todo {
+    grid-area: d;
+  }
+  .kp-people {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+    --ck-row: 31px;
+    --ck-size: 19px;
+    --ck-gap: 8px;
+    font-size: 15px;
+  }
+  .kp-name {
+    min-height: 34px;
+  }
+  .kp-groc {
+    grid-area: g;
+    --ck-row: 36px;
+  }
+  .kp-week {
+    grid-area: w;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+  }
+  .kp-week .tile {
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+  .pg {
+    padding: 18px 20px 20px 20px;
+    display: grid;
+    gap: 14px;
+  }
+  .pg-cal {
+    grid-template: 50px 1fr 310px / 1fr;
+  }
+  .cal-days {
+    display: none;
+  }
+  .cal-lead {
+    order: 3;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 36px;
+  }
+  .cal-lead > * {
+    grid-column: 1;
+  }
+  .cal-lead .events {
+    grid-column: 2;
+    grid-row: 1 / 5;
+    align-self: center;
+  }
+  .cal-lead h2 {
+    font-size: 60px;
+  }
+  .pweek {
+    order: 2;
+    background: #fff;
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: 0 3px 0 #a9bfa1;
+    grid-template-rows: 44px repeat(4, 1fr);
+  }
+  .pg-food {
+    grid-template: 50px 116px 1fr / 1.1fr 1fr;
+  }
+  .pg-food .pg-head,
+  .food-days {
+    grid-column: 1 / -1;
+  }
+  .food-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 12px;
+  }
+  .food-days button {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px;
+  }
+  .food-days .food {
+    width: 78px;
+    height: 50px;
+    margin: 0 auto 4px;
+  }
+  .food-lead {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+    align-items: center;
+    --ck-row: 34px;
+  }
+  .food-lead h2 {
+    font-size: 52px;
+  }
+  .aisles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 28px;
+    margin-top: 12px;
+    --ck-row: 38px;
+  }
+  .pg-todos {
+    grid-template-rows: 50px 1fr;
+  }
+  .td-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    --ck-row: 62px;
+    font-size: 18px;
+  }
+  .pg-one {
+    grid-template-columns: 1fr 1fr;
+  }
+  .one-main,
+  .one-side {
+    padding: 22px 28px;
+  }
+}
+.p-kp[data-view="phone"] {
+  .nw-nav {
+    padding: 6px 8px 8px;
+    gap: 4px;
+  }
+  .nw-nav button {
+    min-height: 56px;
+  }
+  .kp-home {
+    display: grid;
+    gap: 14px;
+    padding: 18px 16px 28px;
+  }
+  .kp-mast {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+  }
+  .kp-mast h1 {
+    grid-column: 1 / -1;
+    font-size: 44px;
+    margin-bottom: 4px;
+  }
+  .kp-lead {
+    padding-bottom: 4px;
+  }
+  .kp-head {
+    font-size: 54px;
+  }
+  .kp-week {
+    margin: 0 -16px;
+    padding: 4px 16px 8px;
+  }
+  .kp-week button {
+    width: 138px;
+  }
+  .kp-people {
+    display: grid;
+    gap: 10px;
+  }
+  /* Fits a week across a phone by showing who is busy, not with what. */
+  .pweek {
+    grid-template-columns: 58px repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    order: -1;
+  }
+  .pweek > * {
+    padding: 4px;
+    text-align: center;
+    font-size: 11px;
+    overflow: hidden;
+    border-radius: 8px;
+  }
+  .pweek > button {
+    font-size: 12px;
+  }
+  .pweek b {
+    display: block;
+    font-size: 16px;
+  }
+  .pweek .pweek-who {
+    font-size: 17px;
+    text-align: center;
+  }
+  .pweek div span {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--me);
+    font-size: 0;
+    margin: 3px auto;
+    padding: 0;
+  }
+  .pweek div [data-all="true"] {
+    background: var(--ink);
+  }
+  .pg-cal .pg-head {
+    order: -2;
+  }
+}
+
+.p-kp {
+  .kp-lead {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .kp-today .events {
+    margin-top: 0;
+  }
+  .pweek .pweek-all {
+    display: grid;
+    align-items: center;
+    background: var(--ink);
+    color: #fff;
+    font: 700 22px/1 var(--serif);
+  }
+  .pweek .pweek-shared span {
+    border-color: var(--ink);
+  }
+  .pweek .pweek-who {
+    display: grid;
+    align-items: center;
+  }
+  .td-list {
+    border-color: #cfd8c8;
+  }
+}
+.p-kp[data-view="wall"] {
+  .kp-home {
+    grid-template-rows: 48px auto 1fr 106px;
+  }
+  .kp-home .tile {
+    padding: 12px 16px;
+  }
+  .kp-today .events li {
+    min-height: 33px;
+  }
+  .kp-people {
+    gap: 2px 16px;
+    --ck-row: 30px;
+  }
+  .pg-cal {
+    grid-template-rows: 46px 1fr 246px;
+  }
+  .pweek {
+    grid-template-rows: 44px repeat(5, 1fr);
+  }
+  .cal-lead {
+    padding: 14px 26px;
+  }
+  .cal-lead h2 {
+    font-size: 46px;
+    margin: 6px 0 10px;
+  }
+  .cal-lead .events {
+    margin: 0;
+    align-self: stretch;
+  }
+  .cal-lead .events li {
+    min-height: 26px;
+  }
+  .food-lead {
+    grid-template-columns: 1.3fr 1fr;
+    gap: 16px;
+  }
+  .td-grid {
+    --ck-row: 50px;
+  }
+  .food-list {
+    --ck-row: 44px;
+  }
+}
+.p-kp[data-view="phone"] {
+  .cal-days {
+    display: none;
+  }
+  .pweek .pweek-all {
+    font-size: 17px;
+  }
+  .pweek .pweek-shared span {
+    background: var(--ink);
+  }
+}

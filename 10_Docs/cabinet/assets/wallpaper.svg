@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice">
+  <!-- Placeholder wallpaper: dusk over mountains and a lake. Swap for any photo. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"    stop-color="#0b1330"/>
+      <stop offset=".35"  stop-color="#2a2a63"/>
+      <stop offset=".55"  stop-color="#7a3e78"/>
+      <stop offset=".68"  stop-color="#e0685a"/>
+      <stop offset=".74"  stop-color="#ffb066"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="1060" cy="700" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0"   stop-color="#ffe2a8" stop-opacity=".95"/>
+      <stop offset=".18" stop-color="#ffb066" stop-opacity=".6"/>
+      <stop offset="1"   stop-color="#ff7a59" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"  stop-color="#c76a6e"/>
+      <stop offset=".3" stop-color="#4a2f5e"/>
+      <stop offset="1"  stop-color="#0d1129"/>
+    </linearGradient>
+    <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b4a86"/><stop offset="1" stop-color="#9a5a7c"/>
+    </linearGradient>
+    <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b2d5e"/><stop offset="1" stop-color="#5a3863"/>
+    </linearGradient>
+    <linearGradient id="m3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c1838"/><stop offset="1" stop-color="#241a3a"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="960" fill="url(#sky)"/>
+  <rect width="1600" height="960" fill="url(#sun)"/>
+
+  <!-- stars -->
+  <g fill="#fff">
+    <circle cx="120" cy="80" r="1.6" opacity=".8"/><circle cx="260" cy="150" r="1.1" opacity=".6"/>
+    <circle cx="410" cy="60" r="1.4" opacity=".7"/><circle cx="560" cy="190" r="1" opacity=".5"/>
+    <circle cx="720" cy="90" r="1.8" opacity=".85"/><circle cx="880" cy="40" r="1.2" opacity=".6"/>
+    <circle cx="1010" cy="140" r="1" opacity=".5"/><circle cx="1180" cy="70" r="1.5" opacity=".75"/>
+    <circle cx="1330" cy="170" r="1.1" opacity=".55"/><circle cx="1480" cy="90" r="1.7" opacity=".8"/>
+    <circle cx="340" cy="250" r=".9" opacity=".4"/><circle cx="1250" cy="260" r=".9" opacity=".4"/>
+  </g>
+
+  <!-- far range -->
+  <path fill="url(#m1)" d="M0 600 L120 540 L210 565 L330 470 L430 530 L520 495 L640 560 L760 500 L860 545 L980 480 L1090 540 L1200 505 L1320 560 L1440 515 L1600 570 V720 H0 Z"/>
+  <!-- mid range -->
+  <path fill="url(#m2)" d="M0 650 L90 610 L200 640 L300 560 L380 600 L470 540 L590 630 L700 590 L820 650 L930 600 L1040 645 L1160 570 L1260 620 L1380 580 L1500 640 L1600 610 V720 H0 Z"/>
+  <!-- near ridge -->
+  <path fill="url(#m3)" d="M0 700 L140 650 L260 690 L360 660 L470 700 L1100 705 L1220 655 L1330 690 L1450 640 L1600 680 V720 H0 Z"/>
+
+  <!-- lake -->
+  <rect y="720" width="1600" height="240" fill="url(#lake)"/>
+  <g fill="#ffd9a0" opacity=".55">
+    <rect x="980" y="732" width="170" height="3" rx="1.5"/>
+    <rect x="1000" y="748" width="120" height="2" rx="1"/>
+    <rect x="1020" y="764" width="90" height="2" rx="1"/>
+    <rect x="1035" y="782" width="60" height="2" rx="1"/>
+    <rect x="1045" y="802" width="40" height="2" rx="1"/>
+  </g>
+  <!-- foreground trees -->
+  <g fill="#0a0b1c">
+    <path d="M0 960 V700 L30 640 L50 700 L70 600 L95 700 L120 660 L140 720 L170 960 Z"/>
+    <path d="M1600 960 V690 L1570 630 L1550 700 L1520 590 L1495 690 L1470 650 L1450 720 L1420 960 Z"/>
+  </g>
+</svg>

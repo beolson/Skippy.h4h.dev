@@ -1,0 +1,156 @@
+/* Shared by every prototype. Each one sets its own look under its own .p-<slug> class. */
+
+.fit {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+}
+.fit-stage {
+  transform-origin: 0 0;
+  transform: scale(var(--s));
+  width: calc(100cqw / var(--s));
+  height: calc(100cqh / var(--s));
+}
+/* Wall: designed at 1280x720, which is the 15.6in 1080p panel at 1.5x. */
+.fit-wall {
+  --s: min(tan(atan2(100cqw, 1280px)), tan(atan2(100cqh, 720px)));
+}
+.fit-phone {
+  --s: tan(atan2(100cqw, 390px));
+}
+
+.proto {
+  --dana: #f2711c;
+  --b: #2f7bea;
+  --rose: #e8437e;
+  --mya: #12a375;
+  --ck-size: 22px;
+  --ck-gap: 12px;
+  --ck-row: 44px;
+  --ck-color: currentColor;
+  --ck-mark: #fff;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  line-height: 1.2;
+  text-align: left;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.proto[data-view="phone"] {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.proto ::-webkit-scrollbar {
+  display: none;
+}
+.proto * {
+  min-width: 0;
+  scrollbar-width: none;
+}
+
+.proto [data-who="dana"] {
+  --me: var(--dana);
+}
+.proto [data-who="b"] {
+  --me: var(--b);
+}
+.proto [data-who="rose"] {
+  --me: var(--rose);
+}
+.proto [data-who="mya"] {
+  --me: var(--mya);
+}
+.proto .who-set {
+  display: inline-flex;
+  flex: none;
+}
+.proto .who {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--me);
+  color: var(--who-ink, #fff);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+.proto .who + .who {
+  margin-left: -4px;
+}
+
+.proto .ck-list {
+  display: grid;
+}
+.proto .ck {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ck-gap);
+  min-height: var(--ck-row);
+  cursor: pointer;
+}
+.proto .ck input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.proto .ck-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--ck-size);
+  height: var(--ck-size);
+  border: 2px solid var(--ck-color);
+  border-radius: var(--ck-radius, 7px);
+}
+.proto .ck-box::after {
+  content: "";
+  width: 34%;
+  height: 62%;
+  margin-top: -14%;
+  border: solid var(--ck-mark);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) scale(0);
+}
+.proto .ck input:checked + .ck-box {
+  background: var(--ck-color);
+}
+.proto .ck input:checked + .ck-box::after {
+  transform: rotate(45deg) scale(1);
+}
+.proto .ck input:focus-visible + .ck-box {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.proto .ck-text {
+  flex: 1;
+}
+.proto .ck input:checked ~ .ck-text {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.proto .ck-trail {
+  white-space: nowrap;
+  opacity: 0.75;
+}
+.proto .row {
+  display: flex;
+  align-items: center;
+}
+.proto .snap {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+.proto .snap > * {
+  flex: none;
+  scroll-snap-align: center;
+}

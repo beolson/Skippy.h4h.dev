@@ -1,0 +1,362 @@
+/* Shared starting point for the round-three concepts. Each sets the variables, then goes its own way. */
+.p-r3 {
+  --card: #fff;
+  --r: 16px;
+  --bd: 0 solid;
+  --sh: none;
+  --dw: 700;
+  --line: #0003;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 17px/1.25 var(--body);
+  h1,
+  h2,
+  h3,
+  .td-name,
+  .big {
+    font-family: var(--display);
+    font-weight: var(--dw);
+    line-height: 1.05;
+  }
+  h2 {
+    font-size: 25px;
+  }
+  h3 {
+    font-size: 19px;
+  }
+  .blk,
+  .lead,
+  .food-list,
+  .month,
+  .td,
+  .one-main,
+  .one-side,
+  .strip button {
+    background: var(--card);
+    color: var(--card-ink, var(--ink));
+    border-radius: var(--r);
+    border: var(--bd);
+    box-shadow: var(--sh);
+    position: relative;
+  }
+  .blk,
+  .lead,
+  .food-list,
+  .td,
+  .one-main,
+  .one-side {
+    padding: 14px 20px;
+  }
+  .month {
+    padding: 12px;
+  }
+  .strip button {
+    padding: 10px 12px;
+  }
+  .strip button > b {
+    display: block;
+    font-family: var(--display);
+    font-weight: var(--dw);
+    font-size: 19px;
+    line-height: 1.15;
+  }
+  .strip button > span:not([aria-hidden]) {
+    display: block;
+    line-height: 1.15;
+  }
+  .strip [data-on="true"],
+  .month [data-on="true"] {
+    background: var(--acc);
+    color: var(--acc-ink, #fff);
+  }
+  .nw-nav {
+    background: var(--nav);
+    color: var(--nav-ink, #fff);
+  }
+  .nw-label {
+    font-weight: 700;
+  }
+  .blk-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+  }
+  .pg-head h1 {
+    font-size: 50px;
+  }
+  .lead h2 {
+    font-size: 50px;
+    margin: 6px 0 10px;
+  }
+  .month > b {
+    font-size: 14px;
+  }
+  .month > div,
+  .month > button {
+    border-top: 1px solid var(--line);
+  }
+  .month > button {
+    border-radius: 8px;
+  }
+  .needs,
+  .needs-none {
+    margin-top: 12px;
+  }
+  .td-name {
+    font-size: 40px;
+    min-height: 48px;
+    width: 100%;
+  }
+  .td-next {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .one-main h1 {
+    font-size: 92px;
+  }
+  .one-main .ck {
+    font-size: 22px;
+    min-height: 56px;
+  }
+  .one-side ul {
+    margin: 4px 0 18px;
+  }
+  .one-side li + li {
+    border-top: 1px solid var(--line);
+  }
+  .events b {
+    line-height: 1.1;
+  }
+  svg text {
+    font-family: var(--display);
+    font-weight: var(--dw);
+  }
+  .sway {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: sway 7s ease-in-out infinite alternate;
+  }
+  .swim {
+    animation: swim 9s ease-in-out infinite alternate;
+  }
+}
+@keyframes sway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
+@keyframes swim {
+  from {
+    translate: -14px 4px;
+  }
+  to {
+    translate: 16px -6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .p-r3 .sway,
+  .p-r3 .swim {
+    animation: none;
+  }
+}
+.p-r3[data-view="wall"] {
+  --ck-row: 38px;
+  .nw-nav {
+    padding: 14px 12px;
+    gap: 12px;
+  }
+  .nw-nav button {
+    flex: 1;
+    gap: 5px;
+    border-radius: 14px;
+  }
+  .nw-count {
+    font-size: 14px;
+    min-height: 18px;
+  }
+  .home {
+    height: 100%;
+    min-height: 0;
+    padding: 20px 24px;
+    display: grid;
+    gap: 14px;
+  }
+  .home > * {
+    min-height: 0;
+  }
+  .pg {
+    padding: 18px 26px 20px;
+    display: grid;
+    gap: 14px;
+  }
+  .pg > * {
+    min-height: 0;
+  }
+  .pg-head,
+  .strip,
+  .hero {
+    grid-column: 1 / -1;
+  }
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .strip button {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+  }
+  .strip .food {
+    height: 46px;
+    margin-bottom: 4px;
+  }
+  .pg-cal {
+    grid-template: 52px auto minmax(0, 1fr) / 1fr 1.08fr;
+  }
+  .pg-food {
+    grid-template: 52px 112px minmax(0, 1fr) / 1.12fr 1fr;
+  }
+  .pg-todos {
+    grid-template-rows: 52px minmax(0, 1fr);
+  }
+  .td-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .td {
+    display: flex;
+    flex-direction: column;
+    --ck-row: 46px;
+  }
+  .td > .jump {
+    margin-top: auto;
+  }
+  .pg-one {
+    grid-template-columns: 1fr 1fr;
+  }
+  .one-main,
+  .one-side {
+    padding: 20px 30px;
+  }
+  .cal-lead {
+    overflow: hidden;
+  }
+  .cal-lead .events li {
+    min-height: 34px;
+  }
+  .cal-lead .events:has(li:nth-child(5)) {
+    display: grid;
+    grid-template: repeat(4, auto) / minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: column;
+    column-gap: 22px;
+    font-size: 16px;
+  }
+  .cal-lead .events:has(li:nth-child(5)) li {
+    grid-template-columns: 46px 1fr auto;
+  }
+  .food-lead {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 20px;
+    align-items: center;
+    --ck-row: 34px;
+  }
+  .aisles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 28px;
+    margin-top: 6px;
+  }
+  .events li {
+    min-height: 34px;
+  }
+  .month i {
+    font-size: 13px;
+  }
+}
+.p-r3[data-view="phone"] {
+  .home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px 18px 30px;
+  }
+  .scroller {
+    overflow-x: auto;
+    margin: 0 -18px;
+    padding: 0 18px;
+  }
+  .pg .scroller {
+    margin: 0 -20px;
+    padding: 0 20px;
+  }
+  .pg-head h1 {
+    font-size: 40px;
+  }
+  .pg-head span {
+    text-align: right;
+    font-size: 15px;
+  }
+  .lead h2 {
+    font-size: 42px;
+  }
+  .strip button {
+    justify-content: flex-end;
+  }
+}
+
+.p-r3 .food-list > h2 {
+  margin-bottom: 8px;
+}
+.p-r3 .wk {
+  display: grid;
+}
+.p-r3 .wk-ev {
+  position: absolute;
+}
+.p-r3 .wk-ev em {
+  font-style: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.p-r3[data-view="wall"] {
+  .td-list {
+    display: block;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 16px;
+  }
+  .td-ev {
+    grid-template-columns: 90px 1fr;
+    min-height: 38px;
+    line-height: 1.1;
+  }
+  .td-ev,
+  .td-ev time {
+    font-size: 15px;
+  }
+  .td-next {
+    display: none;
+  }
+  .food-lead .food {
+    transform: scale(1.1);
+  }
+  .pg-cal:has(.wk) .cal-days {
+    display: none;
+  }
+}
+.p-r3[data-view="phone"] .pg-cal:has(.wk) .cal-days {
+  display: none;
+}

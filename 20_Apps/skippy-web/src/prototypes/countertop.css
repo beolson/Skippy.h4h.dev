@@ -1,0 +1,320 @@
+.p-ct {
+  --ground: #cfe0c8;
+  --ink: #17251b;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    500 16px/1.25 "Figtree Variable",
+    sans-serif;
+
+  h1,
+  h2 {
+    font-weight: 700;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  .ct-big {
+    font-size: 40px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .ct-tile {
+    position: relative;
+    overflow: hidden;
+    padding: 16px 18px;
+    border-radius: 18px;
+    background: #fff;
+    /* Glaze: a hard lit edge, then the tile's own thickness. */
+    box-shadow:
+      inset 0 2px 0 #fff,
+      0 3px 0 #a9bfa1;
+  }
+  .ct-dinner {
+    background: #e8492f;
+    color: #fff;
+    box-shadow:
+      inset 0 2px 0 #f78069,
+      0 3px 0 #a92f1b;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .ct-taco {
+    width: 100%;
+  }
+  .ct-groc {
+    background: #f9cf4a;
+    box-shadow:
+      inset 0 2px 0 #ffe68d,
+      0 3px 0 #c79c1c;
+    --ck-mark: #f9cf4a;
+    display: flex;
+    flex-direction: column;
+  }
+  .ct-groc header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .ct-groc header span {
+    flex: 1;
+  }
+  .ct-groc button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -8px -8px -8px 0;
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+  }
+  .ct-scroll {
+    flex: 1;
+    overflow-y: auto;
+    margin-top: 6px;
+  }
+  .ct-person {
+    --ck-color: var(--me);
+  }
+  .ct-person h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ct-agenda li {
+    display: grid;
+    grid-template-columns: 76px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+  }
+  .ct-agenda b {
+    font-weight: 700;
+  }
+}
+
+.p-ct[data-view="wall"] {
+  display: grid;
+  grid-template-columns: 76px 1.15fr 1fr 1.05fr;
+  grid-template-rows: 236px 1fr 190px;
+  grid-template-areas: "dock cal cal cal" "dock next din groc" "dock ppl ppl groc";
+  gap: 14px;
+  padding: 16px;
+
+  .ct-dock {
+    grid-area: dock;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 18px;
+    background: #17412d;
+  }
+  .ct-dock button {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 12px;
+    color: #cfe0c8;
+  }
+  .ct-dock svg {
+    width: 28px;
+    height: 28px;
+  }
+  .ct-dock [data-on="true"] {
+    background: #f9cf4a;
+    color: var(--ink);
+  }
+  .ct-more {
+    margin-top: auto;
+    border: 2px dashed #5d8a72;
+  }
+  .ct-cal {
+    grid-area: cal;
+    display: flex;
+    flex-direction: column;
+  }
+  .ct-cal header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  h1,
+  .ct-cal strong {
+    font-size: 30px;
+    letter-spacing: -0.02em;
+  }
+  .ct-week {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .ct-day {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #eef4eb;
+  }
+  .ct-day[data-today="true"] {
+    background: #17412d;
+    color: #fff;
+  }
+  .ct-date {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .ct-date b {
+    font-size: 22px;
+  }
+  .ct-day ul {
+    flex: 1;
+    margin-top: 2px;
+    font-size: 14px;
+  }
+  .ct-day li {
+    margin-top: 4px;
+    padding-left: 13px;
+    position: relative;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ct-day li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--me, currentColor);
+  }
+  .ct-day em {
+    font-style: normal;
+    font-weight: 700;
+    font-size: 14px;
+    color: #c2361d;
+    white-space: nowrap;
+  }
+  .ct-day[data-today="true"] em {
+    color: #f9cf4a;
+  }
+  .ct-next {
+    grid-area: next;
+  }
+  .ct-next .ct-agenda {
+    margin-top: 4px;
+  }
+  .ct-next .ct-agenda li {
+    min-height: 34px;
+  }
+  .ct-dinner {
+    grid-area: din;
+  }
+  .ct-dinner .ct-taco {
+    position: absolute;
+    right: -10px;
+    bottom: -14px;
+    width: 250px;
+  }
+  .ct-groc {
+    grid-area: groc;
+  }
+  .ct-groc .ck {
+    min-height: 31px;
+  }
+  .ct-people {
+    grid-area: ppl;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  .ct-person {
+    padding: 14px;
+    font-size: 15px;
+    --ck-gap: 8px;
+    --ck-size: 20px;
+  }
+}
+
+.ct-phone {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden !important;
+
+  .ct-page {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .ct-page > * {
+    flex: none;
+  }
+  .ct-phead {
+    display: flex;
+    justify-content: space-between;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .ct-nextup {
+    background: var(--me);
+    color: #fff;
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--me), #000 30%);
+  }
+  .ct-dinner {
+    min-height: 136px;
+  }
+  .ct-dinner .ct-taco {
+    position: absolute;
+    right: -6px;
+    bottom: -10px;
+    width: 180px;
+  }
+  .ct-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .ct-menu p {
+    display: grid;
+    grid-template-columns: 48px 1fr auto;
+    align-items: center;
+    min-height: 40px;
+  }
+  .ct-menu b {
+    font-weight: 700;
+  }
+  .ct-tabs {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 6px 8px 14px;
+    background: #17412d;
+    color: #cfe0c8;
+    font-size: 13px;
+  }
+  .ct-tabs button {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 8px 0;
+    border-radius: 12px;
+  }
+  .ct-tabs [data-on="true"] {
+    background: #f9cf4a;
+    color: var(--ink);
+    font-weight: 700;
+  }
+}
