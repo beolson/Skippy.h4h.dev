@@ -79,6 +79,10 @@ A utility encapsulates a **cross-cutting capability** that has nothing to do wit
 - A utility never calls a manager, an engine, a ResourceAccess or another utility.
 - Examples: `IdUtility` (wraps `nanoid`), `QueueUtility` (durable queues for jobs), `DatabaseUtility` (wraps Drizzle).
 
+### Development tools
+
+Tools in `40_Ifx` that only read the code, such as `service-map` (see [service-map.md](service-map.md)), are not services and are exempt from this taxonomy. They must not be imported by services or apps.
+
 ### The internal framework
 
 `40_Ifx/service-ifx` is not a layer. It defines the layers, enforces the rules and provides technology-neutral plumbing (runtime, logging, telemetry, jobs on `QueueUtility`). It contains **no technology**: anything tied to one is a utility in `30_Packages` (`QueueUtilityPostgres`) or app wiring (the Postgres connection, the workflow engine).

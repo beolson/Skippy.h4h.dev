@@ -57,6 +57,17 @@ db-generate name:
 startup:
     vp -C 20_Apps/skippy-cli run startup
 
+# Serve diagrams of the services, their call chains and the schema, on http://127.0.0.1:4310
+map: (_service-map)
+    node 40_Ifx/service-map/dist/cli.mjs serve --root .
+
+# Write the service map as JSON, e.g. `just map-json map.json`
+map-json out="service-map.json": (_service-map)
+    node 40_Ifx/service-map/dist/cli.mjs json --root . --out {{ out }}
+
+_service-map:
+    vp -C 40_Ifx/service-map run build
+
 # Everything CI verifies: check, test and build
 ci: check test build
 

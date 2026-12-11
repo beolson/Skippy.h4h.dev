@@ -10,4 +10,5 @@
 
 - [10_Docs/system-taxonomy.md](10_Docs/system-taxonomy.md): the service layers, what volatility each encapsulates, who may call whom, and naming. Read it before adding or changing a service.
 - [10_Docs/overview.md](10_Docs/overview.md) and [10_Docs/getting-started.md](10_Docs/getting-started.md): the repo layout and the `just` commands.
+- [10_Docs/service-map.md](10_Docs/service-map.md): `just map` draws the services, their call chains and the schema.
 - [techstack.md](techstack.md): the chosen stack.

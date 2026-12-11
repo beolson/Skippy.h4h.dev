@@ -1,0 +1,206 @@
+import type { Graph, GraphNode } from "./graph";
+
+export const boxWidth = 200;
+export const boxHeight = 66;
+const columnGap = 64;
+const bandGap = 110;
+const rowGap = 110;
+
+export interface Placed {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Which side of each box an edge leaves from and arrives at. */
+export interface Sides {
+  readonly source: "top" | "bottom" | "left" | "right";
+  readonly target: "top" | "bottom" | "left" | "right";
+  /** Drawn as a step path under the row, because a straight line would cross a box. */
+  readonly around?: boolean;
+}
+
+/**
+ * IDesign layout, in three bands so that no call has to cross a box:
+ * - left: engines, beside the managers that use them (an engine another engine calls sits a row
+ *   lower);
+ * - centre: clients, managers, ResourceAccess and resources, in that order down the page;
+ * - right: utilities, with the queue that carries calls between managers at the top, between
+ *   the clients' and the managers' rows.
+ */
+type Band = "left" | "centre" | "right";
+
+const clientRow = 0;
+const queueRow = 1;
+const managerRow = 2;
+
+const engineDepths = (graph: Graph) => {
+  const engines = new Set(
+    graph.nodes.filter((node) => node.kind === "engine").map((node) => node.id),
+  );
+  const depth = new Map<string, number>([...engines].map((id) => [id, 0]));
+  for (let pass = 0; pass < engines.size; pass++) {
+    for (const edge of graph.edges) {
+      if (engines.has(edge.source) && engines.has(edge.target)) {
+        depth.set(
+          edge.target,
+          Math.max(depth.get(edge.target) ?? 0, (depth.get(edge.source) ?? 0) + 1),
+        );
+      }
+    }
+  }
+  return depth;
+};
+
+const place = (
+  node: GraphNode,
+  depth: ReadonlyMap<string, number>,
+): { band: Band; row: number } => {
+  switch (node.kind) {
+    case "client":
+      return { band: "centre", row: clientRow };
+    case "manager":
+      return { band: "centre", row: managerRow };
+    case "engine":
+      return { band: "left", row: managerRow + (depth.get(node.id) ?? 0) };
+    case "resource-access":
+      return { band: "centre", row: managerRow + 1 };
+    case "resource":
+      return { band: "centre", row: managerRow + 2 };
+    case "utility":
+      return { band: "right", row: node.queue ? queueRow : managerRow };
+  }
+};
+
+export const layout = (
+  graph: Graph,
+): { positions: Map<string, Placed>; sides: Map<string, Sides> } => {
+  const depths = engineDepths(graph);
+  const cells = new Map<string, Array<GraphNode>>();
+  const cellOf = new Map<string, { band: Band; row: number }>();
+  for (const node of graph.nodes) {
+    const spot = place(node, depths);
+    cellOf.set(node.id, spot);
+    const key = `${spot.band}:${spot.row}`;
+    cells.set(key, [...(cells.get(key) ?? []), node]);
+  }
+
+  // Utilities stack downwards in their column, one per row, below the queue.
+  const rightNodes = graph.nodes
+    .filter((node) => node.kind === "utility" && !node.queue)
+    .sort((a, b) => a.title.localeCompare(b.title));
+  rightNodes.forEach((node, index) =>
+    cellOf.set(node.id, { band: "right", row: managerRow + index }),
+  );
+
+  // Order the centre and left bands by where each node's neighbors are, a few sweeps each way.
+  const neighbors = new Map<string, Array<string>>();
+  for (const edge of graph.edges) {
+    neighbors.set(edge.source, [...(neighbors.get(edge.source) ?? []), edge.target]);
+    neighbors.set(edge.target, [...(neighbors.get(edge.target) ?? []), edge.source]);
+  }
+  const order = new Map<string, number>();
+  for (const nodes of cells.values()) nodes.forEach((node, index) => order.set(node.id, index));
+  const rows = [...new Set([...cellOf.values()].map((cell) => cell.row))].sort((a, b) => a - b);
+  for (let pass = 0; pass < 6; pass++) {
+    const sequence = pass % 2 === 0 ? rows : [...rows].reverse();
+    for (const row of sequence) {
+      for (const band of ["centre", "left"] as const) {
+        const key = `${band}:${row}`;
+        const nodes = cells.get(key);
+        if (!nodes || nodes.length < 2) continue;
+        // Neighbors in other rows pull by their position; engines (left) and utilities (right)
+        // pull towards their side, so calls to them don't cross the row.
+        const pull = (id: string) => {
+          const cell = cellOf.get(id);
+          if (band === "centre" && cell?.band === "left") return -nodes.length * 2;
+          if (band === "centre" && cell?.band === "right") return nodes.length;
+          return order.get(id) ?? 0;
+        };
+        const center = (node: GraphNode) => {
+          const others = (neighbors.get(node.id) ?? []).filter((id) => {
+            const cell = cellOf.get(id);
+            return cell !== undefined && (cell.row !== row || cell.band !== band);
+          });
+          if (others.length === 0) return order.get(node.id) ?? 0;
+          const average = others.reduce((sum, id) => sum + pull(id), 0) / others.length;
+          // A centre node that calls an engine goes nearest the engines, whatever else it calls.
+          const callsEngine =
+            band === "centre" && others.some((id) => cellOf.get(id)?.band === "left");
+          return callsEngine ? average - 1000 : average;
+        };
+        const sorted = [...nodes].sort(
+          (a, b) => center(a) - center(b) || a.title.localeCompare(b.title),
+        );
+        cells.set(key, sorted);
+        sorted.forEach((node, index) => order.set(node.id, index));
+      }
+    }
+  }
+
+  const widthOf = (count: number) => (count > 0 ? count * boxWidth + (count - 1) * columnGap : 0);
+  const bandWidth = (band: Band) =>
+    Math.max(
+      0,
+      ...[...cells.entries()]
+        .filter(([key]) => key.startsWith(`${band}:`))
+        .map(([, nodes]) => widthOf(nodes.length)),
+    );
+  const leftWidth = bandWidth("left");
+  const centreWidth = Math.max(boxWidth, bandWidth("centre"));
+  const centreX = leftWidth > 0 ? leftWidth + bandGap : 0;
+  const rightX = centreX + centreWidth + bandGap;
+
+  const positions = new Map<string, Placed>();
+  const y = (row: number) => row * (boxHeight + rowGap);
+  for (const [key, nodes] of cells) {
+    const [band, rowText] = key.split(":") as [Band, string];
+    if (band === "right") continue;
+    const row = Number(rowText);
+    const width = widthOf(nodes.length);
+    // The left band hugs the managers: right-aligned against the centre band.
+    const start = band === "left" ? leftWidth - width : centreX + (centreWidth - width) / 2;
+    nodes.forEach((node, index) =>
+      positions.set(node.id, { x: start + index * (boxWidth + columnGap), y: y(row) }),
+    );
+  }
+  for (const node of graph.nodes) {
+    if (node.kind !== "utility") continue;
+    positions.set(node.id, { x: rightX, y: y(cellOf.get(node.id)?.row ?? managerRow) });
+  }
+
+  const sides = new Map<string, Sides>();
+  for (const edge of graph.edges) {
+    const from = positions.get(edge.source);
+    const to = positions.get(edge.target);
+    if (!from || !to) continue;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const horizontal =
+      Math.abs(dx) > boxWidth &&
+      Math.abs(dx) * (boxHeight + rowGap) > Math.abs(dy) * (boxWidth + columnGap);
+    const blocked =
+      Math.abs(dy) < boxHeight / 2 &&
+      [...positions.entries()].some(
+        ([id, other]) =>
+          id !== edge.source &&
+          id !== edge.target &&
+          Math.abs(other.y - from.y) < boxHeight / 2 &&
+          other.x > Math.min(from.x, to.x) &&
+          other.x < Math.max(from.x, to.x),
+      );
+    if (blocked) {
+      sides.set(edge.id, { source: "bottom", target: "bottom", around: true });
+    } else if (Math.abs(dy) < boxHeight / 2 || horizontal) {
+      sides.set(
+        edge.id,
+        dx > 0 ? { source: "right", target: "left" } : { source: "left", target: "right" },
+      );
+    } else {
+      sides.set(
+        edge.id,
+        dy > 0 ? { source: "bottom", target: "top" } : { source: "top", target: "bottom" },
+      );
+    }
+  }
+  return { positions, sides };
+};
