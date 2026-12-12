@@ -1,16 +1,28 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { PgClient } from "@effect/sql-pg";
-import { DatabaseUtility, MessageAccessPostgres } from "@h4hkit/skippy-message-access-postgres";
+import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
+import { MessageAccessPostgres } from "@h4hkit/skippy-message-access-postgres";
+import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
 import { Client, RuntimeLayer } from "@h4hkit/service-ifx";
 import { StartupManagerLive } from "@h4hkit/skippy-startup-manager";
 import { StartupManager } from "@h4hkit/skippy-startup-manager-contract";
-import { Config, Effect, Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { Command } from "effect/cli";
+import { SqlMessageStorage, SqlRunnerStorage } from "effect/cluster";
 
-/** The Postgres connection, from `DB_URI` (Aspire injects it for the `db` database). */
-const Postgres = PgClient.layerConfig({ url: Config.Redacted("DB_URI") });
+/**
+ * The workflow engine's tables. The engine is app wiring rather than a service, so its migrations
+ * are wiring too: they run here, while the startup layer is built, and the worker only reads and
+ * writes the tables.
+ */
+const WorkflowStorageMigrations = Layer.mergeAll(
+  SqlMessageStorage.layerMigrations({}),
+  SqlRunnerStorage.layerMigrations({}),
+);
 
-/** `skippy startup`: runs the system startup tasks. A client of `StartupManager`. */
+/**
+ * `skippy startup`: runs the system startup tasks. A client of `StartupManager`. All schema
+ * changes happen here, so the apps never change the schema.
+ */
 const startup = Command.make("startup", {}, () =>
   Client.call(StartupManager.use((manager) => manager.start())),
 ).pipe(
@@ -19,8 +31,8 @@ const startup = Command.make("startup", {}, () =>
   ),
   Command.provide(
     StartupManagerLive.pipe(
-      Layer.provide(MessageAccessPostgres.pipe(Layer.provide(DatabaseUtility.layer))),
-      Layer.provide(Postgres),
+      Layer.provide([MessageAccessPostgres, QueueUtilityPostgres, WorkflowStorageMigrations]),
+      Layer.provide(DatabaseUtilityPostgres),
     ),
   ),
 );

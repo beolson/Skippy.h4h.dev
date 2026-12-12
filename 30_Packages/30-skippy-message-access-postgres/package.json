@@ -12,13 +12,14 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@effect/sql-pg": "catalog:",
     "@h4hkit/service-ifx": "workspace:*",
+    "@h4hkit/skippy-database-utility-contract": "workspace:*",
     "@h4hkit/skippy-message-access-contract": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@h4hkit/skippy-database-utility-postgres": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-kit": "catalog:",
     "typescript": "catalog:",

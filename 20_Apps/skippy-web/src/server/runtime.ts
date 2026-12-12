@@ -1,24 +1,21 @@
 import "@tanstack/react-start/server-only";
-import { PgClient } from "@effect/sql-pg";
 import { DeliveryJob } from "@h4hkit/skippy-delivery-manager-contract";
+import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
 import { FormattingEngineLive } from "@h4hkit/skippy-formatting-engine";
 import { IdUtilityNanoid } from "@h4hkit/skippy-id-utility";
-import { DatabaseUtility, MessageAccessPostgres } from "@h4hkit/skippy-message-access-postgres";
+import { MessageAccessPostgres } from "@h4hkit/skippy-message-access-postgres";
 import { PunctuationEngineLive } from "@h4hkit/skippy-punctuation-engine";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
 import { Client, Job, RuntimeLayer } from "@h4hkit/service-ifx";
 import { WelcomeManagerLive } from "@h4hkit/skippy-welcome-manager";
-import { Config, Layer } from "effect";
-
-/** The Postgres connection, from the `DB_URI` Aspire injects for the `db` database. */
-const Postgres = PgClient.layerConfig({ url: Config.Redacted("DB_URI") });
+import { Effect, Exit, Layer } from "effect";
 
 /** The implementations this app chooses for each contract the managers need. */
 const Implementations = Layer.mergeAll(
   FormattingEngineLive,
   PunctuationEngineLive,
   IdUtilityNanoid,
-  MessageAccessPostgres.pipe(Layer.provide(DatabaseUtility.layer)),
+  MessageAccessPostgres,
   Job.client(DeliveryJob).pipe(Layer.provide(QueueUtilityPostgres)),
 );
 
@@ -26,10 +23,30 @@ const Implementations = Layer.mergeAll(
  * The app's single runtime. Server functions are clients: through it they can call only managers.
  * `DeliveryManager` is not here; it runs in the worker, reached through `DeliveryJob`.
  */
-export const client = Client.runtime(
+const client = Client.runtime(
   WelcomeManagerLive.pipe(
     Layer.provide(Implementations),
-    Layer.provide(Postgres),
+    Layer.provide(DatabaseUtilityPostgres),
     Layer.provideMerge(RuntimeLayer),
   ),
 );
+
+/** What the browser is told when a server function fails in a way it doesn't handle. */
+export class ServerFunctionFailed extends Error {
+  constructor() {
+    super("Something went wrong. Please try again.");
+    this.name = "ServerFunctionFailed";
+  }
+}
+
+/**
+ * Runs a server function's effect. Failures it doesn't handle itself are logged here, with their
+ * whole cause, and reach the browser only as `ServerFunctionFailed`, so no internal detail (an
+ * error from the database, a stack) leaves the server.
+ */
+export const run: typeof client.run = async (effect) => {
+  const exit = await client.runExit(effect);
+  if (Exit.isSuccess(exit)) return exit.value;
+  await client.run(Effect.logError("A server function failed", exit.cause));
+  throw new ServerFunctionFailed();
+};

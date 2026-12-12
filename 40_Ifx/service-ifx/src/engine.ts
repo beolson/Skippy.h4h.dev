@@ -2,13 +2,14 @@ import { makeContract, makeLayer, makeSucceed } from "./kind";
 
 /**
  * Engines encapsulate complex business rules (rules engines, calculations) that a manager would
- * otherwise grow too large to hold. An engine may call other engines and utilities.
+ * otherwise grow too large to hold. An engine may call utilities, never another engine: when a
+ * use case needs two engines, the manager calls both.
  *
  * Name them `<Activity>Engine`, with a noun (a gerund is allowed) for the activity: `FormattingEngine`.
  */
 export const Contract = makeContract("engine");
 
-/** Implements an engine contract. The build effect may require only engines and utilities. */
+/** Implements an engine contract. The build effect may require only utilities. */
 export const layer = makeLayer("engine");
 
 /** Implements an engine contract that has no dependencies. */
