@@ -11,5 +11,5 @@ test.skipIf(process.env["DB_URI"] === undefined)("queries the database", async (
       Effect.provide(DatabaseUtilityPostgres),
     ),
   );
-  expect(rows).toHaveLength(1);
+  expect(rows).toMatchObject({ rows: [{ one: 1 }] });
 });
