@@ -1,13 +1,15 @@
-import { DeliveryJob, DeliveryManager } from "@h4hkit/skippy-delivery-manager-contract";
-import { DeliveryManagerWorkflow } from "@h4hkit/skippy-delivery-manager";
-import { MessageAccessPostgres } from "@h4hkit/skippy-message-access-postgres";
-import { Job } from "@h4hkit/service-ifx";
 import { Layer } from "effect";
 
-/** The managers this worker runs, with the implementations it chooses for their dependencies. */
-export const Managers = DeliveryManagerWorkflow.pipe(Layer.provide(MessageAccessPostgres));
+/**
+ * The managers this worker runs, with the implementations it chooses for their dependencies.
+ * Add each manager a job or workflow targets, for example
+ * `FulfillmentManagerWorkflow.pipe(Layer.provide(OrderAccessPostgres))`.
+ */
+export const Managers = Layer.empty;
 
-/** Each job worker is a client of the manager the job targets. */
-export const Workers = Job.worker(DeliveryJob, ({ messageId }) =>
-  DeliveryManager.use((manager) => manager.deliver(messageId)),
-);
+/**
+ * The job workers. Each is a client of the manager its job targets, so it may call only managers:
+ * `Job.worker(FulfillmentJob, ({ orderId }) => FulfillmentManager.use((m) => m.fulfill(orderId)))`.
+ * Merge them with `Layer.mergeAll`.
+ */
+export const Workers = Layer.empty;

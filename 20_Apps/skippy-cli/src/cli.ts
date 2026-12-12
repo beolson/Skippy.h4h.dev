@@ -1,6 +1,5 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
-import { MessageAccessPostgres } from "@h4hkit/skippy-message-access-postgres";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
 import { Client, RuntimeLayer } from "@h4hkit/service-ifx";
 import { StartupManagerLive } from "@h4hkit/skippy-startup-manager";
@@ -31,7 +30,7 @@ const startup = Command.make("startup", {}, () =>
   ),
   Command.provide(
     StartupManagerLive.pipe(
-      Layer.provide([MessageAccessPostgres, QueueUtilityPostgres, WorkflowStorageMigrations]),
+      Layer.provide([QueueUtilityPostgres, WorkflowStorageMigrations]),
       Layer.provide(DatabaseUtilityPostgres),
     ),
   ),

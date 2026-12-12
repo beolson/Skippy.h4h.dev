@@ -1,6 +1,6 @@
 # Designs
 
-A design proposes changes to the services, their contracts, the calls between them and the database schema, before any code is written. It doesn't cover how an operation does its work. The format and how a design is applied are in [system-map.md](../system-map.md#designing-changes). [example-read-receipts.design.json](example-read-receipts.design.json) shows the whole format.
+A design proposes changes to the services, their contracts, the calls between them and the database schema, before any code is written. It doesn't cover how an operation does its work. The format and how a design is applied are in [system-map.md](../system-map.md#designing-changes).
 
 ## Working on a design with an agent
 

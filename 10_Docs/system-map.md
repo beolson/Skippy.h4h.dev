@@ -120,7 +120,7 @@ The comparison is always with the code as it is now. A part already built matche
 }
 ```
 
-[`designs/example-read-receipts.design.json`](designs/example-read-receipts.design.json) is a full example. Every item can have `notes`.
+Every item can have `notes`.
 
 How a design is applied to the code:
 
@@ -149,6 +149,8 @@ It uses the TypeScript 7 compiler API (`typescript/unstable/sync`) to open every
 - A **step** is a reference to a contract operation (`formatting.format(…)`, `{ drizzle } = yield* DatabaseUtility`), a `yield* SomeJob.Client` used to enqueue, or a Drizzle table. Helpers declared in the same package are followed.
 - A **client** is a package that calls `Client.runtime`, `Client.call` or `Job.worker`. A `Job.worker` handler is where a job's chain continues.
 - Test files (`*.test.ts`, `*.spec.ts`) and folders named `node_modules`, `dist` or `__fixtures__` are skipped.
+
+Its integration test (`test/workspace.test.ts`) analyzes the welcome sample in `test/__fixtures__/sample`, a complete small system that is never run. Its packages are pnpm workspace members only so their imports resolve.
 
 What it can't see is reported under **diagnostics**. It does not follow calls made dynamically (through a variable holding a different service, for example) or helpers imported from another package.
 

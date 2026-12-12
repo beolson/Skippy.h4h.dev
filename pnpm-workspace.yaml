@@ -2,6 +2,8 @@ packages:
   - 20_Apps/*
   - 30_Packages/*
   - 40_Ifx/*
+  # A sample system that system-map's integration test analyzes. It is never run.
+  - 40_Ifx/system-map/test/__fixtures__/sample/*
   - 50_Infrastructure/apphost
   - 60_UAT
 

@@ -1,0 +1,19 @@
+{
+  "name": "@sample/delivery-manager",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@h4hkit/service-ifx": "workspace:*",
+    "@sample/delivery-manager-contract": "workspace:*",
+    "@sample/message-access-contract": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

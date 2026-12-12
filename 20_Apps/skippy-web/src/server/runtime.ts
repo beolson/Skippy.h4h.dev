@@ -1,35 +1,24 @@
 import "@tanstack/react-start/server-only";
-import { DeliveryJob } from "@h4hkit/skippy-delivery-manager-contract";
-import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
-import { FormattingEngineLive } from "@h4hkit/skippy-formatting-engine";
-import { IdUtilityNanoid } from "@h4hkit/skippy-id-utility";
-import { MessageAccessPostgres } from "@h4hkit/skippy-message-access-postgres";
-import { PunctuationEngineLive } from "@h4hkit/skippy-punctuation-engine";
-import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
-import { Client, Job, RuntimeLayer } from "@h4hkit/service-ifx";
-import { WelcomeManagerLive } from "@h4hkit/skippy-welcome-manager";
+import { Client, RuntimeLayer } from "@h4hkit/service-ifx";
 import { Effect, Exit, Layer } from "effect";
 
-/** The implementations this app chooses for each contract the managers need. */
-const Implementations = Layer.mergeAll(
-  FormattingEngineLive,
-  PunctuationEngineLive,
-  IdUtilityNanoid,
-  MessageAccessPostgres,
-  Job.client(DeliveryJob).pipe(Layer.provide(QueueUtilityPostgres)),
-);
-
 /**
- * The app's single runtime. Server functions are clients: through it they can call only managers.
- * `DeliveryManager` is not here; it runs in the worker, reached through `DeliveryJob`.
+ * The managers this app calls, with the implementations it chooses for each contract they need.
+ * Add them here as they are built, for example:
+ *
+ * ```ts
+ * const Managers = OrderManagerLive.pipe(
+ *   Layer.provide([PricingEngineLive, OrderAccessPostgres]),
+ *   Layer.provide(Job.client(FulfillmentJob).pipe(Layer.provide(Job.queueFrom(QueueUtility)))),
+ *   Layer.provide(QueueUtilityPostgres),
+ *   Layer.provide(DatabaseUtilityPostgres),
+ * );
+ * ```
  */
-const client = Client.runtime(
-  WelcomeManagerLive.pipe(
-    Layer.provide(Implementations),
-    Layer.provide(DatabaseUtilityPostgres),
-    Layer.provideMerge(RuntimeLayer),
-  ),
-);
+const Managers = Layer.empty;
+
+/** The app's single runtime. Server functions are clients: through it they can call only managers. */
+const client = Client.runtime(Managers.pipe(Layer.provideMerge(RuntimeLayer)));
 
 /** What the browser is told when a server function fails in a way it doesn't handle. */
 export class ServerFunctionFailed extends Error {

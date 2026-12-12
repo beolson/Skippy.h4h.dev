@@ -5,23 +5,14 @@
   "type": "module",
   "scripts": {
     "build": "vp build",
-    "start": "vp build && node dist/main.mjs",
-    "test": "vp test run"
+    "start": "vp build && node dist/main.mjs"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@h4hkit/service-ifx": "workspace:*",
     "@h4hkit/skippy-database-utility-postgres": "workspace:*",
-    "@h4hkit/skippy-delivery-manager": "workspace:*",
-    "@h4hkit/skippy-delivery-manager-contract": "workspace:*",
-    "@h4hkit/skippy-formatting-engine": "workspace:*",
-    "@h4hkit/skippy-id-utility": "workspace:*",
-    "@h4hkit/skippy-message-access-memory": "workspace:*",
-    "@h4hkit/skippy-message-access-postgres": "workspace:*",
-    "@h4hkit/skippy-punctuation-engine": "workspace:*",
+    "@h4hkit/skippy-queue-utility-contract": "workspace:*",
     "@h4hkit/skippy-queue-utility-postgres": "workspace:*",
-    "@h4hkit/skippy-welcome-manager": "workspace:*",
-    "@h4hkit/skippy-welcome-manager-contract": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

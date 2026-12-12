@@ -5,12 +5,7 @@ export * as Manager from "./manager";
 export * as ResourceAccess from "./resource-access";
 export * as Utility from "./utility";
 export { AppConfig } from "./config";
-export {
-  makeFromPersistedQueue,
-  QueueError,
-  QueueUtility,
-  QueueUtilityMemory,
-} from "./queue-utility";
+export { JobQueue, JobQueueError, type JobQueueShape } from "./job-queue";
 export { RuntimeLayer } from "./runtime";
 export type {
   AllowedDependencies,
