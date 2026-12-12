@@ -6,7 +6,15 @@ import {
   useEdgesState,
   useNodesState,
 } from "@xyflow/react";
-import type { Service, SystemMap, Step, Table } from "@h4hkit/system-map/model";
+import type {
+  Change,
+  CommitList,
+  Service,
+  Step,
+  SystemDiff,
+  SystemMap,
+  Table,
+} from "@h4hkit/system-map/model";
 import { type ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   type ChainLine,
@@ -18,10 +26,28 @@ import {
   stereotype,
   useCase,
   type ViewOptions,
+  withChanges,
 } from "./graph";
+import {
+  ChangedFiles,
+  ChangesPanel,
+  changedAmong,
+  CompareSelect,
+  serviceFiles,
+  tableSource,
+  union,
+} from "./changes";
+import { DiffModal } from "./diff-modal";
 import { layout } from "./layout";
 import { Linked, SourceModal } from "./source-modal";
-import { type BoxNode, type CallEdge, edgeTypes, nodeTypes, type TableNode } from "./nodes";
+import {
+  type BoxNode,
+  type CallEdge,
+  ChangeBadge,
+  edgeTypes,
+  nodeTypes,
+  type TableNode,
+} from "./nodes";
 
 type Tab = "services" | "schema";
 interface UseCase {
@@ -29,11 +55,16 @@ interface UseCase {
   readonly operation: string;
 }
 
-const arrow = (queued: boolean) => ({
+const arrowColors: Record<Change, string> = {
+  added: "#1f9d55",
+  removed: "#d64545",
+  changed: "#111",
+};
+const arrow = (queued: boolean, change?: Change) => ({
   type: MarkerType.ArrowClosed,
   width: 18,
   height: 18,
-  color: queued ? "#8a8a8a" : "#111",
+  color: change ? arrowColors[change] : queued ? "#8a8a8a" : "#111",
 });
 
 /**
@@ -80,6 +111,7 @@ const toFlow = (
         title: node.title,
         dimmed: nodeDimmed(node.id),
         selected: node.id === selected,
+        change: node.change,
       },
     })),
     edges: edges.map((edge) => {
@@ -95,7 +127,7 @@ const toFlow = (
         target: edge.target,
         sourceHandle: `s-${side?.source ?? "bottom"}`,
         targetHandle: `t-${side?.target ?? "top"}`,
-        markerEnd: arrow(edge.queued),
+        markerEnd: arrow(edge.queued, edge.change),
         zIndex: chainLabels ? 1 : 0,
         data: {
           queued: edge.queued,
@@ -103,19 +135,30 @@ const toFlow = (
           labels: highlight ? (chainLabels ?? []) : edge.labels,
           dimmed,
           around: side?.around ?? false,
+          change: edge.change,
         },
       };
     }),
   };
 };
 
-const tableFlow = (tables: ReadonlyArray<Table>) => {
+const tableFlow = (tables: ReadonlyArray<Table>, diff: SystemDiff | undefined) => {
   const perRow = 3;
   const nodes: Array<TableNode> = tables.map((table, index) => ({
     id: table.id,
     type: "table",
     position: { x: (index % perRow) * 400, y: Math.floor(index / perRow) * 340 },
-    data: { table, dimmed: false },
+    data: {
+      table,
+      dimmed: false,
+      change: diff?.changes[table.id],
+      columns: new Map(
+        table.columns.flatMap((column): Array<[string, Change]> => {
+          const change = diff?.changes[`${table.id}.${column.name}`];
+          return change ? [[column.name, change]] : [];
+        }),
+      ),
+    },
   }));
   const edges = tables.flatMap((table) =>
     table.columns
@@ -165,13 +208,28 @@ export const App = () => {
   const openType = useCallback((type: string) => setTrail([type]), []);
   const closeSource = useCallback(() => setTrail([]), []);
 
+  // Comparing with an earlier commit.
+  const [commitList, setCommitList] = useState<CommitList>();
+  const [fromFile, setFromFile] = useState(false);
+  const [base, setBase] = useState<string>();
+  const [diff, setDiff] = useState<SystemDiff>();
+  const [comparing, setComparing] = useState(false);
+  const [compareError, setCompareError] = useState<string>();
+  /** The file whose diff is open. */
+  const [diffFile, setDiffFile] = useState<string>();
+  const closeDiff = useCallback(() => setDiffFile(undefined), []);
+
   const load = useCallback(async (refresh: boolean) => {
     setLoading(true);
     try {
       const response = await fetch(refresh ? "/api/map?refresh=1" : "/api/map");
       if (!response.ok) throw new Error(await response.text());
       setMap((await response.json()) as SystemMap);
+      setFromFile(false);
       setError(undefined);
+      // Whether there are uncommitted changes may have changed too.
+      const commits = await fetch("/api/commits");
+      setCommitList(commits.ok ? ((await commits.json()) as CommitList) : undefined);
     } catch (cause) {
       setError(
         `Could not load the map from this server (${cause instanceof Error ? cause.message : String(cause)}). Open a JSON file written by \`system-map json\` instead.`,
@@ -189,6 +247,9 @@ export const App = () => {
     if (!file) return;
     try {
       setMap(JSON.parse(await file.text()) as SystemMap);
+      // A file is a map of some other time: there is nothing to compare it with here.
+      setFromFile(true);
+      setBase(undefined);
       setError(undefined);
       setTab("services");
       setSelected(undefined);
@@ -198,11 +259,51 @@ export const App = () => {
     }
   };
 
+  // The comparison follows the map: after Refresh it is made again.
+  useEffect(() => {
+    if (!base || !map || fromFile) {
+      setDiff(undefined);
+      setCompareError(undefined);
+      return;
+    }
+    let live = true;
+    setComparing(true);
+    fetch(`/api/compare?base=${encodeURIComponent(base)}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(await response.text());
+        const result = (await response.json()) as SystemDiff;
+        if (live) {
+          setDiff(result);
+          setCompareError(undefined);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (live) {
+          setDiff(undefined);
+          setCompareError(cause instanceof Error ? cause.message : String(cause));
+        }
+      })
+      .finally(() => live && setComparing(false));
+    return () => {
+      live = false;
+    };
+  }, [base, map, fromFile]);
+  const all = useMemo(() => (map ? union(map, diff) : undefined), [map, diff]);
+  const changedFileSet = useMemo(
+    () =>
+      new Set(diff?.files.flatMap((file) => (file.from ? [file.path, file.from] : [file.path]))),
+    [diff],
+  );
+
   const options = useMemo<ViewOptions>(
     () => ({ showUtilities, hiddenManagers }),
     [showUtilities, hiddenManagers],
   );
-  const graph = useMemo(() => (map ? overview(map, options) : undefined), [map, options]);
+  const graph = useMemo(() => {
+    if (!map) return undefined;
+    const now = overview(map, options);
+    return diff ? withChanges(now, overview(diff.baseMap, options), diff.changes) : now;
+  }, [map, diff, options]);
   const highlight = useMemo(
     () =>
       map && current
@@ -212,9 +313,9 @@ export const App = () => {
   );
   const flow = useMemo(() => {
     if (!map || !graph) return { nodes: [], edges: [] };
-    if (tab === "schema") return tableFlow(map.schema.tables);
+    if (tab === "schema") return tableFlow((all ?? map).schema.tables, diff);
     return toFlow(graph, highlight, selected);
-  }, [map, graph, tab, highlight, selected]);
+  }, [map, all, diff, graph, tab, highlight, selected]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<BoxNode | TableNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<CallEdge>([]);
@@ -240,7 +341,7 @@ export const App = () => {
   const managers = map?.services.filter((service) => service.kind === "manager") ?? [];
   const currentManager = current ? managers.find((each) => each.id === current.manager) : undefined;
   // Re-fit when the set of boxes changes, but not for a use case or a selection.
-  const flowKey = `${tab}|${showUtilities}|${[...hiddenManagers].sort().join(",")}`;
+  const flowKey = `${tab}|${showUtilities}|${[...hiddenManagers].sort().join(",")}|${diff?.base.sha ?? ""}`;
 
   return (
     <div className="app">
@@ -263,6 +364,17 @@ export const App = () => {
           </button>
         </nav>
         <div className="spacer" />
+        {map && commitList && !fromFile && (
+          <CompareSelect
+            list={commitList}
+            base={base}
+            busy={comparing}
+            onChange={(sha) => {
+              setBase(sha);
+              setSelected(undefined);
+            }}
+          />
+        )}
         {map && (
           <button
             type="button"
@@ -304,6 +416,7 @@ export const App = () => {
       <main>
         <section className="canvas">
           {error && <div className="notice">{error}</div>}
+          {compareError && <div className="notice">{compareError}</div>}
           {map && (
             <ReactFlow
               key={flowKey}
@@ -328,6 +441,18 @@ export const App = () => {
         </section>
         <aside>
           {map && showDiagnostics && <Diagnostics map={map} />}
+          {all && diff && (
+            <ChangesPanel
+              map={all}
+              diff={diff}
+              onSelect={(id) => {
+                setSelected(id);
+                setCurrent(undefined);
+              }}
+              onOpenType={openType}
+              onOpenFile={setDiffFile}
+            />
+          )}
           {map && tab === "services" && (
             <div className="panel">
               <h2>View</h2>
@@ -367,10 +492,18 @@ export const App = () => {
               }}
               onClear={() => setCurrent(undefined)}
               onOpenType={openType}
+              changedFiles={diff ? changedFileSet : undefined}
             />
           )}
           {map && selected && tab === "services" && (
-            <Details map={map} id={selected} onUseCase={openUseCase} onOpenType={openType} />
+            <Details
+              map={all ?? map}
+              id={selected}
+              diff={diff}
+              onUseCase={openUseCase}
+              onOpenType={openType}
+              onOpenFile={setDiffFile}
+            />
           )}
           {map && !selected && !current && tab === "services" && (
             <div className="panel">
@@ -384,7 +517,12 @@ export const App = () => {
                 .map((service) => (
                   <div key={service.id} className="group">
                     <h3>{spaced(service.className)}</h3>
-                    <OperationButtons service={service} current={current} onUseCase={openUseCase} />
+                    <OperationButtons
+                      service={service}
+                      current={current}
+                      diff={diff}
+                      onUseCase={openUseCase}
+                    />
                   </div>
                 ))}
             </div>
@@ -400,42 +538,76 @@ export const App = () => {
           )}
         </aside>
       </main>
-      {map && trail.length > 0 && (
+      {all && trail.length > 0 && (
         <SourceModal
-          map={map}
+          map={all}
           trail={trail}
+          change={diff?.changes[trail[trail.length - 1] ?? ""]}
+          base={diff?.base}
+          changedFiles={diff ? changedFileSet : undefined}
+          onDiff={diff ? setDiffFile : undefined}
           onOpen={(type) => setTrail([...trail, type])}
           onBack={() => setTrail(trail.slice(0, -1))}
           onClose={closeSource}
         />
       )}
+      {diff && diffFile && <DiffModal base={diff.base} file={diffFile} onClose={closeDiff} />}
     </div>
   );
 };
 
+/** Whether a use case changed: its signature, or the code of any implementation of it. */
+const useCaseChange = (
+  service: Service,
+  operation: string,
+  diff: SystemDiff | undefined,
+): Change | undefined =>
+  diff &&
+  (diff.changes[`${service.id}#${operation}`] ??
+    (service.implementations.some(
+      (implementation) => diff.changes[`${service.id}@${implementation.name}#${operation}`],
+    )
+      ? "changed"
+      : undefined));
+
 const OperationButtons = ({
   service,
   current,
+  diff,
   onUseCase,
 }: {
   service: Service;
   current?: UseCase | undefined;
+  diff?: SystemDiff | undefined;
   onUseCase: (manager: string, operation: string) => void;
 }) => (
   <div className="operations">
-    {service.operations.map((operation) => (
-      <button
-        key={operation.name}
-        type="button"
-        className={
-          current?.manager === service.id && current.operation === operation.name ? "active" : ""
-        }
-        onClick={() => onUseCase(service.id, operation.name)}
-        title={operation.signature}
-      >
-        {operation.name}
-      </button>
-    ))}
+    {service.operations.map((operation) => {
+      const change = useCaseChange(service, operation.name, diff);
+      return (
+        <button
+          key={operation.name}
+          type="button"
+          className={
+            current?.manager === service.id && current.operation === operation.name ? "active" : ""
+          }
+          onClick={() => onUseCase(service.id, operation.name)}
+          title={
+            change
+              ? `${operation.signature}\n(${change} since the base commit)`
+              : operation.signature
+          }
+        >
+          {operation.name}
+          {change && (
+            <>
+              {" "}
+              <ChangeBadge change={change} />
+            </>
+          )}
+        </button>
+      );
+    })}
   </div>
 );
 
@@ -465,6 +637,7 @@ const UseCasePanel = ({
   onChoose,
   onClear,
   onOpenType,
+  changedFiles,
 }: {
   map: SystemMap;
   manager: Service;
@@ -474,6 +647,8 @@ const UseCasePanel = ({
   onChoose: (service: string, implementation: string | undefined) => void;
   onClear: () => void;
   onOpenType: (type: string) => void;
+  /** When comparing: the files that changed, to mark the steps in them. */
+  changedFiles?: ReadonlySet<string> | undefined;
 }) => {
   const contract = manager.operations.find((each) => each.name === operation);
   const lines: ReadonlyArray<ChainLine> = highlight.lines;
@@ -514,6 +689,12 @@ const UseCasePanel = ({
         {lines.map((line) => (
           <li key={line.number} style={{ paddingLeft: `${line.depth * 14}px` }}>
             <span className="number">{line.number}</span> {line.text}
+            {changedFiles?.has(line.file) && (
+              <>
+                {" "}
+                <ChangeBadge change="changed" />
+              </>
+            )}
             {line.detail && <div className="detail">{line.detail}</div>}
             <div className="where">{where(line)}</div>
           </li>
@@ -526,14 +707,30 @@ const UseCasePanel = ({
 const Details = ({
   map,
   id,
+  diff,
   onUseCase,
   onOpenType,
+  onOpenFile,
 }: {
+  /** With what was removed, when comparing. */
   map: SystemMap;
   id: string;
+  diff?: SystemDiff | undefined;
   onUseCase: (manager: string, operation: string) => void;
   onOpenType: (type: string) => void;
+  onOpenFile: (path: string) => void;
 }) => {
+  const change = (key: string) => diff?.changes[key];
+  /** The changed files behind an item, with their diffs a click away. */
+  const files = (paths: ReadonlySet<string> | ((path: string) => boolean)) => {
+    const changed = diff ? changedAmong(diff, paths) : [];
+    return changed.length > 0 ? (
+      <>
+        <h3>Changed files</h3>
+        <ChangedFiles files={changed} onOpen={onOpenFile} />
+      </>
+    ) : null;
+  };
   const service = map.services.find((each) => each.id === id);
   const client = map.clients.find((each) => each.id === id);
   const table = map.schema.tables.find((each) => each.id === id);
@@ -542,13 +739,15 @@ const Details = ({
     return (
       <div className="panel">
         <span className={`chip ${service.kind}`}>«{stereotype[service.kind]}»</span>
-        <h2>{spaced(service.className)}</h2>
+        <h2>
+          {spaced(service.className)} <ChangeBadge change={change(service.id)} />
+        </h2>
         <div className="where">{service.id}</div>
         <div className="where">{where(service)}</div>
         {service.kind === "manager" && (
           <>
             <h3>Use cases</h3>
-            <OperationButtons service={service} onUseCase={onUseCase} />
+            <OperationButtons service={service} diff={diff} onUseCase={onUseCase} />
           </>
         )}
         {service.kind === "utility" && service.name === "queue-utility" && <Jobs map={map} />}
@@ -563,6 +762,7 @@ const Details = ({
         <ul className="plain">
           {service.operations.map((operation) => (
             <li key={operation.name}>
+              <ChangeBadge change={change(`${service.id}#${operation.name}`)} />{" "}
               <code>
                 <Linked
                   text={operation.signature}
@@ -577,13 +777,41 @@ const Details = ({
         <ul className="plain">
           {service.implementations.map((implementation) => (
             <li key={implementation.name}>
-              <strong>{implementation.name}</strong>{" "}
+              <ChangeBadge change={change(`${service.id}@${implementation.name}`)} />{" "}
+              {implementation.type ? (
+                <button
+                  type="button"
+                  className="link strong"
+                  title="Open its code"
+                  onClick={() => onOpenType(implementation.type ?? "")}
+                >
+                  {implementation.name}
+                </button>
+              ) : (
+                <strong>{implementation.name}</strong>
+              )}{" "}
               <span className="muted">({implementation.style})</span>
+              {(() => {
+                const changed = implementation.operations
+                  .filter((each) => change(`${service.id}@${implementation.name}#${each.name}`))
+                  .map((each) => each.name);
+                return changed.length > 0 ? (
+                  <div className="changed-operations">Code changed: {changed.join(", ")}</div>
+                ) : null;
+              })()}
               <div className="where">{where(implementation)}</div>
             </li>
           ))}
           {service.implementations.length === 0 && <li className="muted">None found.</li>}
         </ul>
+        {files(
+          new Set([
+            ...serviceFiles(service),
+            ...[...(diff?.baseMap.services ?? [])]
+              .filter((each) => each.id === service.id)
+              .flatMap((each) => [...serviceFiles(each)]),
+          ]),
+        )}
       </div>
     );
   }
@@ -591,7 +819,9 @@ const Details = ({
     return (
       <div className="panel">
         <span className="chip client">«Client»</span>
-        <h2>{client.name}</h2>
+        <h2>
+          {client.name} <ChangeBadge change={change(client.id)} />
+        </h2>
         <div className="where">{client.dir}</div>
         <h3>Calls</h3>
         <ul className="plain">
@@ -618,6 +848,7 @@ const Details = ({
             <li key={binding}>{binding}</li>
           ))}
         </ul>
+        {files((path) => path.startsWith(`${client.dir}/`))}
       </div>
     );
   }
@@ -625,17 +856,30 @@ const Details = ({
     return (
       <div className="panel">
         <span className="chip resource">«Resource»</span>
-        <h2>{table.name}</h2>
+        <h2>
+          {table.name} <ChangeBadge change={change(table.id)} />
+        </h2>
+        {tableSource(map, table) && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => onOpenType(tableSource(map, table)?.id ?? "")}
+          >
+            View code
+          </button>
+        )}
         <div className="where">{where(table)}</div>
         <ul className="plain">
           {table.columns.map((column) => (
             <li key={column.name}>
+              <ChangeBadge change={change(`${table.id}.${column.name}`)} />{" "}
               <code>{column.name}</code> {column.type}
               {column.primaryKey ? ", primary key" : column.notNull ? ", not null" : ""}
               {column.enumValues ? `, one of ${column.enumValues.join(", ")}` : ""}
             </li>
           ))}
         </ul>
+        {files(new Set([table.file]))}
       </div>
     );
   }

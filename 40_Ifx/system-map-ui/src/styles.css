@@ -443,8 +443,16 @@ label.toggle {
 .modal-title {
   flex: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
+  gap: 2px 10px;
+  min-width: 0;
+}
+.modal-title h2 {
+  white-space: nowrap;
+}
+.modal-title .muted {
+  overflow-wrap: anywhere;
 }
 .modal-title h2 {
   margin: 0;
@@ -474,4 +482,191 @@ label.toggle {
   color: #9aa0a6;
   text-align: right;
   user-select: none;
+}
+
+/* Comparing with an earlier commit */
+.compare {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.compare select {
+  max-width: 340px;
+  padding: 4px 6px;
+  font: inherit;
+}
+.change-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  vertical-align: middle;
+}
+.change-badge.added {
+  background: #1f9d55;
+}
+.change-badge.changed {
+  background: #e08a00;
+}
+.change-badge.removed {
+  background: #d64545;
+}
+.change-badge.corner {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  font-size: 14px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+.box,
+.table-head {
+  position: relative;
+}
+.box.change-added,
+.table-node.change-added {
+  outline: 3px solid #1f9d55;
+  outline-offset: 2px;
+}
+.box.change-changed,
+.table-node.change-changed {
+  outline: 3px solid #e08a00;
+  outline-offset: 2px;
+}
+.box.change-removed,
+.cylinder.change-removed,
+.table-node.change-removed {
+  opacity: 0.55;
+  outline: 2px dashed #d64545;
+  outline-offset: 2px;
+}
+.box.change-removed .title,
+.cylinder.change-removed .title {
+  text-decoration: line-through;
+}
+.react-flow__edge-path.change-added {
+  stroke: #1f9d55;
+  stroke-width: 2.4;
+}
+.react-flow__edge-path.change-removed {
+  stroke: #d64545;
+  stroke-width: 2;
+  stroke-dasharray: 3 4;
+  opacity: 0.7;
+}
+.table-node li.change-added {
+  background: #e3f6ea;
+}
+.table-node li.change-changed {
+  background: #fdf1dc;
+}
+.table-node li.change-removed {
+  background: #fbe5e5;
+  text-decoration: line-through;
+}
+.files li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+  word-break: break-all;
+}
+.files .change-badge {
+  flex: none;
+  margin-top: 2px;
+}
+.stat .plus {
+  color: #1f9d55;
+}
+.stat .minus {
+  color: #d64545;
+}
+details summary {
+  margin-top: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* A unified diff */
+.diff {
+  margin: 0;
+  padding: 6px 0;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.45;
+  background: #fff;
+  border: 1px solid #e3e5e8;
+  border-radius: 6px;
+}
+.diff-line {
+  display: flex;
+  white-space: pre;
+}
+.diff-line .line-number {
+  flex: none;
+  width: 3.2em;
+  padding-right: 8px;
+  color: #9aa0a6;
+  text-align: right;
+  user-select: none;
+}
+.diff-line code {
+  flex: 1;
+  padding: 0 8px;
+}
+.diff-line.added {
+  background: #e6ffec;
+}
+.diff-line.added code {
+  color: #116329;
+}
+.diff-line.removed {
+  background: #ffebe9;
+}
+.diff-line.removed code {
+  color: #82071e;
+}
+.diff-line.hunk {
+  background: #ddf4ff;
+  color: #57606a;
+}
+.diff-line.header {
+  color: #57606a;
+  font-weight: 600;
+}
+.diff-line.note {
+  color: #9aa0a6;
+  font-style: italic;
+}
+
+.diff-marker {
+  flex: none;
+  width: 1.2em;
+  color: #57606a;
+  user-select: none;
+}
+.diff-line.added .diff-marker {
+  color: #116329;
+}
+.diff-line.removed .diff-marker {
+  color: #82071e;
+}
+.diff-line.removed .line-number {
+  text-decoration: line-through;
+}
+button.link.strong {
+  font-weight: 700;
+}
+
+.changed-operations {
+  font-size: 13px;
+  color: #a86400;
 }

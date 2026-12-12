@@ -4,6 +4,7 @@ import { schemaVersion } from "../model";
 import { type PendingReference, parseTable } from "./drizzle";
 import { checkServicePackages, type ServicePackage, servicePackageOf } from "./rules";
 import { is, type Node, Workspace } from "./ts";
+import { fingerprint } from "./fingerprint";
 import { TypeSources } from "./types";
 
 export interface AnalyzeOptions {
@@ -254,6 +255,7 @@ class Analyzer {
           package: this.packageName(node),
           ...this.workspace.locate(node.name),
           operations: this.contractOperations(id, inner.typeArguments?.[1]),
+          fingerprint: fingerprint(node.getText()),
         };
         const builder: ServiceBuilder = { service, implementations: [] };
         this.services.set(id, builder);
@@ -271,6 +273,17 @@ class Analyzer {
 
   private contractType(name: Node): { type?: string } {
     const type = this.typeSources.register(name);
+    if (type) this.typeSources.mark(type, "contract");
+    return type ? { type } : {};
+  }
+
+  /** The source of the variable or static property holding an implementation, to open it. */
+  private implementationType(node: Node): { type?: string } {
+    const holder = this.implementationHolder(node);
+    if (!holder || !(is.isVariableDeclaration(holder) || is.isPropertyDeclaration(holder)))
+      return {};
+    const type = this.typeSources.register(holder.name);
+    if (type) this.typeSources.mark(type, "implementation");
     return type ? { type } : {};
   }
 
@@ -300,6 +313,7 @@ class Analyzer {
         name,
         signature: member.getText().replace(/\s+/g, " ").replace(/;$/, ""),
         references: this.typeSources.referencesIn(member),
+        fingerprint: fingerprint(member.getText()),
         ...this.workspace.locate(member),
       });
     }
@@ -317,6 +331,7 @@ class Analyzer {
         name: node.name.getText(),
         package: this.packageName(node),
         ...this.workspace.locate(node.name),
+        fingerprint: fingerprint(node.getText()),
       },
     });
   }
@@ -402,10 +417,11 @@ class Analyzer {
       }
     }
 
-    const operations = operationNames.map((operation) => ({
-      name: operation,
-      steps: this.steps(scopes.get(operation) ?? [], packageName),
-    }));
+    const operations = operationNames.map((operation) => {
+      const code: Array<string> = [];
+      const steps = this.steps(scopes.get(operation) ?? [], packageName, code);
+      return { name: operation, steps, fingerprint: fingerprint(...code) };
+    });
     if (scopes.size === 0 && operationNames.length > 0) {
       this.diagnose(
         "warning",
@@ -435,6 +451,8 @@ class Analyzer {
       style,
       dependencies: [...dependencies].sort(),
       operations,
+      fingerprint: fingerprint(node.getText()),
+      ...this.implementationType(node),
     });
   }
 
@@ -529,9 +547,14 @@ class Analyzer {
 
   /**
    * What the code in `scopes` does, in source order: operations it calls, jobs it queues and
-   * tables it touches. Follows helpers declared in the same package.
+   * tables it touches. Follows helpers declared in the same package. When `code` is given, the
+   * text of each scope and helper followed is added to it, for a fingerprint.
    */
-  private steps(scopes: ReadonlyArray<Node>, packageName: string): Array<M.Step> {
+  private steps(
+    scopes: ReadonlyArray<Node>,
+    packageName: string,
+    code?: Array<string>,
+  ): Array<M.Step> {
     const steps: Array<M.Step> = [];
     const seen = new Set<string>();
     const visited = new Set<string>();
@@ -558,11 +581,16 @@ class Analyzer {
         }
       }
       if (is.isIdentifier(node))
-        this.identifierStep(node, current, packageName, push, visited, visit);
+        this.identifierStep(node, current, packageName, push, visited, follow);
       node.forEachChild((child) => visit(child, current));
       return undefined;
     };
-    for (const scope of scopes) visit(scope, undefined);
+    // A helper's code is part of what the operation does.
+    const follow = (node: Node, label: string | undefined): undefined => {
+      code?.push(node.getText());
+      return visit(node, label);
+    };
+    for (const scope of scopes) follow(scope, undefined);
 
     // `use` only matters when nothing more specific was found for that service.
     const called = new Set(
@@ -679,7 +707,7 @@ class Analyzer {
     }
 
     const clients: Array<M.Client> = [];
-    for (const [name, { dir, entries }] of byPackage) {
+    for (const [name, { dir, entries, files: entryFiles }] of byPackage) {
       const files = this.workspace.files.filter(
         (file) => this.workspace.packageOf(file.fileName)?.name === name,
       );
@@ -704,6 +732,8 @@ class Analyzer {
         entries,
         calls,
         bindings: [...bindings].sort(),
+        // Only the entry files: the rest of an app may be generated, and missing from a commit.
+        fingerprint: fingerprint(...entryFiles.map((file) => file.getText())),
       });
     }
     return clients.sort((a, b) => a.name.localeCompare(b.name));

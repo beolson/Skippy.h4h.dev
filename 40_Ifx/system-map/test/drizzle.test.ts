@@ -21,6 +21,7 @@ test("reads columns, both table forms and foreign keys", () => {
       primaryKey: true,
       unique: false,
       hasDefault: true,
+      fingerprint: expect.any(String),
     },
     {
       name: "email",
@@ -30,6 +31,7 @@ test("reads columns, both table forms and foreign keys", () => {
       primaryKey: false,
       unique: true,
       hasDefault: false,
+      fingerprint: expect.any(String),
     },
     {
       name: "display_name",
@@ -39,6 +41,7 @@ test("reads columns, both table forms and foreign keys", () => {
       primaryKey: false,
       unique: false,
       hasDefault: false,
+      fingerprint: expect.any(String),
     },
   ]);
   expect(posts?.columns.map((column) => column.name)).toEqual([

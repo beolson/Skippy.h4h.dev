@@ -1,4 +1,4 @@
-import type { ServiceKind, SystemMap, Step } from "@h4hkit/system-map/model";
+import type { Change, ServiceKind, SystemMap, Step } from "@h4hkit/system-map/model";
 
 /** What a box in the diagram stands for. */
 export type BoxKind = "client" | ServiceKind | "resource";
@@ -9,6 +9,8 @@ export interface GraphNode {
   readonly title: string;
   /** True for the utility that carries queued calls. */
   readonly queue?: boolean;
+  /** What changed since the base commit, when comparing. */
+  readonly change?: Change;
 }
 
 export interface GraphEdge {
@@ -18,6 +20,8 @@ export interface GraphEdge {
   /** Queued calls are drawn dashed. */
   readonly queued: boolean;
   readonly labels: ReadonlyArray<string>;
+  /** Added or removed since the base commit, when comparing. */
+  readonly change?: Change;
 }
 
 export interface Graph {
@@ -369,3 +373,34 @@ export const choices = (map: SystemMap, nodes: ReadonlySet<string>) =>
       className: service.className,
       implementations: service.implementations.map((each) => each.name),
     }));
+
+/**
+ * The diagram of the working tree with what changed since a base commit marked: boxes by their
+ * entry in `changes`, and calls by whether the base drew them. What was removed is drawn from the
+ * base, so it keeps a place in the layout.
+ */
+export const withChanges = (
+  current: Graph,
+  base: Graph,
+  changes: Readonly<Record<string, Change>>,
+): Graph => {
+  const currentNodes = new Set(current.nodes.map((node) => node.id));
+  const currentEdges = new Set(current.edges.map((edge) => edge.id));
+  const baseEdges = new Set(base.edges.map((edge) => edge.id));
+  const mark = <T extends object>(item: T, change: Change | undefined): T =>
+    change ? { ...item, change } : item;
+  return {
+    nodes: [
+      ...current.nodes.map((node) => mark(node, changes[node.id])),
+      ...base.nodes
+        .filter((node) => !currentNodes.has(node.id))
+        .map((node) => mark(node, "removed")),
+    ],
+    edges: [
+      ...current.edges.map((edge) => mark(edge, baseEdges.has(edge.id) ? undefined : "added")),
+      ...base.edges
+        .filter((edge) => !currentEdges.has(edge.id))
+        .map((edge) => mark(edge, "removed")),
+    ],
+  };
+};

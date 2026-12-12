@@ -3,7 +3,13 @@
  * the UI reads it from `/api/map`. Paths are relative to `root`, with forward slashes.
  */
 
-export const schemaVersion = 2;
+export const schemaVersion = 3;
+
+/**
+ * A short hash of an item's code, whitespace aside. Comparing two versions of the map, an item
+ * whose fingerprint differs has changed.
+ */
+export type Fingerprint = string;
 
 export type ServiceKind = "manager" | "engine" | "resource-access" | "utility";
 
@@ -36,6 +42,7 @@ export interface Operation extends Location {
   readonly signature: string;
   /** The workspace types the signature names, to open their source. */
   readonly references: ReadonlyArray<TypeReference>;
+  readonly fingerprint: Fingerprint;
 }
 
 /** A name in some source that refers to one of the workspace's own types. */
@@ -58,11 +65,16 @@ export interface TypeSource extends Location {
   readonly declarations: ReadonlyArray<Location & { readonly source: string }>;
   /** The workspace types its own source names. */
   readonly references: ReadonlyArray<TypeReference>;
+  readonly fingerprint: Fingerprint;
+  /** Set when the source is a contract class or an implementation rather than a data type. */
+  readonly role?: "contract" | "implementation";
 }
 
 export interface ImplementationOperation {
   readonly name: string;
   readonly steps: ReadonlyArray<Step>;
+  /** Of the operation's code and the same-package helpers it follows. */
+  readonly fingerprint: Fingerprint;
 }
 
 export interface Implementation extends Location {
@@ -73,6 +85,9 @@ export interface Implementation extends Location {
   /** Every service the implementation refers to, whether or not an operation calls it. */
   readonly dependencies: ReadonlyArray<string>;
   readonly operations: ReadonlyArray<ImplementationOperation>;
+  readonly fingerprint: Fingerprint;
+  /** Its code's `TypeSource` id, to open it. */
+  readonly type?: string;
 }
 
 export interface Service extends Location {
@@ -88,6 +103,8 @@ export interface Service extends Location {
   readonly package: string;
   readonly operations: ReadonlyArray<Operation>;
   readonly implementations: ReadonlyArray<Implementation>;
+  /** Of the contract's declaration. */
+  readonly fingerprint: Fingerprint;
 }
 
 export interface ClientEntry extends Location {
@@ -108,6 +125,8 @@ export interface Client {
   readonly calls: ReadonlyArray<Step>;
   /** The implementations the client's code refers to: the ones it wires into its runtime. */
   readonly bindings: ReadonlyArray<string>;
+  /** Of the files with its entries (`Client.runtime`, `Job.worker`…). */
+  readonly fingerprint: Fingerprint;
 }
 
 export interface Job extends Location {
@@ -118,6 +137,7 @@ export interface Job extends Location {
   readonly package: string;
   /** Where the job runs: the `Job.worker` that handles it. */
   readonly handler?: { readonly client: string; readonly steps: ReadonlyArray<Step> };
+  readonly fingerprint: Fingerprint;
 }
 
 export interface Column {
@@ -133,6 +153,7 @@ export interface Column {
   readonly hasDefault: boolean;
   readonly enumValues?: ReadonlyArray<string>;
   readonly references?: { readonly table: string; readonly column: string };
+  readonly fingerprint: Fingerprint;
 }
 
 export interface Table extends Location {
@@ -145,6 +166,7 @@ export interface Table extends Location {
   readonly dialect: "pg" | "mysql" | "sqlite";
   readonly package: string;
   readonly columns: ReadonlyArray<Column>;
+  readonly fingerprint: Fingerprint;
 }
 
 export interface Diagnostic {
@@ -168,4 +190,63 @@ export interface SystemMap {
   /** The source of every workspace type the contracts name. */
   readonly types: ReadonlyArray<TypeSource>;
   readonly diagnostics: ReadonlyArray<Diagnostic>;
+}
+
+// ------------------------------------------------------------------------ comparing versions
+
+/** A commit the map can be compared with. */
+export interface Commit {
+  readonly sha: string;
+  readonly short: string;
+  readonly subject: string;
+  readonly author: string;
+  /** ISO 8601. */
+  readonly date: string;
+  /** Set on the commit where the branch left the default branch. */
+  readonly branchPoint?: boolean;
+}
+
+/** The commits from HEAD back to where the branch left the default branch. */
+export interface CommitList {
+  readonly branch: string;
+  readonly defaultBranch: string;
+  readonly head: string;
+  /** Whether the working tree has uncommitted changes, which compare against HEAD. */
+  readonly dirty: boolean;
+  /** Newest first. */
+  readonly commits: ReadonlyArray<Commit>;
+}
+
+export type Change = "added" | "removed" | "changed";
+
+/** A file that differs between the base commit and the working tree. */
+export interface ChangedFile {
+  /** The path now; for a deleted file, the path it had. */
+  readonly path: string;
+  /** The path at the base, when the file was renamed. */
+  readonly from?: string;
+  readonly change: Change;
+  readonly added: number;
+  readonly removed: number;
+}
+
+/**
+ * What changed between a base commit and the working tree. `changes` holds an entry for each
+ * item that differs, keyed as below; items left out are unchanged.
+ *
+ * - services and types: their id
+ * - a contract's operations, by signature: `<service id>#<operation>`
+ * - implementations: `<service id>@<implementation name>`
+ * - the code of an implementation's operation: `<service id>@<implementation name>#<operation>`
+ * - clients, jobs and tables: their id
+ * - columns: `<table id>.<column name>`
+ *
+ * Calls between boxes are compared by drawing both maps.
+ */
+export interface SystemDiff {
+  readonly base: Commit;
+  /** The map of the base commit, to draw what was removed. */
+  readonly baseMap: SystemMap;
+  readonly changes: Readonly<Record<string, Change>>;
+  readonly files: ReadonlyArray<ChangedFile>;
 }

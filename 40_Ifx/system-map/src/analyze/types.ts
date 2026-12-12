@@ -1,9 +1,11 @@
 import type * as M from "../model";
+import { fingerprint } from "./fingerprint";
 import { is, type Node, type Workspace } from "./ts";
 
 /**
  * The top-level statement that declares a name, if it is one a reader would want to open: a class,
- * interface, type alias, enum or module-level variable. Parameters, properties and locals are not.
+ * interface, type alias, enum, module-level variable, or a static property of a top-level class
+ * (`static layer = …`). Parameters, other properties and locals are not.
  */
 const statementOf = (declaration: Node): Node | undefined => {
   if (
@@ -13,6 +15,10 @@ const statementOf = (declaration: Node): Node | undefined => {
     is.isEnumDeclaration(declaration)
   ) {
     return is.isSourceFile(declaration.parent) ? declaration : undefined;
+  }
+  if (is.isPropertyDeclaration(declaration)) {
+    const owner = declaration.parent;
+    return is.isClassDeclaration(owner) && is.isSourceFile(owner.parent) ? declaration : undefined;
   }
   if (is.isVariableDeclaration(declaration)) {
     const statement = declaration.parent.parent;
@@ -31,6 +37,8 @@ const statementOf = (declaration: Node): Node | undefined => {
  */
 export class TypeSources {
   private readonly types = new Map<string, M.TypeSource | "pending">();
+  /** Declaration key → the type's id, `<file>#<name>`, which stays the same across commits. */
+  private readonly ids = new Map<string, string | undefined>();
 
   /** `framework` is the ifx package: its own types (`Contract`, `Job`…) are plumbing, not links. */
   constructor(
@@ -63,6 +71,13 @@ export class TypeSources {
   register(name: Node, framework = true): string | undefined {
     const resolved = this.workspace.resolve(name);
     if (!resolved) return undefined;
+    const key = resolved.keys[0];
+    if (key && this.ids.has(key)) {
+      const known = this.ids.get(key);
+      const type = known && this.types.get(known);
+      const ifx = type && type !== "pending" && type.package === this.framework;
+      return ifx && !framework ? undefined : known;
+    }
     const statements: Array<Node> = [];
     for (const handle of resolved.declarations) {
       if (!this.workspace.isWorkspaceFile(handle.path)) continue;
@@ -70,11 +85,11 @@ export class TypeSources {
       const statement = declaration && statementOf(declaration);
       if (statement && !statements.includes(statement)) statements.push(statement);
     }
-    const id = resolved.keys[0];
-    if (!id || statements.length === 0) return undefined;
-    if (this.types.has(id)) return id;
+    if (!key || statements.length === 0) return undefined;
     const owner = this.workspace.packageOf(statements[0]?.getSourceFile().fileName ?? "")?.name;
     if (!framework && owner === this.framework) return undefined;
+    const id = `${this.workspace.relative(statements[0]?.getSourceFile().fileName ?? "")}#${resolved.name}`;
+    this.ids.set(key, id);
 
     this.types.set(id, "pending");
     statements.sort((a, b) =>
@@ -106,8 +121,15 @@ export class TypeSources {
       line: first.line,
       declarations,
       references,
+      fingerprint: fingerprint(...declarations.map((each) => each.source)),
     });
     return id;
+  }
+
+  /** Marks a registered source as a contract or an implementation rather than a data type. */
+  mark(id: string, role: NonNullable<M.TypeSource["role"]>) {
+    const type = this.types.get(id);
+    if (type && type !== "pending") this.types.set(id, { ...type, role });
   }
 
   all(): Array<M.TypeSource> {
