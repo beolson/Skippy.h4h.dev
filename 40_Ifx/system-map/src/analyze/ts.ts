@@ -31,7 +31,7 @@ export interface PackageInfo {
 }
 
 // `__fixtures__` holds test workspaces, which must not show up in a real one.
-const skippedFolders = new Set([
+export const skippedFolders = new Set([
   "node_modules",
   "dist",
   ".output",

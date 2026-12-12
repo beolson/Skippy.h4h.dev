@@ -1,3 +1,4 @@
+import { fingerprint } from "./fingerprint";
 import type * as M from "../model";
 import { is, type Node, type Workspace } from "./ts";
 
@@ -82,6 +83,7 @@ export const parseTable = (
       package: packageName,
       ...workspace.locate(declaration.name),
       columns,
+      fingerprint: fingerprint(declaration.getText()),
     },
     references,
   };
@@ -167,6 +169,7 @@ export const parseColumn = (
     unique: has("unique"),
     hasDefault: modifiers.some((each) => /^(\$?default|\$onUpdate|generated)/i.test(each.name)),
     ...(enumValues ? { enumValues } : {}),
+    fingerprint: fingerprint(property, initializer.getText()),
   };
   return reference ? { column, reference } : { column };
 };

@@ -10,7 +10,7 @@ import {
   type NodeProps,
   Position,
 } from "@xyflow/react";
-import type { Table } from "@h4hkit/system-map/model";
+import type { Change, Table } from "@h4hkit/system-map/model";
 import { type BoxKind, stereotype } from "./graph";
 import { boxHeight, boxWidth } from "./layout";
 
@@ -19,15 +19,23 @@ export type BoxData = {
   title: string;
   dimmed: boolean;
   selected: boolean;
+  change?: Change | undefined;
 };
 export type BoxNode = Node<BoxData, "box">;
-export type TableNodeData = { table: Table; dimmed: boolean };
+export type TableNodeData = {
+  table: Table;
+  dimmed: boolean;
+  change?: Change | undefined;
+  /** Column name → its change. */
+  columns?: ReadonlyMap<string, Change>;
+};
 export type TableNode = Node<TableNodeData, "table">;
 export type CallEdgeData = {
   queued: boolean;
   labels: ReadonlyArray<string>;
   dimmed: boolean;
   around: boolean;
+  change?: Change | undefined;
 };
 export type CallEdge = Edge<CallEdgeData, "call">;
 
@@ -62,8 +70,43 @@ const Handles = () => (
   </>
 );
 
-const className = (base: string, data: { dimmed: boolean; selected?: boolean }) =>
-  [base, data.dimmed ? "dimmed" : "", data.selected ? "selected" : ""].filter(Boolean).join(" ");
+const className = (
+  base: string,
+  data: { dimmed: boolean; selected?: boolean; change?: Change | undefined },
+) =>
+  [
+    base,
+    data.dimmed ? "dimmed" : "",
+    data.selected ? "selected" : "",
+    data.change ? `change-${data.change}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+const changeSymbol: Record<Change, string> = { added: "+", changed: "•", removed: "−" };
+const changeTitle: Record<Change, string> = {
+  added: "Added since the base commit",
+  changed: "Changed since the base commit",
+  removed: "Removed since the base commit",
+};
+
+/** A marker for what changed since the base commit: + added, • changed, − removed. */
+export const ChangeBadge = ({
+  change,
+  corner = false,
+}: {
+  change: Change | undefined;
+  corner?: boolean;
+}) =>
+  change ? (
+    <span
+      className={`change-badge ${change}${corner ? " corner" : ""}`}
+      title={changeTitle[change]}
+      aria-label={changeTitle[change]}
+    >
+      {changeSymbol[change]}
+    </span>
+  ) : null;
 
 /** A stereotyped box: «Manager» over its name, colored by kind. */
 export const BoxView = ({ data }: NodeProps<BoxNode>) => {
@@ -105,6 +148,7 @@ export const BoxView = ({ data }: NodeProps<BoxNode>) => {
           <span className="stereotype">«{stereotype.resource}»</span>
           <span className="title plain">{data.title}</span>
         </div>
+        <ChangeBadge change={data.change} corner />
         <Handles />
       </div>
     );
@@ -116,6 +160,7 @@ export const BoxView = ({ data }: NodeProps<BoxNode>) => {
     >
       <span className="stereotype">«{stereotype[data.kind]}»</span>
       <span className="title">{data.title}</span>
+      <ChangeBadge change={data.change} corner />
       <Handles />
     </div>
   );
@@ -128,11 +173,19 @@ export const TableView = ({ data }: NodeProps<TableNode>) => (
       <span className="stereotype">«Table»</span>
       <span className="title">{data.table.name}</span>
       <span className="owner">{data.table.package}</span>
+      <ChangeBadge change={data.change} corner />
     </div>
     <ul>
       {data.table.columns.map((column) => (
-        <li key={column.name}>
-          <span className="column-name">{column.name}</span>
+        <li
+          key={column.name}
+          className={
+            data.columns?.get(column.name) ? `change-${data.columns.get(column.name)}` : ""
+          }
+        >
+          <span className="column-name">
+            <ChangeBadge change={data.columns?.get(column.name)} /> {column.name}
+          </span>
           <span className="column-type">
             {column.type}
             {column.enumValues ? ` (${column.enumValues.join(" | ")})` : ""}
@@ -192,7 +245,11 @@ export const CallEdgeView = ({
         id={id}
         path={path}
         markerEnd={markerEnd}
-        className={[data?.queued ? "queued" : "direct", data?.dimmed ? "dimmed" : ""].join(" ")}
+        className={[
+          data?.queued ? "queued" : "direct",
+          data?.dimmed ? "dimmed" : "",
+          data?.change ? `change-${data.change}` : "",
+        ].join(" ")}
       />
       {labels.length > 0 && (
         <EdgeLabelRenderer>

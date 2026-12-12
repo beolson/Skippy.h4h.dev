@@ -10,13 +10,13 @@ It is exempt from the [service taxonomy](system-taxonomy.md#development-tools): 
 
 ## Commands
 
-| Command                                                                | Does                                                             |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `just map`                                                             | Builds the tool and serves the diagrams on http://127.0.0.1:4310 |
-| `just map-json [out]`                                                  | Builds the tool and writes the map as JSON (`system-map.json`)   |
-| `system-map check [--root <dir>] [--ifx <pkg>]`                        | Fails if the code breaks [a rule](#rules); `just check` runs it  |
-| `system-map json --out <file> [--root <dir>] [--ifx <pkg>]`            | Writes the map as JSON                                           |
-| `system-map serve [--port 4310] [--root <dir>] [--ifx <pkg>] [--open]` | Serves the diagrams; **Refresh** in the page re-reads the code   |
+| Command                                                                | Does                                                                                                                      |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `just map`                                                             | Builds the tool and serves the diagrams on http://127.0.0.1:4310                                                          |
+| `just map-json [out]`                                                  | Builds the tool and writes the map as JSON (`system-map.json`)                                                            |
+| `system-map check [--root <dir>] [--ifx <pkg>]`                        | Fails if the code breaks [a rule](#rules); `just check` runs it                                                           |
+| `system-map json --out <file> [--root <dir>] [--ifx <pkg>]`            | Writes the map as JSON                                                                                                    |
+| `system-map serve [--port 4310] [--root <dir>] [--ifx <pkg>] [--open]` | Serves the diagrams; **Refresh** re-reads the code, and **Compare with** [compares it with a commit](#comparing-versions) |
 
 `--root` defaults to the current folder. `--ifx` names the package that defines the service framework (default `@h4hkit/service-ifx`).
 
@@ -30,6 +30,25 @@ Diagrams follow IDesign conventions: «Client» green, «Manager» yellow, «Eng
 - **Schema**: each table with its columns, keys, defaults and enums, and foreign keys between tables.
 
 **Open JSON…** loads a file written by `system-map json`.
+
+## Comparing versions
+
+In a git repository, **Compare with** in the header lists the commits to compare the code with: from HEAD (which shows uncommitted changes) back to where the branch left the default branch. On the default branch itself, it lists the latest 30 commits. The other side of the comparison is always the working tree, uncommitted edits included, as with `git diff <commit>`.
+
+Picking a commit marks what changed since then: **+** added, **•** changed, **−** removed.
+
+- **Boxes**: services, clients and tables. Removed boxes are drawn faded and struck through, from the old version.
+- **Calls**: new calls are green; calls that are gone are dashed red.
+- **Details**: each contract operation, implementation and column has its own marker, and **Changed files** lists the files behind the item. A file opens as a unified diff, as `git diff` shows it. The use-case panel marks steps in changed files.
+- **Changes** lists everything that changed, and every changed file.
+
+How it works: `git archive` extracts the commit into a temporary folder, without touching `.git`. That copy is analyzed with today's dependencies, linked in by package name. The two maps are then compared by id. Each item carries a fingerprint of its code, its whitespace aside, so an edit inside an operation counts even when its calls stay the same. An operation's fingerprint includes the same-package helpers it follows.
+
+Limits:
+
+- Files git ignores, such as generated route trees, are not in the commit's copy.
+- A package that no longer exists has no dependencies to link, so it analyzes with diagnostics. The **Changes** panel says so.
+- Snapshots are deleted when the server stops.
 
 ## Rules
 
@@ -55,4 +74,4 @@ What it can't see is reported under **diagnostics**. It does not follow calls ma
 
 `vp -C 40_Ifx/system-map run build` builds the UI (`40_Ifx/system-map-ui`) and the CLI, and copies the UI into `dist/ui`. The package's `bin` is `system-map` → `dist/cli.mjs`; everything except `typescript` (which ships its native compiler) is bundled. Both packages are `private` until we publish.
 
-The JSON format is defined in `src/model.ts` (`schemaVersion: 2`). `types` holds the source of every workspace type a contract names; types from dependencies, and the framework's own, are left out.
+The JSON format is defined in `src/model.ts` (`schemaVersion: 3`). `types` holds the source of every workspace type a contract names; types from dependencies, and the framework's own, are left out.

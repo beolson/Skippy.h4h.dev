@@ -9,6 +9,7 @@ import { Command, Flag } from "effect/cli";
 import { analyze, defaultIfx } from "./analyze/index";
 import type { SystemMap } from "./model";
 import { startServer } from "./server";
+import { Versions } from "./versions";
 
 const root = Flag.Directory("root", { mustExist: true }).pipe(
   Flag.withDescription("The workspace to analyze."),
@@ -110,8 +111,12 @@ const serve = Command.make(
         return map;
       };
       const uiDir = fileURLToPath(new URL("./ui/", import.meta.url));
+      const versions = yield* Effect.acquireRelease(
+        Effect.sync(() => Versions.at(resolve(root), ifx, () => map)),
+        (versions) => Effect.sync(() => versions?.close()),
+      );
       yield* Effect.acquireRelease(
-        Effect.promise(() => startServer({ port, host: "127.0.0.1", uiDir, getMap })),
+        Effect.promise(() => startServer({ port, host: "127.0.0.1", uiDir, getMap, versions })),
         (server) => Effect.sync(() => server.close()),
       );
       const url = `http://127.0.0.1:${port}`;

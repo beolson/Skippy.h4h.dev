@@ -1,5 +1,7 @@
-import type { SystemMap, TypeReference } from "@h4hkit/system-map/model";
-import { Fragment, useEffect } from "react";
+import type { Change, SystemMap, TypeReference } from "@h4hkit/system-map/model";
+import { Fragment } from "react";
+import { Modal } from "./modal";
+import { ChangeBadge } from "./nodes";
 
 /**
  * Text with the names in `references` turned into links that open those types' source. Maps from
@@ -38,73 +40,72 @@ export const Linked = ({
 
 /**
  * The source of a workspace type. Names inside it that are workspace types open in turn; Back
- * returns along the way you came.
+ * returns along the way you came. When comparing, a changed type can show its file's diff.
  */
 export const SourceModal = ({
   map,
   trail,
+  change,
   onOpen,
   onBack,
+  onDiff,
   onClose,
 }: {
   map: SystemMap;
   /** The types opened, the last one shown. */
   trail: ReadonlyArray<string>;
+  /** What changed in the type shown, when comparing. */
+  change?: Change | undefined;
   onOpen: (type: string) => void;
   onBack: () => void;
+  /** Shows the diff of a file. */
+  onDiff?: ((file: string) => void) | undefined;
   onClose: () => void;
 }) => {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const type = map.types?.find((each) => each.id === trail[trail.length - 1]);
   const previous = map.types?.find((each) => each.id === trail[trail.length - 2]);
   return (
-    <div className="modal-backdrop" onClick={onClose} role="presentation">
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={type ? `Source of ${type.name}` : "Source"}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="modal-head">
-          {previous && (
-            <button type="button" onClick={onBack} title={`Back to ${previous.name}`}>
-              ← {previous.name}
-            </button>
-          )}
-          <div className="modal-title">
-            <h2>{type?.name ?? "Unknown type"}</h2>
-            {type && <span className="muted">{type.package}</span>}
-          </div>
-          <button type="button" className="close" onClick={onClose} aria-label="Close">
-            ×
+    <Modal
+      title={
+        <>
+          {type?.name ?? "Unknown type"} <ChangeBadge change={change} />
+        </>
+      }
+      subtitle={type?.package}
+      label={type ? `Source of ${type.name}` : "Source"}
+      onClose={onClose}
+      actions={
+        previous && (
+          <button type="button" onClick={onBack} title={`Back to ${previous.name}`}>
+            ← {previous.name}
           </button>
-        </div>
-        {type?.declarations.map((declaration) => (
-          <div key={`${declaration.file}:${declaration.line}`} className="source">
-            <div className="where">
+        )
+      }
+    >
+      {type?.declarations.map((declaration) => (
+        <div key={`${declaration.file}:${declaration.line}`} className="source">
+          <div className="section-title">
+            <span className="where">
               {declaration.file}:{declaration.line}
-            </div>
-            <pre>
-              {declaration.source.split("\n").map((line, index) => (
-                <div key={index} className="source-line">
-                  <span className="line-number">{declaration.line + index}</span>
-                  <code>
-                    <Linked text={line} references={type.references} onOpen={onOpen} />
-                  </code>
-                </div>
-              ))}
-            </pre>
+            </span>
+            {change === "changed" && onDiff && (
+              <button type="button" className="link" onClick={() => onDiff(declaration.file)}>
+                Show diff
+              </button>
+            )}
           </div>
-        ))}
-      </div>
-    </div>
+          <pre>
+            {declaration.source.split("\n").map((line, index) => (
+              <div key={index} className="source-line">
+                <span className="line-number">{declaration.line + index}</span>
+                <code>
+                  <Linked text={line} references={type.references} onOpen={onOpen} />
+                </code>
+              </div>
+            ))}
+          </pre>
+        </div>
+      ))}
+    </Modal>
   );
 };
