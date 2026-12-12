@@ -120,6 +120,25 @@ const isDeclarationName = (node: Node) => {
   );
 };
 
+/**
+ * The initializer of the `const` or `let` named `name` that `node` sees: in the nearest enclosing
+ * block, function body or file that declares it.
+ */
+const localInitializer = (node: Node, name: string): Node | undefined => {
+  for (let scope: Node | undefined = node.parent; scope; scope = scope.parent) {
+    if (!is.isBlock(scope) && !is.isSourceFile(scope)) continue;
+    for (const statement of scope.statements) {
+      if (!is.isVariableStatement(statement)) continue;
+      for (const declaration of statement.declarationList.declarations) {
+        if (is.isIdentifier(declaration.name) && declaration.name.text === name) {
+          return declaration.initializer;
+        }
+      }
+    }
+  }
+  return undefined;
+};
+
 class Analyzer {
   private readonly services = new Map<string, ServiceBuilder>();
   /** A contract class's declaration key → its service. */
@@ -421,13 +440,43 @@ class Analyzer {
   private readonly pendingReferences: Array<PendingReference> = [];
 
   /** Turns each `.references(() => other.column)` into the other table's id and SQL column name. */
+  /**
+   * Another access's table, declared only so foreign keys can refer to it: in that access's schema,
+   * with nothing but its primary key. Its package doesn't own it, so it isn't a table of the map;
+   * a foreign key to it is one to the real table, which another package declares in full.
+   */
+  private referenceTables(): Map<string, M.Table> {
+    const all = [...this.tables.values()];
+    const stubs = new Map<string, M.Table>();
+    for (const table of all) {
+      if (table.schema === "" || table.schema === "public") continue;
+      if (table.columns.length !== 1 || !table.columns[0]?.primaryKey) continue;
+      const real = all.find(
+        (other) =>
+          other.package !== table.package &&
+          other.dialect === table.dialect &&
+          other.schema === table.schema &&
+          other.name === table.name &&
+          other.columns.length > 1,
+      );
+      if (real) stubs.set(table.id, real);
+    }
+    return stubs;
+  }
+
   private resolveForeignKeys(): Array<M.Table> {
-    const byId = new Map([...this.tables.values()].map((table) => [table.id, table]));
+    const stubs = this.referenceTables();
+    const byId = new Map(
+      [...this.tables.values()]
+        .filter((table) => !stubs.has(table.id))
+        .map((table) => [table.id, table]),
+    );
     for (const reference of this.pendingReferences) {
       const source = byId.get(reference.table);
-      const target = reference.targetTableKey
+      const declared = reference.targetTableKey
         ? this.tables.get(reference.targetTableKey)
         : undefined;
+      const target = declared ? (stubs.get(declared.id) ?? declared) : undefined;
       if (!source) continue;
       if (!target) {
         this.diagnostics.push({
@@ -438,9 +487,14 @@ class Analyzer {
         });
         continue;
       }
-      const targetColumn = target.columns.find(
+      // Through a reference table, match the column by its SQL name: the property may differ.
+      const declaredColumn = declared?.columns.find(
         (column) => column.property === reference.targetProperty,
       );
+      const targetColumn =
+        target === declared
+          ? declaredColumn
+          : target.columns.find((column) => column.name === declaredColumn?.name);
       const columns = source.columns.map((column) =>
         column.name === reference.column
           ? {
@@ -497,7 +551,16 @@ class Analyzer {
         : undefined;
       scopes = make ? this.operationScopes(make, operationNames) : new Map();
       if (body) {
-        for (const operation of operationNames)
+        // The body is part of the operations that run the workflow, through `make`'s handle. When
+        // none can be told apart, of every operation.
+        const handle = make && this.firstParameterName(unwrap(make));
+        const runs = (operation: string) =>
+          handle !== undefined &&
+          (scopes.get(operation) ?? []).some((scope) =>
+            new RegExp(`\\b${handle}\\s*\\.`).test(scope.getText()),
+          );
+        const running = operationNames.filter(runs);
+        for (const operation of running.length > 0 ? running : operationNames)
           scopes.set(operation, [...(scopes.get(operation) ?? []), body]);
       }
     }
@@ -573,6 +636,13 @@ class Analyzer {
       : undefined;
   }
 
+  /** The name of a function's first parameter, when it is a plain identifier. */
+  private firstParameterName(node: Node): string | undefined {
+    if (!is.isArrowFunction(node) && !is.isFunctionExpression(node)) return undefined;
+    const parameter = node.parameters[0];
+    return parameter && is.isIdentifier(parameter.name) ? parameter.name.text : undefined;
+  }
+
   private property(object: Node, name: string): Node | undefined {
     if (!is.isObjectLiteralExpression(object)) return undefined;
     for (const property of object.properties) {
@@ -603,6 +673,16 @@ class Analyzer {
       if (is.isObjectLiteralExpression(target)) candidates.push(target);
       this.walk(target, (child) => {
         if (is.isObjectLiteralExpression(child)) candidates.push(child);
+        // `make(db, options)`: a factory in the workspace that builds the service.
+        if (is.isCallExpression(child) && depth < 2) {
+          const callee = unwrap(child.expression);
+          const declaration = is.isIdentifier(callee)
+            ? this.workspace.resolve(callee)?.declarations[0]
+            : undefined;
+          if (declaration && this.workspace.isWorkspaceFile(declaration.path)) {
+            search(callee, depth + 1);
+          }
+        }
       });
     };
     search(definition, 0);
@@ -628,7 +708,11 @@ class Analyzer {
       if (!name || !operations.includes(name)) continue;
       if (is.isPropertyAssignment(property)) scopes.set(name, [property.initializer]);
       else if (is.isMethodDeclaration(property)) scopes.set(name, [property]);
-      else if (is.isShorthandPropertyAssignment(property)) scopes.set(name, [property.name]);
+      else if (is.isShorthandPropertyAssignment(property)) {
+        // `{ start }`: the operation is the local `const start = …` it names.
+        const local = localInitializer(property, name);
+        scopes.set(name, [local ?? property.name]);
+      }
     }
     return scopes;
   }

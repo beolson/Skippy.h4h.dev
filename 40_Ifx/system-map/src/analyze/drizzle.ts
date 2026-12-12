@@ -109,7 +109,19 @@ export const parseTable = (
   const id = `${packageName}/${name}`;
   const columns: Array<M.Column> = [];
   const references: Array<PendingReference> = [];
-  for (const property of columnsNode.properties) {
+  // `...audit`: columns shared through a constant are the table's own.
+  const properties = columnsNode.properties.flatMap((property): Array<Node> => {
+    if (!is.isSpreadAssignment(property)) return [property];
+    const target = unwrap(property.expression);
+    const declaration = is.isIdentifier(target)
+      ? workspace.resolve(target)?.declarations[0]
+      : undefined;
+    const node = declaration && workspace.nodeOf(declaration);
+    const shared =
+      node && is.isVariableDeclaration(node) && node.initializer && unwrap(node.initializer);
+    return shared && is.isObjectLiteralExpression(shared) ? [...shared.properties] : [];
+  });
+  for (const property of properties) {
     if (!is.isPropertyAssignment(property)) continue;
     const parsed = parseColumn(
       workspace,

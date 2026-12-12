@@ -11,8 +11,10 @@
   },
   "dependencies": {
     "@h4hkit/service-ifx": "workspace:*",
+    "@h4hkit/skippy-calendar-access-contract": "workspace:*",
     "@h4hkit/skippy-queue-utility-contract": "workspace:*",
     "@h4hkit/skippy-startup-manager-contract": "workspace:*",
+    "@h4hkit/skippy-user-access-contract": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

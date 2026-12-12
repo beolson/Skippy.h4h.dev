@@ -1,15 +1,220 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Button } from "@h4hkit/skippy-ui/components/button";
+import type { CalendarEvent } from "@h4hkit/skippy-calendar-manager-contract";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { EventEditor } from "@/components/event-editor";
+import { Header } from "@/components/header";
+import { MemberPicker } from "@/components/member-picker";
+import { hasMember, useSession } from "@/lib/session";
+import { addDays, dayKey, onDay, parseDay, startOfWeek, timeLabel } from "@/lib/time";
+import { decode } from "@/lib/wire";
+import { EventsView, getEvents, getSession } from "@/server/functions";
 
-export const Route = createFileRoute("/")({ component: Home });
+type Search = { week?: string; members?: string; deleted?: boolean };
+
+export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    ...(typeof search.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.week)
+      ? { week: search.week }
+      : {}),
+    ...(typeof search.members === "string" && search.members !== ""
+      ? { members: search.members }
+      : {}),
+    ...(search.deleted === true ? { deleted: true } : {}),
+  }),
+  loaderDeps: ({ search }) => search,
+  loader: async ({ deps }) => {
+    const session = await getSession();
+    if (!hasMember(session)) return { session, events: [] as unknown };
+    const week = deps.week ? parseDay(deps.week) : startOfWeek(new Date());
+    // A day either side, for all-day events and zones far from UTC; each day filters its own.
+    const events: unknown = await getEvents({
+      data: {
+        from: addDays(week, -1).toISOString(),
+        to: addDays(week, 8).toISOString(),
+        ...(deps.members ? { memberIds: deps.members.split(",").map(Number) } : {}),
+        ...(deps.deleted ? { deleted: true } : {}),
+      },
+    });
+    return { session, events };
+  },
+  component: Home,
+});
+
+const providerMark = { local: "", google: "Google", apple: "iCloud" } as const;
 
 function Home() {
+  const data = Route.useLoaderData();
+  const session = useSession(data.session);
+  const events: ReadonlyArray<CalendarEvent> = useMemo(
+    () => decode(EventsView, data.events),
+    [data.events],
+  );
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const router = useRouter();
+  const [editing, setEditing] = useState<{ eventId?: number; day: string }>();
+
+  const member = session.member;
+  if (!member) return <MemberPicker members={session.members} />;
+
+  const week = search.week ? parseDay(search.week) : startOfWeek(new Date());
+  const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
+  const today = dayKey(new Date());
+  const filter = search.members ? search.members.split(",").map(Number) : [];
+  const nameOf = (id: number) => session.members.find((m) => m.id === id)?.displayName ?? "?";
+
+  const go = (to: Search) => navigate({ search: (prev) => ({ ...prev, ...to }) });
+  const toggleFilter = (id: number) => {
+    const next = filter.includes(id) ? filter.filter((m) => m !== id) : [...filter, id];
+    void navigate({
+      search: (prev) => {
+        const { members: _, ...rest } = prev;
+        return next.length > 0 ? { ...rest, members: next.join(",") } : rest;
+      },
+    });
+  };
+
+  const sorted = (day: Date) =>
+    events
+      .filter((event) => onDay(event, day))
+      .sort((a, b) =>
+        a.allDay !== b.allDay
+          ? a.allDay
+            ? -1
+            : 1
+          : a.start.epochMilliseconds - b.start.epochMilliseconds,
+      );
+
   return (
-    <main className="flex min-h-svh flex-col items-start gap-4 p-6">
-      <h1 className="text-2xl font-medium">Skippy</h1>
-      <p className="text-muted-foreground">Nothing here yet.</p>
-      <Link to="/prototypes" className="underline">
-        Layout prototypes
-      </Link>
-    </main>
+    <div className="min-h-svh">
+      <Header member={member} />
+      <main className="grid gap-4 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => go({ week: dayKey(addDays(week, -7)) })}
+          >
+            ← Week
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => go({ week: dayKey(startOfWeek(new Date())) })}
+          >
+            This week
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => go({ week: dayKey(addDays(week, 7)) })}
+          >
+            Week →
+          </Button>
+          <h1 className="text-lg font-semibold">
+            {week.toLocaleDateString(undefined, { month: "long", day: "numeric" })} –{" "}
+            {addDays(week, 6).toLocaleDateString(undefined, {
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </h1>
+          <Button
+            className="ml-auto"
+            onClick={() =>
+              setEditing({
+                day: today >= dayKey(week) && today <= dayKey(days[6]!) ? today : dayKey(week),
+              })
+            }
+          >
+            New event
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="Show events for">
+          <span className="text-muted-foreground">Showing:</span>
+          <Button
+            variant={filter.length === 0 ? "secondary" : "ghost"}
+            size="xs"
+            onClick={() => go({ members: undefined })}
+          >
+            Everyone
+          </Button>
+          {session.members.map((m) => (
+            <Button
+              key={m.id}
+              variant={filter.includes(m.id) ? "secondary" : "ghost"}
+              size="xs"
+              onClick={() => toggleFilter(m.id)}
+            >
+              {m.displayName}
+            </Button>
+          ))}
+          <label className="ml-2 flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={search.deleted === true}
+              onChange={(e) => go({ deleted: e.target.checked ? true : undefined })}
+            />
+            Show deleted
+          </label>
+        </div>
+        <div className="grid gap-2 md:grid-cols-7">
+          {days.map((day) => {
+            const key = dayKey(day);
+            return (
+              <section
+                key={key}
+                aria-label={key}
+                className={`flex min-h-40 flex-col gap-1 rounded-lg border p-2 ${key === today ? "border-primary" : ""}`}
+              >
+                <button
+                  type="button"
+                  className="text-left text-sm font-medium"
+                  onClick={() => setEditing({ day: key })}
+                  title="Add an event this day"
+                >
+                  {day.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}
+                </button>
+                {sorted(day).map((event) => (
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={() => setEditing({ eventId: event.id, day: key })}
+                    className={`rounded-md px-2 py-1 text-left text-xs ${event.allDay ? "bg-primary/15" : "bg-muted"} ${event.deleted ? "line-through opacity-60" : ""}`}
+                  >
+                    <div className="font-medium">
+                      {!event.allDay && (
+                        <span className="text-muted-foreground">{timeLabel(event.start)} </span>
+                      )}
+                      {event.title}
+                      {providerMark[event.provider] && (
+                        <span className="ml-1 text-muted-foreground">
+                          ({providerMark[event.provider]})
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-muted-foreground">
+                      {event.members.map(nameOf).join(", ")}
+                    </div>
+                  </button>
+                ))}
+              </section>
+            );
+          })}
+        </div>
+      </main>
+      {editing && (
+        <EventEditor
+          key={`${editing.eventId ?? "new"}-${editing.day}`}
+          {...(editing.eventId === undefined ? {} : { eventId: editing.eventId })}
+          day={editing.day}
+          me={member}
+          members={session.members}
+          onClose={() => setEditing(undefined)}
+          onChanged={() => router.invalidate()}
+        />
+      )}
+    </div>
   );
 }

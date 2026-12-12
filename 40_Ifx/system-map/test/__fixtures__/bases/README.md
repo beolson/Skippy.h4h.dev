@@ -8,3 +8,10 @@ constructor, and `feed-access-atom`, which inherits the base's constructor.
 The base package also exports a helper function, which the export rule must report.
 
 It is analyzed, never run. Its packages are pnpm workspace members only so their imports resolve.
+
+`http-utility-fetch` implements `HttpUtility` twice, in the shapes the analyzer must follow to find
+an operation's code: a shorthand property naming a local constant, and a factory function.
+
+`feed-access-plain` implements `FeedAccess` twice, without a base class, in the shapes the analyzer
+must follow to find an operation's code: shorthand properties naming local constants, and a
+factory function.

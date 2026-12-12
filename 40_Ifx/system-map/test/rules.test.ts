@@ -25,12 +25,20 @@ test("a ResourceAccess keeps its tables in one schema, named after it", () => {
   const { diagnostics, schema } = analyze({
     root: fileURLToPath(new URL("./__fixtures__/schema-rule", import.meta.url)),
   });
+  // The reference to person.people is not a table of NoteAccess's package; its key leads to the
+  // real one.
   expect(schema.tables.map((table) => `${table.schema}.${table.name}`)).toEqual([
     "loose.strays",
+    "person.people",
     "public.drafts",
     "note.notes",
     "other.tags",
   ]);
+  const notes = schema.tables.find((table) => table.name === "notes");
+  expect(notes?.columns.find((column) => column.name === "author_id")?.references).toEqual({
+    table: "fixture-person-access/people",
+    column: "id",
+  });
   const broken = diagnostics.filter((each) => each.rule === schemaRule);
   expect(broken.map((each) => each.message)).toEqual([
     "fixture-loose-tables: table strays is not in a ResourceAccess package. A table belongs to the ResourceAccess that owns it.",

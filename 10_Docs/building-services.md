@@ -15,17 +15,24 @@ The examples use the **welcome sample**: `WelcomeManager` welcomes someone now o
 
 ## The packages today
 
-The project starts with only the infrastructure every system needs:
+The infrastructure every system needs, and the shared household calendar (designed in [designs/calendar.design.json](designs/calendar.design.json)):
 
-| Package                                   | What it is                                                                         |
-| ----------------------------------------- | ---------------------------------------------------------------------------------- |
-| `10-skippy-startup-manager-contract`, `…` | `StartupManager`: the startup steps, run by `skippy startup` before the apps start |
-| `40-skippy-database-utility-contract`     | `DatabaseUtility`: the Postgres database, through Drizzle                          |
-| `40-skippy-database-utility-postgres`     | `DatabaseUtilityPostgres`: opens the app's connection pool from `DB_URI`           |
-| `40-skippy-queue-utility-contract`        | `QueueUtility`: durable queues, which jobs run on                                  |
-| `40-skippy-queue-utility-postgres`        | `QueueUtilityPostgres`: the queues in Postgres                                     |
+| Package                                       | What it is                                                                         |
+| --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `10-skippy-startup-manager-contract`, `…`     | `StartupManager`: the startup steps, run by `skippy startup` before the apps start |
+| `10-skippy-account-manager-contract`, `…`     | `AccountManager`: members, and the Google and iCloud accounts they link            |
+| `10-skippy-calendar-manager-contract`, `…`    | `CalendarManager`: which calendars sync, and the shared calendar's events          |
+| `10-skippy-integration-manager-contract`, `…` | `IntegrationManager`: the durable `sync` workflow, the sweep, account removal      |
+| `30-skippy-user-access-contract`, `-postgres` | `UserAccess`: members and accounts in `user.*`; credentials encrypted; OAuth       |
+| `30-skippy-calendar-access-contract`          | `CalendarAccess`: calendars, schedules, events and the sync's landing tables       |
+| `30-skippy-calendar-access-base`              | `CalendarAccessBase`: everything but the provider: `calendar.*`, the sync rules    |
+| `30-skippy-calendar-access-google`, `-apple`  | The providers: Google's REST API and iCloud's CalDAV                               |
+| `40-skippy-database-utility-contract`         | `DatabaseUtility`: the Postgres database, through Drizzle                          |
+| `40-skippy-database-utility-postgres`         | `DatabaseUtilityPostgres`: opens the app's connection pool from `DB_URI`           |
+| `40-skippy-queue-utility-contract`            | `QueueUtility`: durable queues, which jobs run on                                  |
+| `40-skippy-queue-utility-postgres`            | `QueueUtilityPostgres`: the queues in Postgres                                     |
 
-The apps are shells, ready for managers: `skippy-web` has a home page and an empty runtime (`src/server/runtime.ts`), `skippy-worker` runs no jobs yet (`src/worker.ts`), and `skippy-cli` runs `StartupManager`.
+`skippy-web` calls `AccountManager` and `CalendarManager` from its server functions (`src/server/functions.ts`), `skippy-worker` runs IntegrationManager's jobs, workflow and sweep (`src/worker.ts`), and `skippy-cli` runs `StartupManager`. [SystemSetup.md](../SystemSetup.md) lists the secrets they need.
 
 ## A new package
 
@@ -260,6 +267,34 @@ export const CalendarAccessGoogle = ResourceAccess.layer(
 - Dependencies reach the class only through its constructor, from the layer. The compiler checks the layer's build effect, so the layer rules hold: a contract method can't require a service, so a class can't take one any other way.
 - `Base` binds every method to the instance, so `const { pull } = yield* CalendarAccess` keeps working.
 - `system-map` follows `this.x` to the subclass's member and `super.x` to the base's, and a constructor parameter to the argument the layer passes, so each subclass's call chains include the base's code.
+
+### Choosing an implementation per call: Strategy
+
+An app usually picks one implementation of a contract. When the caller must pick one per call, such as the CalendarAccess for an account's provider, the app provides a **strategy** instead: every implementation, built once, keyed by name, with one of them as the default.
+
+```ts
+// In the app: each implementation once, and the default for operations they all share.
+const Calendar = Strategy.layer(
+  CalendarAccess,
+  { google: CalendarAccessGoogle, apple: CalendarAccessApple },
+  { default: "google" },
+);
+```
+
+A service that needs one asks for `Strategy.of(contract)`, and provides the chosen implementation to the call; anything that doesn't care uses the contract as usual and gets the default:
+
+```ts
+const calendar = yield * CalendarAccess; // the default
+const providers = yield * Strategy.of(CalendarAccess);
+yield *
+  CalendarAccess.use((access) => access.discover(request)).pipe(
+    Effect.provide(providers.select(account.provider)),
+  );
+```
+
+- The strategy is held to the layer rules of its contract's kind: a manager may depend on a strategy of ResourceAccess, an engine may not.
+- `select` with a key the strategy doesn't have is a defect.
+- It is built on Effect's `LayerMap`: each implementation is built once, on first use, and kept.
 
 ## Tests
 
@@ -602,6 +637,24 @@ export const DeliveryManagerWorkflow = Manager.workflow(DeliveryManager, {
   make: (handle) => ({ deliver: (messageId) => handle.execute({ messageId }) }),
 });
 ```
+
+`make` may also be an effect, when operations beside the workflow need dependencies. IntegrationManager's `sweep` claims the due accounts, then starts the workflow for each:
+
+```ts
+make: (handle) =>
+  Effect.gen(function* () {
+    const calendar = yield* CalendarAccess;
+    return {
+      sync: (request) => handle.execute(request),
+      sweep: (tick) =>
+        Effect.flatMap(calendar.claimDue(tick, 100), (due) =>
+          Effect.forEach(due, (each) => handle.start({ accountId: each.accountId, … })),
+        ),
+    };
+  }),
+```
+
+Its dependencies are checked by the manager rules too. `system-map` draws the workflow's body under the operations that use `handle`.
 
 Workflow managers run in the worker, which provides the workflow engine. Test one with `WorkflowEngine.layerMemory`, and `TestClock` to step past durable sleeps:
 

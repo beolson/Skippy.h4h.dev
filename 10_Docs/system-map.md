@@ -138,7 +138,7 @@ How a design is applied to the code:
 `system-map check` reports the rules the compiler can't enforce, because they need every package at once:
 
 - **`service-package-exports`**: a service package exports only its service. A contract package's entry exports the contract and the types, `Schema`s, errors and jobs in its signatures (plus an optional `./testing` export); an implementation package's entry exports its implementations; a base package's entry exports its base class. Functions, other constants, `export *` and default exports are reported. See [what a service package exports](system-taxonomy.md#what-a-service-package-exports).
-- **`resource-access-schema`**: a ResourceAccess keeps its Postgres tables in one schema, named after its prefix (`CalendarAccess` → `calendar`). A table in `public` (a plain `pgTable`), in another schema, or in a package that implements no ResourceAccess (through a layer or a `<Kind>.Base` class) is reported. A design's proposed tables aren't checked until they are built.
+- **`resource-access-schema`**: a ResourceAccess keeps its Postgres tables in one schema, named after its prefix (`CalendarAccess` → `calendar`). A table in `public` (a plain `pgTable`), in another schema, or in a package that implements no ResourceAccess (through a layer or a `<Kind>.Base` class) is reported. A design's proposed tables aren't checked until they are built. A reference table (another access's table, declared in its schema with only its primary key, so a foreign key can name it) isn't the package's: it isn't reported or drawn, and its foreign keys lead to the real table.
 
 They aren't oxlint rules because oxlint looks at one file at a time and can't tell what a re-exported name is; `check` resolves each one through the compiler.
 

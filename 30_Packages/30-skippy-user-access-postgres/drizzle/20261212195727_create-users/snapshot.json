@@ -1,0 +1,799 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "daac3eb9-ddc2-4958-bc95-c300f2960e18",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "user"
+      ],
+      "writes": [
+        "s|sch|user",
+        "n|sch|user",
+        "e|sch|user"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "user",
+        "account_scopes"
+      ],
+      "writes": [
+        "s|tbl|user.account_scopes",
+        "n|tbl|user.account_scopes",
+        "e|tbl|user.account_scopes",
+        "n|rel|user.account_scopes",
+        "n|type|user.account_scopes",
+        "n|rel|user.account_scopes_pkey"
+      ],
+      "reads": [
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "user",
+        "accounts"
+      ],
+      "writes": [
+        "s|tbl|user.accounts",
+        "n|tbl|user.accounts",
+        "e|tbl|user.accounts",
+        "n|rel|user.accounts",
+        "n|type|user.accounts",
+        "n|rel|user.accounts_pkey",
+        "n|rel|user.accounts_member_provider"
+      ],
+      "reads": [
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "user",
+        "members"
+      ],
+      "writes": [
+        "s|tbl|user.members",
+        "n|tbl|user.members",
+        "e|tbl|user.members",
+        "n|rel|user.members",
+        "n|type|user.members",
+        "n|rel|user.members_pkey"
+      ],
+      "reads": [
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "user",
+        "providers"
+      ],
+      "writes": [
+        "s|tbl|user.providers",
+        "n|tbl|user.providers",
+        "e|tbl|user.providers",
+        "n|rel|user.providers",
+        "n|type|user.providers",
+        "n|rel|user.providers_pkey",
+        "n|rel|user.providers_code_key"
+      ],
+      "reads": [
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "user",
+        "account_scopes"
+      ],
+      "writes": [
+        "s|fk|user.account_scopes.account_scopes_account_id_accounts_id_fkey",
+        "n|fk|user.account_scopes.account_scopes_account_id_accounts_id_fkey",
+        "e|fk|user.account_scopes.account_scopes_account_id_accounts_id_fkey",
+        "n|con|user.account_scopes.account_scopes_account_id_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|user.account_scopes",
+        "n|sch|user",
+        "n|tbl|user.accounts",
+        "n|sch|user",
+        "n|col|user.account_scopes.account_id",
+        "n|col|user.accounts.id",
+        "e|uniqueness|user.accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "user",
+        "accounts"
+      ],
+      "writes": [
+        "s|fk|user.accounts.accounts_member_id_members_id_fkey",
+        "n|fk|user.accounts.accounts_member_id_members_id_fkey",
+        "e|fk|user.accounts.accounts_member_id_members_id_fkey",
+        "n|con|user.accounts.accounts_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|user.accounts",
+        "n|sch|user",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|user.accounts.member_id",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "user",
+        "accounts"
+      ],
+      "writes": [
+        "s|fk|user.accounts.accounts_provider_id_providers_id_fkey",
+        "n|fk|user.accounts.accounts_provider_id_providers_id_fkey",
+        "e|fk|user.accounts.accounts_provider_id_providers_id_fkey",
+        "n|con|user.accounts.accounts_provider_id_providers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|user.accounts",
+        "n|sch|user",
+        "n|tbl|user.providers",
+        "n|sch|user",
+        "n|col|user.accounts.provider_id",
+        "n|col|user.providers.id",
+        "e|uniqueness|user.providers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "user",
+        "accounts"
+      ],
+      "writes": [
+        "s|fk|user.accounts.accounts_created_by_members_id_fkey",
+        "n|fk|user.accounts.accounts_created_by_members_id_fkey",
+        "e|fk|user.accounts.accounts_created_by_members_id_fkey",
+        "n|con|user.accounts.accounts_created_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|user.accounts",
+        "n|sch|user",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|user.accounts.created_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "user",
+        "accounts"
+      ],
+      "writes": [
+        "s|fk|user.accounts.accounts_updated_by_members_id_fkey",
+        "n|fk|user.accounts.accounts_updated_by_members_id_fkey",
+        "e|fk|user.accounts.accounts_updated_by_members_id_fkey",
+        "n|con|user.accounts.accounts_updated_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|user.accounts",
+        "n|sch|user",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|user.accounts.updated_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "user",
+        "members"
+      ],
+      "writes": [
+        "s|fk|user.members.members_created_by_members_id_fkey",
+        "n|fk|user.members.members_created_by_members_id_fkey",
+        "e|fk|user.members.members_created_by_members_id_fkey",
+        "n|con|user.members.members_created_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|user.members.created_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "user",
+        "members"
+      ],
+      "writes": [
+        "s|fk|user.members.members_updated_by_members_id_fkey",
+        "n|fk|user.members.members_updated_by_members_id_fkey",
+        "e|fk|user.members.members_updated_by_members_id_fkey",
+        "n|con|user.members.members_updated_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|user.members.updated_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "name": "user",
+      "entityType": "schemas"
+    },
+    {
+      "schema": "user",
+      "name": "account_scopes",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "user",
+      "name": "accounts",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "user",
+      "name": "members",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "user",
+      "name": "providers",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "user",
+      "table": "account_scopes",
+      "name": "account_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "account_scopes",
+      "name": "scope",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "account_scopes",
+      "name": "granted_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "accounts_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "member_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "provider_id",
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "label",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "secret_ciphertext",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "status",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "last_error",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "created_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "updated_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "members",
+      "name": "id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "members_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "members",
+      "name": "display_name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "members",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "members",
+      "name": "created_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "members",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "members",
+      "name": "updated_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "providers",
+      "name": "id",
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "providers",
+      "name": "code",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "providers",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "user",
+      "table": "account_scopes",
+      "name": "account_scopes_account_id_accounts_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "account_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "accounts_member_id_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "member_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "accounts_provider_id_providers_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "provider_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "providers",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "accounts_created_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "created_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "accounts_updated_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "updated_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "user",
+      "table": "members",
+      "name": "members_created_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "created_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "user",
+      "table": "members",
+      "name": "members_updated_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "updated_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "user",
+      "table": "account_scopes",
+      "name": "account_scopes_pkey",
+      "columns": [
+        "account_id",
+        "scope"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "accounts_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "user",
+      "table": "members",
+      "name": "members_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "user",
+      "table": "providers",
+      "name": "providers_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "accounts_member_provider",
+      "nameExplicit": true,
+      "columns": [
+        "member_id",
+        "provider_id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "user",
+      "table": "providers",
+      "name": "providers_code_key",
+      "nameExplicit": false,
+      "columns": [
+        "code"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "user",
+      "table": "accounts",
+      "name": "accounts_not_local",
+      "value": "\"provider_id\" <> 1",
+      "entityType": "checks"
+    }
+  ]
+}

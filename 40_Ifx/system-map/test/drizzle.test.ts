@@ -19,6 +19,15 @@ test("reads columns, both table forms and foreign keys", () => {
     name: "post_id",
     references: { table: "fixture-schema/posts", column: "id" },
   });
+  // Spread columns are the table's own, foreign keys included.
+  expect(archived?.columns.map((column) => column.name)).toEqual([
+    "post_id",
+    "archived_at",
+    "archived_by",
+  ]);
+  expect(archived?.columns[2]).toMatchObject({
+    references: { table: "fixture-schema/authors", column: "id" },
+  });
   expect(authors?.columns).toEqual([
     {
       name: "id",

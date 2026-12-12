@@ -41,7 +41,9 @@ describe("implementations that extend a base class", () => {
     const feeds = map.services.find((each) => each.name === "feed-access");
     expect(feeds?.implementations.map((each) => each.name)).toEqual([
       "FeedAccessAtom",
+      "FeedAccessFactory",
       "FeedAccessRss",
+      "FeedAccessShorthand",
     ]);
     expect(implementation("FeedAccessRss").dependencies).toEqual([
       "@bases/database-utility-contract/database-utility",
@@ -70,5 +72,17 @@ describe("implementations that extend a base class", () => {
       "@bases/feed-access-base exports normalize",
     ]);
     expect(map.diagnostics.filter((each) => each.rule !== exportsRule)).toEqual([]);
+  });
+});
+
+describe("implementations without a base class", () => {
+  test("a shorthand property is followed to the local constant it names", () => {
+    expect(steps("FeedAccessShorthand", "pull")).toEqual(["http-utility.get"]);
+    expect(steps("FeedAccessShorthand", "list")).toEqual(["database-utility.drizzle"]);
+  });
+
+  test("a factory function that builds the service is followed", () => {
+    expect(steps("FeedAccessFactory", "pull")).toEqual(["http-utility.get"]);
+    expect(steps("FeedAccessFactory", "list")).toEqual(["database-utility.drizzle"]);
   });
 });

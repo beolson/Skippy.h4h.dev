@@ -61,7 +61,8 @@ export interface WorkflowHandle<
  *
  * `body` is the workflow itself. It is held to the manager rules: through activities it may call
  * ResourceAccess, engines, utilities and job clients, never another manager. `make` builds the contract's
- * methods from a handle that runs the workflow.
+ * methods from a handle that runs the workflow. It may return them directly, or as an effect that
+ * takes the dependencies of operations that aren't the workflow, held to the same rules.
  *
  * The app chooses the workflow engine by providing `WorkflowEngine`: the cluster engine on
  * Postgres in a worker app, `WorkflowEngine.layerMemory` in tests.
@@ -76,6 +77,7 @@ export const workflow = <
   Success extends Schema.Top,
   Error extends Schema.Top,
   R,
+  RMake = never,
 >(
   contract: AnyContract<"manager", Self, Shape>,
   options: {
@@ -85,9 +87,15 @@ export const workflow = <
       executionId: string,
     ) => Effect.Effect<Success["Type"], Error["Type"], R> &
       CheckDependencies<"manager", Exclude<R, WorkflowServices<Tag>>>;
-    readonly make: (handle: WorkflowHandle<Payload, Success, Error>) => Shape;
+    readonly make: (
+      handle: WorkflowHandle<Payload, Success, Error>,
+    ) => Shape | (Effect.Effect<Shape, never, RMake> & CheckDependencies<"manager", RMake>);
   },
-): Layer.Layer<Self, never, WorkflowEngine.WorkflowEngine | Exclude<R, WorkflowServices<Tag>>> => {
+): Layer.Layer<
+  Self,
+  never,
+  WorkflowEngine.WorkflowEngine | Exclude<R, WorkflowServices<Tag>> | Exclude<RMake, Scope.Scope>
+> => {
   const { workflow: wf } = options;
   const registration = wf.toLayer(
     options.body as (
@@ -101,16 +109,17 @@ export const workflow = <
       const engine = yield* WorkflowEngine.WorkflowEngine;
       const provide = <A, E>(effect: Effect.Effect<A, E, any>) =>
         Effect.provideService(effect, WorkflowEngine.WorkflowEngine, engine) as Effect.Effect<A, E>;
-      return options.make({
+      const made = options.make({
         execute: (payload) => provide(wf.execute(payload)),
         start: (payload) => provide(wf.execute(payload, { discard: true })),
         poll: (executionId) => provide(wf.poll(executionId)),
       });
+      return Effect.isEffect(made) ? yield* made as Effect.Effect<Shape, never, RMake> : made;
     }),
   );
   return Layer.merge(implementation, registration) as Layer.Layer<
     Self,
     never,
-    WorkflowEngine.WorkflowEngine | Exclude<R, WorkflowServices<Tag>>
+    WorkflowEngine.WorkflowEngine | Exclude<R, WorkflowServices<Tag>> | Exclude<RMake, Scope.Scope>
   >;
 };

@@ -52,6 +52,8 @@ catalog:
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
   effect: ^4.2.1
+  # iCloud CalDAV, inside 30-skippy-calendar-access-apple only.
+  ical.js: ^2.2.1
   # Edge routing for system-map's diagrams. LGPL-2.1: its WASM is loaded at runtime, unmodified.
   libavoid-js: ^0.5.0
   lucide-react: ^1.89.0
@@ -61,6 +63,7 @@ catalog:
   react: ^19.3.1
   react-dom: ^19.3.1
   tailwindcss: ^4.3.5
+  tsdav: ^2.5.2
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
   vite-plus: 1.10.0

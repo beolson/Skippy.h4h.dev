@@ -1,0 +1,184 @@
+import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
+import {
+  IntegrationFailed,
+  IntegrationManager,
+  SweepOutcome,
+  SyncFailed,
+  SyncOutcome,
+  type SyncRequest,
+} from "@h4hkit/skippy-integration-manager-contract";
+import { Manager, Strategy } from "@h4hkit/service-ifx";
+import { UserAccess } from "@h4hkit/skippy-user-access-contract";
+import { DateTime, Effect, Option, Schema } from "effect";
+import { Activity, Workflow } from "effect/workflow";
+
+/** How many due syncs one sweep starts at most. The rest wait for the next minute. */
+const sweepLimit = 100;
+
+/** The sync's id, `<accountId>/<dueAt>`: also its landing batch's, so a retried ingest replaces it. */
+const syncId = (payload: { readonly accountId: number; readonly dueAt: string }) =>
+  `${payload.accountId}/${payload.dueAt}`;
+
+/** One sync of one account: open, ingest, digest, record. Kept in Postgres by the workflow engine. */
+const Sync = Workflow.make("sync", {
+  payload: { accountId: Schema.Int, dueAt: Schema.String },
+  success: SyncOutcome,
+  error: SyncFailed,
+  idempotencyKey: syncId,
+});
+
+/** What `open` hands to the next steps. Never the credential: workflow state is stored. */
+const Opened = Schema.Union([
+  Schema.TaggedStruct("open", {
+    provider: Schema.Literals(["google", "apple"]),
+    memberId: Schema.Int,
+    login: Schema.String,
+  }),
+  Schema.TaggedStruct("closed", {}),
+]);
+
+const Ingested = Schema.Union([
+  Schema.TaggedStruct("ingested", { batchId: Schema.Int, landed: Schema.Int }),
+  Schema.TaggedStruct("revoked", {}),
+]);
+
+const Digested = Schema.Struct({ upserted: Schema.Int, removed: Schema.Int, skipped: Schema.Int });
+
+const failed = (accountId: number, message: string) => (cause: unknown) =>
+  new SyncFailed({ accountId, message, cause });
+
+const emptyOutcome = (status: SyncOutcome["status"]) =>
+  new SyncOutcome({ status, landed: 0, upserted: 0, removed: 0, skipped: 0 });
+
+/**
+ * Does all the syncing, in the worker. `sync` is the durable workflow; `sweep` starts the ones that
+ * are due, and `removeAccount` cleans up after an unlink. Ingest and digest reach a provider's
+ * format, so they choose the CalendarAccess implementation by the account's provider.
+ */
+export const IntegrationManagerLive = Manager.workflow(IntegrationManager, {
+  workflow: Sync,
+  body: (payload) =>
+    Effect.gen(function* () {
+      const { accountId } = payload;
+      const providers = yield* Strategy.of(CalendarAccess);
+      const users = yield* UserAccess;
+
+      // 1. Is the account still connected? A failed or removed one ends the sync here.
+      const opened = yield* Activity.make({
+        name: "open",
+        success: Opened,
+        error: SyncFailed,
+        execute: users.open(accountId).pipe(
+          Effect.map(
+            Option.match({
+              onNone: () => ({ _tag: "closed" as const }),
+              onSome: ({ account }) => ({
+                _tag: "open" as const,
+                provider: account.provider,
+                memberId: account.memberId,
+                login: account.label,
+              }),
+            }),
+          ),
+          Effect.mapError(failed(accountId, "The account could not be opened.")),
+        ),
+      });
+      if (opened._tag === "closed") return emptyOutcome("account-removed");
+      const provider = providers.select(opened.provider);
+
+      // 2. Ingest: the provider's raw changes into a landing batch. A revoked credential marks
+      // the account failed; the events from the last good sync stay.
+      const ingested = yield* Activity.make({
+        name: "ingest",
+        success: Ingested,
+        error: SyncFailed,
+        execute: Effect.gen(function* () {
+          const account = yield* users.open(accountId);
+          if (Option.isNone(account)) return { _tag: "revoked" as const };
+          const result = yield* CalendarAccess.use((access) =>
+            access.ingest({
+              syncId: syncId(payload),
+              accountId,
+              memberId: opened.memberId,
+              login: opened.login,
+              secret: account.value.secret,
+            }),
+          ).pipe(Effect.provide(provider));
+          return { _tag: "ingested" as const, batchId: result.batchId, landed: result.landed };
+        }).pipe(
+          Effect.catchTag("CredentialsRevoked", (error) =>
+            Effect.gen(function* () {
+              const at = yield* DateTime.now;
+              yield* users.recordFailure(accountId, error.message, at);
+              return { _tag: "revoked" as const };
+            }),
+          ),
+          Effect.mapError(failed(accountId, "The account's changes could not be fetched.")),
+        ),
+      });
+      if (ingested._tag === "revoked") return emptyOutcome("credentials-revoked");
+
+      // 3. Digest: the batch into the shared calendar, by the sync rules.
+      const digested = yield* Activity.make({
+        name: "digest",
+        success: Digested,
+        error: SyncFailed,
+        execute: CalendarAccess.use((access) => access.digest(ingested.batchId)).pipe(
+          Effect.provide(provider),
+          Effect.map(({ upserted, removed, skipped }) => ({ upserted, removed, skipped })),
+          Effect.mapError(failed(accountId, "The account's changes could not be applied.")),
+        ),
+      });
+
+      // 4. Record when it last synced.
+      yield* Activity.make({
+        name: "record",
+        error: SyncFailed,
+        execute: Effect.gen(function* () {
+          const at = yield* DateTime.now;
+          yield* CalendarAccess.use((access) => access.recordSync(accountId, at)).pipe(
+            Effect.provide(provider),
+          );
+        }).pipe(Effect.mapError(failed(accountId, "The sync could not be recorded."))),
+      });
+
+      return new SyncOutcome({ status: "synced", landed: ingested.landed, ...digested });
+    }),
+  make: (handle) =>
+    Effect.gen(function* () {
+      const calendar = yield* CalendarAccess;
+      const users = yield* UserAccess;
+      const integrationFailed = (message: string) => (cause: unknown) =>
+        new IntegrationFailed({ message, cause });
+
+      return {
+        sweep: Effect.fn("IntegrationManager.sweep")(function* (tick: DateTime.Utc) {
+          const due = yield* calendar
+            .claimDue(tick, sweepLimit)
+            .pipe(Effect.mapError(integrationFailed("The due syncs could not be claimed.")));
+          // Started without waiting; a repeated start of the same sync runs once.
+          yield* Effect.forEach(due, (each) =>
+            handle.start({ accountId: each.accountId, dueAt: DateTime.formatIso(each.dueAt) }),
+          );
+          return new SweepOutcome({ started: due.length });
+        }),
+        sync: (request: SyncRequest) =>
+          handle
+            .execute({ accountId: request.accountId, dueAt: DateTime.formatIso(request.dueAt) })
+            .pipe(Effect.withSpan("IntegrationManager.sync")),
+        removeAccount: Effect.fn("IntegrationManager.removeAccount")(function* (accountId: number) {
+          // The calendar's rows refer to the account, so they go first. Safe to repeat.
+          yield* calendar
+            .removeAccount(accountId)
+            .pipe(
+              Effect.mapError(
+                integrationFailed("The account's calendar data could not be removed."),
+              ),
+            );
+          yield* users
+            .removeAccount(accountId)
+            .pipe(Effect.mapError(integrationFailed("The account could not be removed.")));
+        }),
+      };
+    }),
+});

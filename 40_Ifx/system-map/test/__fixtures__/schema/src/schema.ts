@@ -18,9 +18,16 @@ export const posts = pgTable("posts", (t) => ({
 
 export const archive = pgSchema("archive");
 
+/** Columns several tables share, spread into each. */
+const audit = {
+  archivedAt: timestamp("archived_at").notNull().defaultNow(),
+  archivedBy: uuid("archived_by").references(() => authors.id),
+};
+
 /** In a schema of its own, with a key into the default one. */
 export const archived = archive.table("archived", {
   postId: integer("post_id")
     .primaryKey()
     .references(() => posts.id),
+  ...audit,
 });

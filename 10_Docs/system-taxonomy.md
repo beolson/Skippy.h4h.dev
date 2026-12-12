@@ -129,7 +129,7 @@ When several implementations of one contract share most of their code, such as a
 - A subclass package depends on its contract and its base package. It exports its implementation as a layer, as any implementation package does; the subclass itself stays inside the package.
 - Each subclass is a separate implementation of the contract. A subclass may not be given a dependency its own kind may not call: the layer that constructs it is checked as any other.
 
-See [a base class](building-services.md#a-base-class) for the code.
+See [a base class](building-services.md#a-base-class) for the code. When a caller picks among the implementations per call, by an account's provider for example, the app provides them together as a [strategy](building-services.md#choosing-an-implementation-per-call-strategy).
 
 ## Naming
 
@@ -285,7 +285,7 @@ The compiler (through `40_Ifx/service-ifx`) rejects:
 - a contract method that requires a service, which would hide a dependency from those checks;
 - a service name that breaks naming rules 1, 2 or 4, with errors such as `"\"greeting-manager\": only engines may use a gerund as the prefix"`. The gerund check flags any prefix ending in "-ing".
 
-`system-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service** (see [what a service package exports](#what-a-service-package-exports)), and **a table outside its ResourceAccess's schema**: one in `public`, one in another schema, or one in a package that implements no ResourceAccess.
+`system-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service** (see [what a service package exports](#what-a-service-package-exports)), and **a table outside its ResourceAccess's schema**: one in `public`, one in another schema, or one in a package that implements no ResourceAccess. A [reference table](persistence.md#tables-and-migrations), declared only so a foreign key can name another access's table, is not the package's own and isn't reported.
 
 Code review covers what neither can judge:
 
