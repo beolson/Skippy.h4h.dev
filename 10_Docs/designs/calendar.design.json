@@ -110,7 +110,7 @@
       "className": "UserAccess",
       "kind": "resource-access",
       "package": "@h4hkit/skippy-user-access-contract",
-      "notes": "Users: the household's members, and each member's connected accounts with their encrypted credentials, granted scopes and status. Nothing about calendars or syncing: the sync schedule is CalendarAccess's. It also makes the connections: it is the only service that holds credentials, so it is the one that obtains them. Google: the OAuth consent URL and redeeming the code for a refresh token, over Effect's HttpClient inside the package (src/google-oauth.ts). Apple: checking the Apple ID and app-specific password with one authenticated request for the account's principal on iCloud's CalDAV server (src/icloud-login.ts), which proves the login without reading any calendar. It records the scopes each grant covers, as the provider reported them, and is the only service that maps features to scopes (src/scopes.ts): Google calendar.read is `\u2026/auth/calendar.readonly`, calendar.write `\u2026/auth/calendar.events`; an Apple app-specific password is one scope, `caldav`, which covers every feature. Credentials are encrypted with CryptoUtility on the way in and decrypted only by `open`, so callers never handle ciphertext. There is a single household, so it has no table: every member is in it. Managing members (invite, remove) is left for a later pass; the tables are here so accounts have an owner.",
+      "notes": "Users: the household's members, and each member's connected accounts with their encrypted credentials, granted scopes and status. Nothing about calendars or syncing: the sync schedule is CalendarAccess's. It also makes the connections: it is the only service that holds credentials, so it is the one that obtains them. Google: the OAuth consent URL and redeeming the code for a refresh token, over Effect's HttpClient inside the package (src/google-oauth.ts). Apple: checking the Apple ID and app-specific password with one authenticated request for the account's principal on iCloud's CalDAV server (src/icloud-login.ts), which proves the login without reading any calendar. It records the scopes each grant covers, as the provider reported them, and is the only service that maps features to scopes (src/scopes.ts): Google calendar.read is `\u2026/auth/calendar.readonly`, calendar.write `\u2026/auth/calendar.events`; an Apple app-specific password is one scope, `caldav`, which covers every feature. Credentials, and the OAuth state, are encrypted inside the package (src/crypto.ts): authenticated encryption (AES-256-GCM, node:crypto) with an application key from configuration. Ciphertext carries a key id, so the key can be rotated, or moved to a KMS, without touching callers. It is not a Utility because nothing else encrypts; should a second service need to, it can be lifted into one then. Credentials are decrypted only by `open`, so callers never handle ciphertext. There is a single household, so it has no table: every member is in it. Managing members (invite, remove) is left for a later pass; the tables are here so accounts have an owner.",
       "operations": [
         {
           "name": "migrate",
@@ -127,15 +127,13 @@
         {
           "name": "authorize",
           "signature": "authorize(request: AuthorizeRequest): Effect.Effect<AuthorizationRecord, UserAccessError>",
-          "calls": ["crypto-utility#encrypt"],
+          "calls": [],
           "notes": "Google: the consent URL for the scopes of the requested features, with include_granted_scopes=true, access_type=offline, and the login hint when updating a link; state = encrypted member id, features and expiry. Apple: the instructions; no network call."
         },
         {
           "name": "connect",
           "signature": "connect(memberId: number, proof: ProofRecord): Effect.Effect<AccountRecord, UserAccessError | CredentialsRejected>",
           "calls": [
-            "crypto-utility#decrypt",
-            "crypto-utility#encrypt",
             "database-utility#drizzle",
             "table:members",
             "table:accounts",
@@ -163,12 +161,7 @@
         {
           "name": "open",
           "signature": "open(accountId: number): Effect.Effect<Option.Option<OpenAccount>, UserAccessError>",
-          "calls": [
-            "crypto-utility#decrypt",
-            "database-utility#drizzle",
-            "table:accounts",
-            "table:members"
-          ]
+          "calls": ["database-utility#drizzle", "table:accounts", "table:members"]
         },
         {
           "name": "disconnect",
@@ -315,24 +308,6 @@
           "signature": "assignEvent(actorId: number, eventId: number, memberIds: ReadonlyArray<number>): Effect.Effect<Option.Option<EventRecord>, CalendarAccessError>",
           "calls": ["database-utility#drizzle", "table:calendar_events", "table:event_members"],
           "notes": "Appends a version with the same fields and the new members. On a synced event, only the members added here change."
-        }
-      ]
-    },
-    {
-      "className": "CryptoUtility",
-      "kind": "utility",
-      "package": "@h4hkit/skippy-crypto-utility-contract",
-      "notes": "Authenticated encryption (AES-256-GCM, node:crypto) with an application key from configuration. Ciphertext carries a key id, so the key can be rotated, or moved to a KMS, without touching callers.",
-      "operations": [
-        {
-          "name": "encrypt",
-          "signature": "encrypt(plaintext: string): Effect.Effect<string, CryptoError>",
-          "calls": []
-        },
-        {
-          "name": "decrypt",
-          "signature": "decrypt(ciphertext: string): Effect.Effect<string, CryptoError>",
-          "calls": []
         }
       ]
     },
@@ -566,11 +541,6 @@
       "name": "EventReadOnly",
       "package": "@h4hkit/skippy-calendar-access-contract",
       "source": "export class EventReadOnly extends Schema.TaggedError<EventReadOnly>()(\"EventReadOnly\", {\n  id: Schema.Int,\n}) {}"
-    },
-    {
-      "name": "CryptoError",
-      "package": "@h4hkit/skippy-crypto-utility-contract",
-      "source": "export class CryptoError extends Schema.TaggedError<CryptoError>()(\"CryptoError\", {\n  message: Schema.String,\n}) {}"
     }
   ],
   "tables": [
@@ -695,7 +665,7 @@
         {
           "name": "secret_ciphertext",
           "type": "text",
-          "notes": "Refresh token or app-specific password, from CryptoUtility. Null once removing."
+          "notes": "Refresh token or app-specific password, encrypted by UserAccess. Null once removing."
         },
         {
           "name": "status",
