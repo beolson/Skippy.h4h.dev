@@ -7,7 +7,7 @@ import { type QueueError, QueueUtility } from "./queue-utility";
  * another manager to run: the target manager runs later, in whichever app hosts the job's worker.
  */
 export interface JobClient<Name extends string> extends Branded<"job-client"> {
-  readonly key: `@h4hkit/skippy-service-ifx/job/${Name}`;
+  readonly key: `@h4hkit/service-ifx/job/${Name}`;
 }
 
 export interface JobClientShape<Payload> {
@@ -43,7 +43,7 @@ export const make = <const Name extends string, Fields extends Schema.Struct.Fie
   payload: Schema.Struct(options.payload),
   Client: Object.assign(
     Context.Service<JobClient<Name>, JobClientShape<Schema.Struct<Fields>["Type"]>>(
-      `@h4hkit/skippy-service-ifx/job/${name}`,
+      `@h4hkit/service-ifx/job/${name}`,
     ),
     { kind: "job-client" as const },
   ),

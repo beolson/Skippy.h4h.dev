@@ -1,4 +1,4 @@
-import { Engine } from "@h4hkit/skippy-service-ifx";
+import { Engine } from "@h4hkit/service-ifx";
 import { type Effect, Schema } from "effect";
 
 /** The name can't be made into a greeting. */

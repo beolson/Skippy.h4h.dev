@@ -1,5 +1,5 @@
 import { IdUtility } from "@h4hkit/skippy-id-utility-contract";
-import { Utility } from "@h4hkit/skippy-service-ifx";
+import { Utility } from "@h4hkit/service-ifx";
 import { Effect } from "effect";
 import { nanoid } from "nanoid";
 

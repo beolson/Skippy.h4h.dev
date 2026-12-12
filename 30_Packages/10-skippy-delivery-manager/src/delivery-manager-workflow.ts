@@ -1,6 +1,6 @@
 import { DeliveryManager, DeliveryUnavailable } from "@h4hkit/skippy-delivery-manager-contract";
 import { MessageAccess } from "@h4hkit/skippy-message-access-contract";
-import { Manager } from "@h4hkit/skippy-service-ifx";
+import { Manager } from "@h4hkit/service-ifx";
 import { Effect, Schema } from "effect";
 import { Activity, DurableClock, Workflow } from "effect/workflow";
 

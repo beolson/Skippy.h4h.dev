@@ -1,4 +1,4 @@
-import { ResourceAccess } from "@h4hkit/skippy-service-ifx";
+import { ResourceAccess } from "@h4hkit/service-ifx";
 import { type Effect, Schema } from "effect";
 
 export const MessageStatus = Schema.Literals(["pending", "delivered"]);

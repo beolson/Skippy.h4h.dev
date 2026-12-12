@@ -1,5 +1,5 @@
 import { PunctuationEngine } from "@h4hkit/skippy-punctuation-engine-contract";
-import { Engine } from "@h4hkit/skippy-service-ifx";
+import { Engine } from "@h4hkit/service-ifx";
 import { Effect } from "effect";
 
 /** Adds an exclamation mark to a short sentence, or a full stop to a long one. */

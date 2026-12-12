@@ -6,7 +6,7 @@ const config = Config.all({
 
 /** Typed configuration shared by every app, read from environment variables. */
 export class AppConfig extends Context.Service<AppConfig, Config.Success<typeof config>>()(
-  "@h4hkit/skippy-service-ifx/AppConfig",
+  "@h4hkit/service-ifx/AppConfig",
 ) {
   static readonly layer = Layer.effect(AppConfig, config);
 }

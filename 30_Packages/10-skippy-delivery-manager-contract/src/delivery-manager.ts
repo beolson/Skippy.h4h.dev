@@ -1,4 +1,4 @@
-import { Job, Manager } from "@h4hkit/skippy-service-ifx";
+import { Job, Manager } from "@h4hkit/service-ifx";
 import { type Effect, Schema } from "effect";
 
 /** A message could not be delivered because something the manager relies on failed. */

@@ -6,7 +6,7 @@ import {
   type MessageRecord,
   type MessageStatus,
 } from "@h4hkit/skippy-message-access-contract";
-import { Manager } from "@h4hkit/skippy-service-ifx";
+import { Manager } from "@h4hkit/service-ifx";
 import {
   InvalidName,
   type Welcome,

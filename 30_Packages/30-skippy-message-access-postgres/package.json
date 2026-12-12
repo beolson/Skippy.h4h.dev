@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@effect/sql-pg": "catalog:",
+    "@h4hkit/service-ifx": "workspace:*",
     "@h4hkit/skippy-message-access-contract": "workspace:*",
-    "@h4hkit/skippy-service-ifx": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },

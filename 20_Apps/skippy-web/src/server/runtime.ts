@@ -6,7 +6,7 @@ import { IdUtilityNanoid } from "@h4hkit/skippy-id-utility";
 import { DatabaseUtility, MessageAccessPostgres } from "@h4hkit/skippy-message-access-postgres";
 import { PunctuationEngineLive } from "@h4hkit/skippy-punctuation-engine";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
-import { Client, Job, RuntimeLayer } from "@h4hkit/skippy-service-ifx";
+import { Client, Job, RuntimeLayer } from "@h4hkit/service-ifx";
 import { WelcomeManagerLive } from "@h4hkit/skippy-welcome-manager";
 import { Config, Layer } from "effect";
 

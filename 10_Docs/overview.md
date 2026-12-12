@@ -16,7 +16,7 @@ Nothing imports an app, and packages never form a cycle.
 
 ## Business logic
 
-Business logic is built from managers, engines, ResourceAccess and utilities, each with its own contract package. `40_Ifx/skippy-service-ifx` enforces which may call which, and how they are named. Read [system-taxonomy.md](system-taxonomy.md) first.
+Business logic is built from managers, engines, ResourceAccess and utilities, each with its own contract package. `40_Ifx/service-ifx` enforces which may call which, and how they are named. Read [system-taxonomy.md](system-taxonomy.md) first.
 
 ## How a request flows
 
@@ -26,4 +26,4 @@ Business logic is built from managers, engines, ResourceAccess and utilities, ea
 4. The page is rendered on the server, so the welcome is in the initial HTML.
 5. A slow welcome is queued as a delivery job. `20_Apps/skippy-worker` picks it up and `DeliveryManager` delivers it in a durable workflow. See [workflows.md](workflows.md).
 
-The runtimes are built on `RuntimeLayer` from `40_Ifx/skippy-service-ifx`, which supplies configuration, logging and OpenTelemetry export. Under Aspire, traces, metrics and logs appear in the dashboard; elsewhere, telemetry is off. Data is in Postgres; before the apps start, `20_Apps/skippy-cli` runs `skippy startup`, which brings it up to date. See [persistence.md](persistence.md).
+The runtimes are built on `RuntimeLayer` from `40_Ifx/service-ifx`, which supplies configuration, logging and OpenTelemetry export. Under Aspire, traces, metrics and logs appear in the dashboard; elsewhere, telemetry is off. Data is in Postgres; before the apps start, `20_Apps/skippy-cli` runs `skippy startup`, which brings it up to date. See [persistence.md](persistence.md).

@@ -32,7 +32,7 @@ export class QueueUtility extends Utility.Contract<
       ) => Effect.Effect<void, unknown>,
     ): Effect.Effect<void, unknown>;
   }
->()("@h4hkit/skippy-service-ifx/queue-utility") {}
+>()("@h4hkit/service-ifx/queue-utility") {}
 
 const queueError = (cause: { readonly message: string }) =>
   new QueueError({ message: cause.message });

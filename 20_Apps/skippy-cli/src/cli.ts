@@ -1,7 +1,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { PgClient } from "@effect/sql-pg";
 import { DatabaseUtility, MessageAccessPostgres } from "@h4hkit/skippy-message-access-postgres";
-import { Client, RuntimeLayer } from "@h4hkit/skippy-service-ifx";
+import { Client, RuntimeLayer } from "@h4hkit/service-ifx";
 import { StartupManagerLive } from "@h4hkit/skippy-startup-manager";
 import { StartupManager } from "@h4hkit/skippy-startup-manager-contract";
 import { Config, Effect, Layer } from "effect";

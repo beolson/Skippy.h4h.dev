@@ -1,5 +1,5 @@
 import { MessageAccess, type MessageRecord } from "@h4hkit/skippy-message-access-contract";
-import { ResourceAccess } from "@h4hkit/skippy-service-ifx";
+import { ResourceAccess } from "@h4hkit/service-ifx";
 import { Effect, Ref } from "effect";
 
 /** `MessageAccess` in process memory. Messages are lost when the process stops. */

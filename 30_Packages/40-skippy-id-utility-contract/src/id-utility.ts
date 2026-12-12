@@ -1,4 +1,4 @@
-import { Utility } from "@h4hkit/skippy-service-ifx";
+import { Utility } from "@h4hkit/service-ifx";
 import type { Effect } from "effect";
 
 /** Makes unique ids. */

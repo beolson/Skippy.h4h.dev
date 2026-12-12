@@ -10,8 +10,8 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@h4hkit/service-ifx": "workspace:*",
     "@h4hkit/skippy-message-access-contract": "workspace:*",
-    "@h4hkit/skippy-service-ifx": "workspace:*",
     "@h4hkit/skippy-startup-manager-contract": "workspace:*",
     "effect": "catalog:"
   },

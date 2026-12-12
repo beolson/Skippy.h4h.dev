@@ -2,13 +2,7 @@ import { DeliveryJob } from "@h4hkit/skippy-delivery-manager-contract";
 import { FormattingEngine, FormattingError } from "@h4hkit/skippy-formatting-engine-contract";
 import { IdUtility } from "@h4hkit/skippy-id-utility-contract";
 import { MessageAccess, type MessageRecord } from "@h4hkit/skippy-message-access-contract";
-import {
-  Engine,
-  Job,
-  QueueUtilityMemory,
-  ResourceAccess,
-  Utility,
-} from "@h4hkit/skippy-service-ifx";
+import { Engine, Job, QueueUtilityMemory, ResourceAccess, Utility } from "@h4hkit/service-ifx";
 import { WelcomeManager } from "@h4hkit/skippy-welcome-manager-contract";
 import { Effect, Layer, Ref } from "effect";
 import { expect, test } from "vite-plus/test";

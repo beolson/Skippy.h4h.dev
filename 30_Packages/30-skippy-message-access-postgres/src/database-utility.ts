@@ -1,4 +1,4 @@
-import { Utility } from "@h4hkit/skippy-service-ifx";
+import { Utility } from "@h4hkit/service-ifx";
 import * as PgDrizzle from "drizzle-orm/effect-postgres";
 import { Effect } from "effect";
 

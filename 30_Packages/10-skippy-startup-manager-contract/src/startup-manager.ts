@@ -1,4 +1,4 @@
-import { Manager } from "@h4hkit/skippy-service-ifx";
+import { Manager } from "@h4hkit/service-ifx";
 import { type Effect, Schema } from "effect";
 
 /** A startup step failed, so the system must not start. */

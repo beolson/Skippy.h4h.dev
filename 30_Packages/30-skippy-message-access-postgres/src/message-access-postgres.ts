@@ -1,5 +1,5 @@
 import { MessageAccess, MessageAccessError } from "@h4hkit/skippy-message-access-contract";
-import { ResourceAccess } from "@h4hkit/skippy-service-ifx";
+import { ResourceAccess } from "@h4hkit/service-ifx";
 import { desc, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/effect-postgres/migrator";
 import { Effect } from "effect";

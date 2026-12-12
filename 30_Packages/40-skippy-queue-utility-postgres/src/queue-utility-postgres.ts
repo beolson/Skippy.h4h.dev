@@ -1,4 +1,4 @@
-import { makeFromPersistedQueue, QueueUtility, Utility } from "@h4hkit/skippy-service-ifx";
+import { makeFromPersistedQueue, QueueUtility, Utility } from "@h4hkit/service-ifx";
 import { Layer } from "effect";
 import { PersistedQueue } from "effect/persistence";
 

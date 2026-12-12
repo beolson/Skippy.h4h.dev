@@ -1,5 +1,5 @@
 import { MessageAccess, MessageAccessError } from "@h4hkit/skippy-message-access-contract";
-import { ResourceAccess } from "@h4hkit/skippy-service-ifx";
+import { ResourceAccess } from "@h4hkit/service-ifx";
 import { StartupManager } from "@h4hkit/skippy-startup-manager-contract";
 import { Effect, Layer } from "effect";
 import { expect, test } from "vite-plus/test";

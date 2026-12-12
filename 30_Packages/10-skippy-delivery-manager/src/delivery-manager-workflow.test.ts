@@ -1,6 +1,6 @@
 import { DeliveryManager } from "@h4hkit/skippy-delivery-manager-contract";
 import { MessageAccess } from "@h4hkit/skippy-message-access-contract";
-import { ResourceAccess } from "@h4hkit/skippy-service-ifx";
+import { ResourceAccess } from "@h4hkit/service-ifx";
 import { Effect, Fiber, Layer, Ref } from "effect";
 import { TestClock } from "effect/testing";
 import { WorkflowEngine } from "effect/workflow";
