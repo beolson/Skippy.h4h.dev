@@ -9,6 +9,7 @@ import {
 import type {
   Change,
   CommitList,
+  DesignEntry,
   Service,
   Step,
   SystemDiff,
@@ -33,6 +34,9 @@ import {
   ChangesPanel,
   changedAmong,
   CompareSelect,
+  DesignBanner,
+  designPrefix,
+  diffKey,
   serviceFiles,
   tableSource,
   union,
@@ -75,6 +79,7 @@ const toFlow = (
   graph: Graph,
   highlight: Highlight | undefined,
   selected: string | undefined,
+  proposed: boolean,
 ): { nodes: Array<BoxNode>; edges: Array<CallEdge> } => {
   const { positions, sides } = layout(graph);
   const shownIds = new Set(graph.nodes.map((node) => node.id));
@@ -112,6 +117,7 @@ const toFlow = (
         dimmed: nodeDimmed(node.id),
         selected: node.id === selected,
         change: node.change,
+        proposed,
       },
     })),
     edges: edges.map((edge) => {
@@ -142,19 +148,29 @@ const toFlow = (
   };
 };
 
+/** A table with the columns the base had and it no longer does, after its own. */
+const withRemovedColumns = (table: Table, diff: SystemDiff | undefined): Table => {
+  const before = diff?.baseMap.schema.tables.find((each) => each.id === table.id);
+  const gone = before?.columns.filter(
+    (column) => !table.columns.some((each) => each.name === column.name),
+  );
+  return gone && gone.length > 0 ? { ...table, columns: [...table.columns, ...gone] } : table;
+};
+
 const tableFlow = (tables: ReadonlyArray<Table>, diff: SystemDiff | undefined) => {
   const perRow = 3;
-  const nodes: Array<TableNode> = tables.map((table, index) => ({
-    id: table.id,
+  const nodes: Array<TableNode> = tables.map((each, index) => ({
+    id: each.id,
     type: "table",
     position: { x: (index % perRow) * 400, y: Math.floor(index / perRow) * 340 },
     data: {
-      table,
+      table: withRemovedColumns(each, diff),
+      proposed: diff?.base.kind === "design",
       dimmed: false,
-      change: diff?.changes[table.id],
+      change: diff?.changes[each.id],
       columns: new Map(
-        table.columns.flatMap((column): Array<[string, Change]> => {
-          const change = diff?.changes[`${table.id}.${column.name}`];
+        withRemovedColumns(each, diff).columns.flatMap((column): Array<[string, Change]> => {
+          const change = diff?.changes[`${each.id}.${column.name}`];
           return change ? [[column.name, change]] : [];
         }),
       ),
@@ -210,6 +226,7 @@ export const App = () => {
 
   // Comparing with an earlier commit.
   const [commitList, setCommitList] = useState<CommitList>();
+  const [designs, setDesigns] = useState<ReadonlyArray<DesignEntry>>([]);
   const [fromFile, setFromFile] = useState(false);
   const [base, setBase] = useState<string>();
   const [diff, setDiff] = useState<SystemDiff>();
@@ -259,7 +276,35 @@ export const App = () => {
     }
   };
 
-  // The comparison follows the map: after Refresh it is made again.
+  // The designs on offer, read again every 2 seconds: an agent may be writing one.
+  useEffect(() => {
+    if (fromFile) {
+      setDesigns([]);
+      return;
+    }
+    let live = true;
+    const read = () =>
+      fetch("/api/designs")
+        .then(async (response) =>
+          response.ok ? ((await response.json()) as Array<DesignEntry>) : [],
+        )
+        .then((list) => {
+          if (!live) return;
+          setDesigns((now) => (JSON.stringify(now) === JSON.stringify(list) ? now : list));
+        })
+        .catch(() => undefined);
+    void read();
+    const timer = setInterval(() => void read(), 2000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [fromFile]);
+  const designFile = base?.startsWith(designPrefix) ? base.slice(designPrefix.length) : undefined;
+  /** When the design shown was last written: a change means it is read again. */
+  const designModified = designs.find((each) => each.file === designFile)?.modified;
+
+  // The comparison follows the map, and a design its file: after either changes it is made again.
   useEffect(() => {
     if (!base || !map || fromFile) {
       setDiff(undefined);
@@ -268,7 +313,10 @@ export const App = () => {
     }
     let live = true;
     setComparing(true);
-    fetch(`/api/compare?base=${encodeURIComponent(base)}`)
+    const url = designFile
+      ? `/api/design?file=${encodeURIComponent(designFile)}`
+      : `/api/compare?base=${encodeURIComponent(base)}`;
+    fetch(url)
       .then(async (response) => {
         if (!response.ok) throw new Error(await response.text());
         const result = (await response.json()) as SystemDiff;
@@ -287,8 +335,11 @@ export const App = () => {
     return () => {
       live = false;
     };
-  }, [base, map, fromFile]);
-  const all = useMemo(() => (map ? union(map, diff) : undefined), [map, diff]);
+  }, [base, designFile, designModified, map, fromFile]);
+  /** The map drawn: the code's, or the one a design proposes. */
+  const shown = diff?.map ?? map;
+  const proposed = diff?.base.kind === "design";
+  const all = useMemo(() => (shown ? union(shown, diff) : undefined), [shown, diff]);
   const changedFileSet = useMemo(
     () =>
       new Set(diff?.files.flatMap((file) => (file.from ? [file.path, file.from] : [file.path]))),
@@ -300,22 +351,22 @@ export const App = () => {
     [showUtilities, hiddenManagers],
   );
   const graph = useMemo(() => {
-    if (!map) return undefined;
-    const now = overview(map, options);
+    if (!shown) return undefined;
+    const now = overview(shown, options);
     return diff ? withChanges(now, overview(diff.baseMap, options), diff.changes) : now;
-  }, [map, diff, options]);
+  }, [shown, diff, options]);
   const highlight = useMemo(
     () =>
-      map && current
-        ? useCase(map, current.manager, current.operation, chosen, options)
+      shown && current
+        ? useCase(shown, current.manager, current.operation, chosen, options)
         : undefined,
-    [map, current, chosen, options],
+    [shown, current, chosen, options],
   );
   const flow = useMemo(() => {
-    if (!map || !graph) return { nodes: [], edges: [] };
-    if (tab === "schema") return tableFlow((all ?? map).schema.tables, diff);
-    return toFlow(graph, highlight, selected);
-  }, [map, all, diff, graph, tab, highlight, selected]);
+    if (!shown || !graph) return { nodes: [], edges: [] };
+    if (tab === "schema") return tableFlow((all ?? shown).schema.tables, diff);
+    return toFlow(graph, highlight, selected, proposed);
+  }, [shown, all, diff, graph, tab, highlight, selected, proposed]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<BoxNode | TableNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<CallEdge>([]);
@@ -338,10 +389,10 @@ export const App = () => {
     if (selected === id) setSelected(undefined);
   };
 
-  const managers = map?.services.filter((service) => service.kind === "manager") ?? [];
+  const managers = shown?.services.filter((service) => service.kind === "manager") ?? [];
   const currentManager = current ? managers.find((each) => each.id === current.manager) : undefined;
   // Re-fit when the set of boxes changes, but not for a use case or a selection.
-  const flowKey = `${tab}|${showUtilities}|${[...hiddenManagers].sort().join(",")}|${diff?.base.sha ?? ""}`;
+  const flowKey = `${tab}|${showUtilities}|${[...hiddenManagers].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
 
   return (
     <div className="app">
@@ -364,9 +415,10 @@ export const App = () => {
           </button>
         </nav>
         <div className="spacer" />
-        {map && commitList && !fromFile && (
+        {map && !fromFile && (commitList || designs.length > 0) && (
           <CompareSelect
             list={commitList}
+            designs={designs}
             base={base}
             busy={comparing}
             onChange={(sha) => {
@@ -411,6 +463,16 @@ export const App = () => {
             Clear
           </button>
         </div>
+      )}
+
+      {diff?.base.kind === "design" && (
+        <DesignBanner
+          diff={diff}
+          onClose={() => {
+            setBase(undefined);
+            setSelected(undefined);
+          }}
+        />
       )}
 
       <main>
@@ -477,9 +539,9 @@ export const App = () => {
               ))}
             </div>
           )}
-          {map && tab === "services" && highlight && current && currentManager && (
+          {shown && tab === "services" && highlight && current && currentManager && (
             <UseCasePanel
-              map={map}
+              map={shown}
               manager={currentManager}
               operation={current.operation}
               highlight={highlight}
@@ -492,7 +554,7 @@ export const App = () => {
               }}
               onClear={() => setCurrent(undefined)}
               onOpenType={openType}
-              changedFiles={diff ? changedFileSet : undefined}
+              changedFiles={diff && !proposed ? changedFileSet : undefined}
             />
           )}
           {map && selected && tab === "services" && (
@@ -531,8 +593,8 @@ export const App = () => {
             <div className="panel">
               <h2>Schema</h2>
               <p className="muted">
-                {map.schema.tables.length} tables, from Drizzle table definitions. Each is owned by
-                the package that defines it.
+                {(shown ?? map).schema.tables.length} tables, from Drizzle table definitions. Each
+                is owned by the package that defines it.
               </p>
             </div>
           )}
@@ -544,16 +606,28 @@ export const App = () => {
           trail={trail}
           change={diff?.changes[trail[trail.length - 1] ?? ""]}
           base={diff?.base}
-          changedFiles={diff ? changedFileSet : undefined}
-          onDiff={diff ? setDiffFile : undefined}
+          changedFiles={diff && !proposed ? changedFileSet : undefined}
+          onDiff={diff && !proposed ? setDiffFile : undefined}
           onOpen={(type) => setTrail([...trail, type])}
           onBack={() => setTrail(trail.slice(0, -1))}
           onClose={closeSource}
         />
       )}
-      {diff && diffFile && <DiffModal base={diff.base} file={diffFile} onClose={closeDiff} />}
+      {diff?.base.kind === "commit" && diffFile && (
+        <DiffModal base={diff.base.commit} file={diffFile} onClose={closeDiff} />
+      )}
     </div>
   );
+};
+
+/** A service's operations, with those the base had and it no longer does after them. */
+const operationsWithRemoved = (service: Service, diff: SystemDiff | undefined) => {
+  const before = diff?.baseMap.services.find((each) => each.id === service.id);
+  const gone =
+    before?.operations.filter(
+      (operation) => !service.operations.some((each) => each.name === operation.name),
+    ) ?? [];
+  return [...service.operations, ...gone];
 };
 
 /** Whether a use case changed: its signature, or the code of any implementation of it. */
@@ -592,11 +666,7 @@ const OperationButtons = ({
             current?.manager === service.id && current.operation === operation.name ? "active" : ""
           }
           onClick={() => onUseCase(service.id, operation.name)}
-          title={
-            change
-              ? `${operation.signature}\n(${change} since the base commit)`
-              : operation.signature
-          }
+          title={change ? `${operation.signature}\n(${change})` : operation.signature}
         >
           {operation.name}
           {change && (
@@ -721,9 +791,15 @@ const Details = ({
   onOpenFile: (path: string) => void;
 }) => {
   const change = (key: string) => diff?.changes[key];
+  const designed = diff?.base.kind === "design" ? diff.base.design : undefined;
+  /** What the design says about an item. */
+  const note = (key: string) => {
+    const text = designed?.notes[key];
+    return text ? <p className="design-note">{text}</p> : null;
+  };
   /** The changed files behind an item, with their diffs a click away. */
   const files = (paths: ReadonlySet<string> | ((path: string) => boolean)) => {
-    const changed = diff ? changedAmong(diff, paths) : [];
+    const changed = diff && !designed ? changedAmong(diff, paths) : [];
     return changed.length > 0 ? (
       <>
         <h3>Changed files</h3>
@@ -743,7 +819,10 @@ const Details = ({
           {spaced(service.className)} <ChangeBadge change={change(service.id)} />
         </h2>
         <div className="where">{service.id}</div>
-        <div className="where">{where(service)}</div>
+        {!designed || service.file !== designed.file ? (
+          <div className="where">{where(service)}</div>
+        ) : null}
+        {note(service.id)}
         {service.kind === "manager" && (
           <>
             <h3>Use cases</h3>
@@ -760,18 +839,33 @@ const Details = ({
           )}
         </div>
         <ul className="plain">
-          {service.operations.map((operation) => (
-            <li key={operation.name}>
-              <ChangeBadge change={change(`${service.id}#${operation.name}`)} />{" "}
-              <code>
-                <Linked
-                  text={operation.signature}
-                  references={operation.references}
-                  onOpen={onOpenType}
-                />
-              </code>
-            </li>
-          ))}
+          {operationsWithRemoved(service, diff).map((operation) => {
+            const key = `${service.id}#${operation.name}`;
+            const before =
+              change(key) === "changed"
+                ? diff?.baseMap.services
+                    .find((each) => each.id === service.id)
+                    ?.operations.find((each) => each.name === operation.name)
+                : undefined;
+            return (
+              <li key={operation.name} className={change(key) === "removed" ? "removed" : ""}>
+                <ChangeBadge change={change(key)} />{" "}
+                <code>
+                  <Linked
+                    text={operation.signature}
+                    references={operation.references}
+                    onOpen={onOpenType}
+                  />
+                </code>
+                {before && (
+                  <div className="was">
+                    was <code>{before.signature}</code>
+                  </div>
+                )}
+                {note(key)}
+              </li>
+            );
+          })}
         </ul>
         <h3>Implementations</h3>
         <ul className="plain">
@@ -796,10 +890,14 @@ const Details = ({
                   .filter((each) => change(`${service.id}@${implementation.name}#${each.name}`))
                   .map((each) => each.name);
                 return changed.length > 0 ? (
-                  <div className="changed-operations">Code changed: {changed.join(", ")}</div>
+                  <div className="changed-operations">
+                    {designed ? "To build or change" : "Code changed"}: {changed.join(", ")}
+                  </div>
                 ) : null;
               })()}
-              <div className="where">{where(implementation)}</div>
+              {implementation.style !== "design" && (
+                <div className="where">{where(implementation)}</div>
+              )}
             </li>
           ))}
           {service.implementations.length === 0 && <li className="muted">None found.</li>}
@@ -823,6 +921,7 @@ const Details = ({
           {client.name} <ChangeBadge change={change(client.id)} />
         </h2>
         <div className="where">{client.dir}</div>
+        {note(client.id)}
         <h3>Calls</h3>
         <ul className="plain">
           {client.calls.map((step) => (
@@ -869,13 +968,21 @@ const Details = ({
           </button>
         )}
         <div className="where">{where(table)}</div>
+        {note(table.id)}
         <ul className="plain">
-          {table.columns.map((column) => (
-            <li key={column.name}>
+          {withRemovedColumns(table, diff).columns.map((column) => (
+            <li
+              key={column.name}
+              className={change(`${table.id}.${column.name}`) === "removed" ? "removed" : ""}
+            >
               <ChangeBadge change={change(`${table.id}.${column.name}`)} />{" "}
               <code>{column.name}</code> {column.type}
               {column.primaryKey ? ", primary key" : column.notNull ? ", not null" : ""}
               {column.enumValues ? `, one of ${column.enumValues.join(", ")}` : ""}
+              {column.references
+                ? `, refers to ${column.references.table.split("/").pop()}.${column.references.column}`
+                : ""}
+              {note(`${table.id}.${column.name}`)}
             </li>
           ))}
         </ul>

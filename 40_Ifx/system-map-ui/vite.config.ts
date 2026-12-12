@@ -5,7 +5,19 @@ export default defineConfig({
   plugins: [viteReact()],
   // Relative asset URLs, so the CLI can serve the build from any folder.
   base: "./",
-  build: { outDir: "dist", emptyOutDir: true },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    // One bundle is fine: the CLI serves it from this machine, so its size costs nothing.
+    chunkSizeWarningLimit: 2000,
+    rolldownOptions: {
+      onwarn(warning, warn) {
+        // React Compiler's runtime starts with "use no memo", which bundling drops harmlessly.
+        if (warning.code === "MODULE_LEVEL_DIRECTIVE") return;
+        warn(warning);
+      },
+    },
+  },
   // In development, `system-map serve` supplies the data.
   server: { proxy: { "/api": "http://127.0.0.1:4310" } },
 });

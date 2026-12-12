@@ -1,0 +1,92 @@
+{
+  "designVersion": 1,
+  "title": "Example: read receipts",
+  "summary": "An example proposal, to show the format. Recipients can confirm they read a welcome: a new ReceiptManager records the receipt, a ReceiptEngine decides whether it counts, and MessageAccess stores it in a new receipts table. The welcome page asks for receipts. The messages table drops stored_at in favour of the receipt's time.",
+  "services": [
+    {
+      "className": "ReceiptManager",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-receipt-manager-contract",
+      "notes": "Owns the read-receipt use case.",
+      "operations": [
+        {
+          "name": "confirm",
+          "signature": "confirm(messageId: string): Effect.Effect<Receipt, ReceiptRejected | MessageAccessError>",
+          "calls": ["receipt-engine#judge", "message-access#storeReceipt"],
+          "notes": "Idempotent: a second confirm returns the first receipt."
+        }
+      ]
+    },
+    {
+      "className": "ReceiptEngine",
+      "kind": "engine",
+      "package": "@h4hkit/skippy-receipt-engine-contract",
+      "operations": [
+        {
+          "name": "judge",
+          "signature": "judge(message: MessageRecord, now: Date): Effect.Effect<Receipt, ReceiptRejected>"
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-message-access-contract/message-access",
+      "operations": [
+        {
+          "name": "storeReceipt",
+          "signature": "storeReceipt(receipt: Receipt): Effect.Effect<void, MessageAccessError>",
+          "calls": ["database-utility#drizzle", "table:receipts"]
+        },
+        {
+          "name": "listRecent",
+          "signature": "listRecent(limit: number, after?: string): Effect.Effect<ReadonlyArray<MessageRecord>, MessageAccessError>",
+          "notes": "Pages by message id."
+        }
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "Receipt",
+      "package": "@h4hkit/skippy-receipt-manager-contract",
+      "source": "export class Receipt extends Schema.Class<Receipt>(\"Receipt\")({\n  messageId: Schema.String,\n  readAt: Schema.Date,\n}) {}"
+    },
+    {
+      "name": "ReceiptRejected",
+      "package": "@h4hkit/skippy-receipt-manager-contract",
+      "source": "export class ReceiptRejected extends Schema.TaggedErrorClass<ReceiptRejected>()(\"ReceiptRejected\", {\n  reason: Schema.String,\n}) {}"
+    }
+  ],
+  "tables": [
+    {
+      "name": "receipts",
+      "package": "@h4hkit/skippy-message-access-postgres",
+      "notes": "One row per message at most.",
+      "columns": [
+        {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "references": { "table": "messages", "column": "id" }
+        },
+        { "name": "read_at", "type": "timestamp", "notNull": true }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-message-access-postgres/messages",
+      "columns": [{ "name": "stored_at", "remove": true }]
+    }
+  ],
+  "clients": [
+    {
+      "id": "@h4hkit/skippy-web",
+      "calls": [
+        "welcome-manager#greet",
+        "welcome-manager#recent",
+        "welcome-manager#welcomeLater",
+        "receipt-manager#confirm"
+      ],
+      "notes": "A Read button on each welcome."
+    }
+  ]
+}

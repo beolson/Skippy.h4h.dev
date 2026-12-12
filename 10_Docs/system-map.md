@@ -10,13 +10,14 @@ It is exempt from the [service taxonomy](system-taxonomy.md#development-tools): 
 
 ## Commands
 
-| Command                                                                | Does                                                                                                                      |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `just map`                                                             | Builds the tool and serves the diagrams on http://127.0.0.1:4310                                                          |
-| `just map-json [out]`                                                  | Builds the tool and writes the map as JSON (`system-map.json`)                                                            |
-| `system-map check [--root <dir>] [--ifx <pkg>]`                        | Fails if the code breaks [a rule](#rules); `just check` runs it                                                           |
-| `system-map json --out <file> [--root <dir>] [--ifx <pkg>]`            | Writes the map as JSON                                                                                                    |
-| `system-map serve [--port 4310] [--root <dir>] [--ifx <pkg>] [--open]` | Serves the diagrams; **Refresh** re-reads the code, and **Compare with** [compares it with a commit](#comparing-versions) |
+| Command                                                                                  | Does                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `just map`                                                                               | Builds the tool and serves the diagrams on http://127.0.0.1:4310                                                                                            |
+| `just map-json [out]`                                                                    | Builds the tool and writes the map as JSON (`system-map.json`)                                                                                              |
+| `system-map check [--root <dir>] [--ifx <pkg>]`                                          | Fails if the code breaks [a rule](#rules); `just check` runs it                                                                                             |
+| `system-map json --out <file> [--root <dir>] [--ifx <pkg>]`                              | Writes the map as JSON                                                                                                                                      |
+| `system-map serve [--port 4310] [--root <dir>] [--ifx <pkg>] [--designs <dir>] [--open]` | Serves the diagrams; **Refresh** re-reads the code, and **Compare with** [compares it with a commit](#comparing-versions) or [a design](#designing-changes) |
+| `just design <file>`, `system-map design <file> [--root <dir>]`                          | Lists what a [design](#designing-changes) still needs built, and its problems; fails on a problem                                                           |
 
 `--root` defaults to the current folder. `--ifx` names the package that defines the service framework (default `@h4hkit/service-ifx`).
 
@@ -51,6 +52,86 @@ Limits:
 - A package that no longer exists has no dependencies to link, so it analyzes with diagnostics. The **Changes** panel says so.
 - Snapshots are deleted when the server stops.
 
+## Designing changes
+
+A **design** proposes changes to the services, their contracts, the calls between them and the schema, before any code is written. It doesn't cover how an operation does its work. An agent writes the design as a `*.design.json` file in [`10_Docs/designs`](designs/README.md). The user reviews it in the system map, and the two refine it together. The agent then implements it. The design is committed with the work, as its spec.
+
+**Compare with** lists the designs under **Proposed designs**. Picking one draws the map as it would be once the design is built, marked as a comparison is: **+** added, **•** changed, **−** removed. Added boxes have a dashed outline, because they aren't built yet. A banner gives the design's title and summary, counts what it adds, changes and removes, and lists its problems. The details panel shows the design's notes on each item, and for a changed operation its old signature. A type the design adds or changes opens as a diff. The view reloads within 2 seconds of the file changing.
+
+The comparison is always with the code as it is now. A part already built matches the code and drops out. **"Nothing left to build"** means the code matches the design. `just design <file>` prints the same list, so an agent can check its progress, and exits non-zero while the design has errors.
+
+### The format
+
+```jsonc
+{
+  "designVersion": 1,
+  "title": "Read receipts",
+  "summary": "Why, and what it enables.",
+  "services": [
+    {
+      "className": "ReceiptManager",
+      "kind": "manager", // manager | engine | resource-access | utility
+      "package": "@h4hkit/skippy-receipt-manager-contract", // id: <package>/<kebab className>
+      "notes": "Shown in the details panel.",
+      "operations": [
+        {
+          "name": "confirm",
+          "signature": "confirm(messageId: string): Effect.Effect<Receipt, ReceiptRejected>",
+          "calls": ["receipt-engine#judge", "message-access#storeReceipt"],
+        },
+      ],
+    },
+    {
+      "id": "@h4hkit/skippy-message-access-contract/message-access",
+      "operations": [{ "name": "markDelivered", "remove": true }],
+    },
+  ],
+  "types": [
+    {
+      "name": "Receipt",
+      "package": "…",
+      "source": "export class Receipt extends Schema.Class<Receipt>(\"Receipt\")({ … }) {}",
+    },
+  ],
+  "tables": [
+    {
+      "name": "receipts",
+      "package": "@h4hkit/skippy-message-access-postgres", // id: <package>/<name>
+      "columns": [
+        {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": true,
+          "references": { "table": "messages", "column": "id" },
+        },
+      ],
+    },
+  ],
+  "jobs": [
+    {
+      "id": "receipt",
+      "package": "…",
+      "handler": { "client": "@h4hkit/skippy-worker", "calls": ["receipt-manager#confirm"] },
+    },
+  ],
+  "clients": [
+    { "id": "@h4hkit/skippy-web", "calls": ["welcome-manager#greet", "receipt-manager#confirm"] },
+  ],
+}
+```
+
+[`designs/example-read-receipts.design.json`](designs/example-read-receipts.design.json) is a full example. Every item can have `notes`.
+
+How a design is applied to the code:
+
+- **Matching.** Each item is matched to the code by id. An unknown id adds the item, a known one changes the fields given, and `"remove": true` removes it. Operations are matched within their service by name, and columns within their table by name. Anything the design doesn't mention stays as it is.
+- **Calls** are written as `<service>#<operation>`, `<service>` (a dependency with no known operation), `job:<id>` or `table:<table>`. A service can be named by its id, or by its name (`message-access`) when that is unambiguous. A table can be named by its id or its SQL name.
+- An operation's `calls` lists **every** call it makes. The calls are applied to each implementation: those not listed are removed, and new ones are added. Leave `calls` out to keep the calls the code makes. A new service gets one implementation, `<ClassName> (proposed)`.
+- **Restating isn't changing.** A signature, column or type source that matches the code, whitespace aside, is not marked. Neither are calls that match the code's, in any order.
+- **Problems.** Mistakes are reported as the design's problems: a call to an operation that doesn't exist, removing something that isn't there, a new item missing a field it needs, or an unknown key in the file. Calls to something the design removes are dropped, with a note.
+
+`--designs` names the folder, relative to `--root` (default `designs`). `just map` passes `10_Docs/designs`.
+
 ## Rules
 
 `system-map check` reports the rules the compiler can't enforce, because they need every package at once. Today there is one:
@@ -75,4 +156,4 @@ What it can't see is reported under **diagnostics**. It does not follow calls ma
 
 `vp -C 40_Ifx/system-map run build` builds the UI (`40_Ifx/system-map-ui`) and the CLI, and copies the UI into `dist/ui`. The package's `bin` is `system-map` → `dist/cli.mjs`; everything except `typescript` (which ships its native compiler) is bundled. Both packages are `private` until we publish.
 
-The JSON format is defined in `src/model.ts` (`schemaVersion: 3`). `types` holds the source of every workspace type a contract names; types from dependencies, and the framework's own, are left out.
+The JSON format is defined in `src/model.ts` (`schemaVersion: 4`); the design format in `src/design/format.ts`. `types` holds the source of every workspace type a contract names; types from dependencies, and the framework's own, are left out.

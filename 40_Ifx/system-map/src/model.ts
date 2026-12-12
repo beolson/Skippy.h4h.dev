@@ -3,7 +3,7 @@
  * the UI reads it from `/api/map`. Paths are relative to `root`, with forward slashes.
  */
 
-export const schemaVersion = 3;
+export const schemaVersion = 4;
 
 /**
  * A short hash of an item's code, whitespace aside. Comparing two versions of the map, an item
@@ -81,7 +81,8 @@ export interface Implementation extends Location {
   /** The exported name, such as `MessageAccessPostgres` or `DatabaseUtility.layer`. */
   readonly name: string;
   readonly package: string;
-  readonly style: "layer" | "succeed" | "workflow";
+  /** `design`: one a design proposes for a new service; there is no code for it yet. */
+  readonly style: "layer" | "succeed" | "workflow" | "design";
   /** Every service the implementation refers to, whether or not an operation calls it. */
   readonly dependencies: ReadonlyArray<string>;
   readonly operations: ReadonlyArray<ImplementationOperation>;
@@ -230,9 +231,34 @@ export interface ChangedFile {
   readonly removed: number;
 }
 
+/** A design proposal: a `*.design.json` file describing changes to make. */
+export interface DesignInfo {
+  /** The file, relative to `root`. */
+  readonly file: string;
+  readonly title: string;
+  readonly summary?: string;
+  /** When the file was last written, in ms since the epoch. */
+  readonly modified: number;
+  /** Notes on items, keyed as `SystemDiff.changes` is. */
+  readonly notes: Readonly<Record<string, string>>;
+}
+
+/** A design file in the designs folder. */
+export interface DesignEntry {
+  readonly file: string;
+  readonly title: string;
+  readonly summary?: string;
+  readonly modified: number;
+}
+
+/** What a diff compares the code with: an earlier commit, or a proposed design. */
+export type DiffBase =
+  | { readonly kind: "commit"; readonly commit: Commit }
+  | { readonly kind: "design"; readonly design: DesignInfo };
+
 /**
- * What changed between a base commit and the working tree. `changes` holds an entry for each
- * item that differs, keyed as below; items left out are unchanged.
+ * What changed between two maps. `changes` holds an entry for each item that differs, keyed as
+ * below; items left out are unchanged.
  *
  * - services and types: their id
  * - a contract's operations, by signature: `<service id>#<operation>`
@@ -242,11 +268,20 @@ export interface ChangedFile {
  * - columns: `<table id>.<column name>`
  *
  * Calls between boxes are compared by drawing both maps.
+ *
+ * Compared with a commit, `baseMap` is the commit's map and the working tree's map is the other
+ * side. Compared with a design, `baseMap` is the working tree's map and `map` is the map the design
+ * proposes: what the code would be once the design is built.
  */
 export interface SystemDiff {
-  readonly base: Commit;
-  /** The map of the base commit, to draw what was removed. */
+  readonly base: DiffBase;
+  /** The map to draw what was removed from. */
   readonly baseMap: SystemMap;
+  /** For a design: the proposed map, to draw instead of the working tree's. */
+  readonly map?: SystemMap;
   readonly changes: Readonly<Record<string, Change>>;
+  /** The files that changed; none for a design. */
   readonly files: ReadonlyArray<ChangedFile>;
+  /** For a design: what is wrong with it, such as a call to an operation that doesn't exist. */
+  readonly problems?: ReadonlyArray<Diagnostic>;
 }
