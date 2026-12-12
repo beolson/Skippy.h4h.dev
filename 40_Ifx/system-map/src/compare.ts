@@ -29,9 +29,16 @@ export const compare = (
   base: { readonly commit: Commit; readonly map: SystemMap },
   current: SystemMap,
   files: ReadonlyArray<ChangedFile>,
-): SystemDiff => {
+): SystemDiff => ({
+  base: { kind: "commit", commit: base.commit },
+  baseMap: base.map,
+  changes: changesBetween(base.map, current),
+  files,
+});
+
+/** What was added, removed and changed from `baseMap` to `current`, keyed as `SystemDiff.changes`. */
+export const changesBetween = (baseMap: SystemMap, current: SystemMap): Record<string, Change> => {
   const changes: Record<string, Change> = {};
-  const baseMap = base.map;
 
   // Implementations, then operations: a service changed when anything in it did.
   const implementations = (map: SystemMap) =>
@@ -149,5 +156,5 @@ export const compare = (
     (a, b) => a.fingerprint !== b.fingerprint,
   );
 
-  return { base: base.commit, baseMap, changes, files };
+  return changes;
 };

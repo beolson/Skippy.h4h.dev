@@ -5,9 +5,10 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Console, Effect } from "effect";
-import { Command, Flag } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 import { analyze, defaultIfx } from "./analyze/index";
-import type { SystemMap } from "./model";
+import { Designs, designDiff } from "./design/designs";
+import type { Change, SystemDiff, SystemMap } from "./model";
 import { startServer } from "./server";
 import { Versions } from "./versions";
 
@@ -18,6 +19,11 @@ const root = Flag.Directory("root", { mustExist: true }).pipe(
 const ifx = Flag.String("ifx").pipe(
   Flag.withDescription("The package that defines the service framework."),
   Flag.withDefault(defaultIfx),
+);
+
+const designsFolder = Flag.String("designs").pipe(
+  Flag.withDescription("The folder of design proposals (*.design.json), relative to --root."),
+  Flag.withDefault("designs"),
 );
 
 const run = (rootDir: string, ifxPackage: string) =>
@@ -59,6 +65,47 @@ const json = Command.make(
 ).pipe(Command.withDescription("Write the system map as JSON."));
 
 class RulesBroken extends Error {}
+class DesignProblems extends Error {}
+
+const changeMark: Record<Change, string> = { added: "+", changed: "~", removed: "-" };
+
+/** What a design would change, one line each, in the order the keys sort. */
+const describe = (diff: SystemDiff) =>
+  Object.entries(diff.changes)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, change]) => `  ${changeMark[change]} ${key}`);
+
+const design = Command.make(
+  "design",
+  {
+    root,
+    ifx,
+    file: Argument.File("file", { mustExist: true }).pipe(
+      Argument.withDescription("The design file (*.design.json)."),
+    ),
+  },
+  ({ root, ifx, file }) =>
+    Effect.gen(function* () {
+      const map = yield* run(root, ifx);
+      const diff = designDiff(resolve(root), resolve(file), map);
+      const title = diff.base.kind === "design" ? diff.base.design.title : file;
+      const lines = describe(diff);
+      yield* Console.log(
+        lines.length === 0
+          ? `${title}: nothing left to build; the code matches the design.`
+          : `${title}: ${lines.length} change(s) still to make (+ add, ~ change, - remove):\n${lines.join("\n")}`,
+      );
+      const problems = diff.problems ?? [];
+      yield* Effect.forEach(problems, (each) => Console.warn(`${each.level}: ${each.message}`));
+      if (problems.some((each) => each.level === "error")) {
+        return yield* Effect.fail(new DesignProblems(`${problems.length} problem(s) in ${file}.`));
+      }
+    }),
+).pipe(
+  Command.withDescription(
+    "Compare the code with a design proposal: list what is still to be built, and the design's problems.",
+  ),
+);
 
 const check = Command.make("check", { root, ifx }, ({ root, ifx }) =>
   Effect.gen(function* () {
@@ -92,6 +139,7 @@ const serve = Command.make(
   {
     root,
     ifx,
+    designs: designsFolder,
     port: Flag.Int("port").pipe(
       Flag.withAlias("p"),
       Flag.withDescription("The port to serve on, on 127.0.0.1."),
@@ -102,7 +150,7 @@ const serve = Command.make(
       Flag.withDefault(false),
     ),
   },
-  ({ root, ifx, port, open }) =>
+  ({ root, ifx, designs, port, open }) =>
     Effect.gen(function* () {
       let map = yield* run(root, ifx);
       yield* reportDiagnostics(map);
@@ -116,7 +164,16 @@ const serve = Command.make(
         (versions) => Effect.sync(() => versions?.close()),
       );
       yield* Effect.acquireRelease(
-        Effect.promise(() => startServer({ port, host: "127.0.0.1", uiDir, getMap, versions })),
+        Effect.promise(() =>
+          startServer({
+            port,
+            host: "127.0.0.1",
+            uiDir,
+            getMap,
+            versions,
+            designs: new Designs(resolve(root), resolve(root, designs), () => map),
+          }),
+        ),
         (server) => Effect.sync(() => server.close()),
       );
       const url = `http://127.0.0.1:${port}`;
@@ -130,7 +187,7 @@ const serviceMap = Command.make("system-map").pipe(
   Command.withDescription(
     "Map a service-ifx workspace: its services, call chains and database schema.",
   ),
-  Command.withSubcommands([check, json, serve]),
+  Command.withSubcommands([check, design, json, serve]),
 );
 
 NodeRuntime.runMain(

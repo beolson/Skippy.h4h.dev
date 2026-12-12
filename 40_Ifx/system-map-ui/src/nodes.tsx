@@ -20,12 +20,15 @@ export type BoxData = {
   dimmed: boolean;
   selected: boolean;
   change?: Change | undefined;
+  /** Drawn from a design: what is added isn't built yet. */
+  proposed?: boolean | undefined;
 };
 export type BoxNode = Node<BoxData, "box">;
 export type TableNodeData = {
   table: Table;
   dimmed: boolean;
   change?: Change | undefined;
+  proposed?: boolean | undefined;
   /** Column name → its change. */
   columns?: ReadonlyMap<string, Change>;
 };
@@ -72,25 +75,31 @@ const Handles = () => (
 
 const className = (
   base: string,
-  data: { dimmed: boolean; selected?: boolean; change?: Change | undefined },
+  data: {
+    dimmed: boolean;
+    selected?: boolean;
+    change?: Change | undefined;
+    proposed?: boolean | undefined;
+  },
 ) =>
   [
     base,
     data.dimmed ? "dimmed" : "",
     data.selected ? "selected" : "",
     data.change ? `change-${data.change}` : "",
+    data.proposed && data.change === "added" ? "proposed" : "",
   ]
     .filter(Boolean)
     .join(" ");
 
 const changeSymbol: Record<Change, string> = { added: "+", changed: "•", removed: "−" };
 const changeTitle: Record<Change, string> = {
-  added: "Added since the base commit",
-  changed: "Changed since the base commit",
-  removed: "Removed since the base commit",
+  added: "Added",
+  changed: "Changed",
+  removed: "Removed",
 };
 
-/** A marker for what changed since the base commit: + added, • changed, − removed. */
+/** A marker for what changed, or what a design changes: + added, • changed, − removed. */
 export const ChangeBadge = ({
   change,
   corner = false,

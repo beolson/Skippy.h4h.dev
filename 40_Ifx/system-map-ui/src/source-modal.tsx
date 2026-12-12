@@ -1,4 +1,4 @@
-import type { Change, Commit, SystemMap, TypeReference } from "@h4hkit/system-map/model";
+import type { Change, Commit, DiffBase, SystemMap, TypeReference } from "@h4hkit/system-map/model";
 import { Fragment, useEffect, useState } from "react";
 import { parseDiff } from "./diff-modal";
 import { Modal } from "./modal";
@@ -102,8 +102,8 @@ export const SourceModal = ({
   trail: ReadonlyArray<string>;
   /** What changed in the type shown, when comparing. */
   change?: Change | undefined;
-  /** The commit compared with, if any. */
-  base?: Commit | undefined;
+  /** The commit or design compared with, if any. */
+  base?: DiffBase | undefined;
   /** The files that changed since `base`. */
   changedFiles?: ReadonlySet<string> | undefined;
   onOpen: (type: string) => void;
@@ -114,14 +114,24 @@ export const SourceModal = ({
 }) => {
   const type = map.types?.find((each) => each.id === trail[trail.length - 1]);
   const previous = map.types?.find((each) => each.id === trail[trail.length - 2]);
-  const diffs = useFileDiffs(
-    base,
+  const commit = base?.kind === "commit" ? base.commit : undefined;
+  const fileDiffs = useFileDiffs(
+    commit,
     change === "changed"
       ? (type?.declarations ?? [])
           .map((each) => each.file)
           .filter((file) => changedFiles?.has(file))
       : [],
   );
+  const designDiff = useDesignDiff(
+    base?.kind === "design" && change === "changed" ? base.design.file : undefined,
+    type?.id,
+  );
+  // A design gives a changed type one declaration: its diff is that declaration's.
+  const diffs =
+    designDiff === undefined
+      ? fileDiffs
+      : new Map((type?.declarations ?? []).map((each) => [each.file, designDiff]));
   return (
     <Modal
       title={
@@ -130,7 +140,9 @@ export const SourceModal = ({
         </>
       }
       subtitle={
-        base && change ? `${type?.package ?? ""}: ${change} since ${base.short}` : type?.package
+        base && change
+          ? `${type?.package ?? ""}: ${change} ${base.kind === "commit" ? `since ${base.commit.short}` : "by the design"}`
+          : type?.package
       }
       label={type ? `Source of ${type.name}` : "Source"}
       onClose={onClose}
@@ -182,6 +194,25 @@ export const SourceModal = ({
       })}
     </Modal>
   );
+};
+
+/** The diff of a type a design changes, from the code to the design. */
+const useDesignDiff = (file: string | undefined, type: string | undefined) => {
+  const [diff, setDiff] = useState<string>();
+  useEffect(() => {
+    setDiff(undefined);
+    if (!file || !type) return;
+    let live = true;
+    const query = new URLSearchParams({ file, type });
+    fetch(`/api/design-diff?${query.toString()}`)
+      .then(async (response) => (response.ok ? response.text() : ""))
+      .then((text) => live && setDiff(text))
+      .catch(() => live && setDiff(""));
+    return () => {
+      live = false;
+    };
+  }, [file, type]);
+  return diff;
 };
 
 /** The diffs of some files since `base`, fetched once each. */

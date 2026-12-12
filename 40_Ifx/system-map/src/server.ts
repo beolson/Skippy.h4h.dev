@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
+import type { Designs } from "./design/designs";
 import type { SystemMap } from "./model";
 import { BadRequest, type Versions } from "./versions";
 
@@ -22,6 +23,8 @@ export interface ServerOptions {
   readonly getMap: (refresh: boolean) => SystemMap;
   /** Comparing with earlier commits; absent outside a git repository. */
   readonly versions?: Versions | undefined;
+  /** The design proposals. */
+  readonly designs: Designs;
 }
 
 type Response = import("node:http").ServerResponse;
@@ -49,7 +52,10 @@ const answer = (response: Response, make: () => unknown) => {
  * - `GET /api/map`, the map (add `?refresh=1` to re-analyze);
  * - `GET /api/commits`, the commits to compare with (404 outside a git repository);
  * - `GET /api/compare?base=<sha>`, what changed since that commit;
- * - `GET /api/diff?base=<sha>&file=<path>`, a unified diff of a file that changed.
+ * - `GET /api/diff?base=<sha>&file=<path>`, a unified diff of a file that changed;
+ * - `GET /api/designs`, the design proposals;
+ * - `GET /api/design?file=<path>`, what a design would change;
+ * - `GET /api/design-diff?file=<path>&type=<id>`, a unified diff of a type a design changes.
  */
 export const startServer = (options: ServerOptions): Promise<Server> =>
   new Promise((resolve, reject) => {
@@ -63,6 +69,15 @@ export const startServer = (options: ServerOptions): Promise<Server> =>
       const query = (name: string) => url.searchParams.get(name) ?? "";
       const versions = options.versions;
       switch (url.pathname) {
+        case "/api/designs":
+          answer(response, () => options.designs.list());
+          return;
+        case "/api/design":
+          answer(response, () => options.designs.compare(query("file")));
+          return;
+        case "/api/design-diff":
+          answer(response, () => options.designs.typeDiff(query("file"), query("type")));
+          return;
         case "/api/map":
           answer(response, () => options.getMap(url.searchParams.has("refresh")));
           return;

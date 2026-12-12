@@ -670,3 +670,82 @@ button.link.strong {
   font-size: 13px;
   color: #a86400;
 }
+
+/* A proposed design */
+.design-banner {
+  padding: 8px 16px;
+  border-bottom: 1px solid #c9b8f0;
+  background: #f4f0fd;
+  font-size: 14px;
+}
+.design-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.chip.design {
+  color: #5b3cc4;
+  border-color: #5b3cc4;
+  background: #fff;
+  font-weight: 600;
+}
+.design-counts {
+  display: flex;
+  gap: 10px;
+  font-weight: 600;
+}
+.design-counts .plus {
+  color: #1f9d55;
+}
+.design-counts .changed {
+  color: #b86f00;
+}
+.design-counts .minus {
+  color: #d64545;
+}
+.design-summary {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  max-width: 110ch;
+}
+.design-problems {
+  margin-top: 6px;
+}
+.design-problems .error {
+  color: #b42318;
+}
+.design-problems .warning {
+  color: #8a5a00;
+}
+.design-note {
+  margin: 4px 0;
+  padding: 4px 8px;
+  border-left: 3px solid #9b82e0;
+  background: #f7f4fe;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+/* Added by a design: not built yet, so dashed rather than solid. */
+.box.change-added.proposed,
+.table-node.change-added.proposed {
+  outline-style: dashed;
+}
+.box.proposed {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0%) 0 8px,
+    rgb(255 255 255 / 35%) 8px 16px
+  );
+}
+.panel li.removed code {
+  text-decoration: line-through;
+  color: #8a8a8a;
+}
+.panel .was {
+  font-size: 12px;
+  color: #6e6e73;
+}
+.panel .was code {
+  text-decoration: line-through;
+}

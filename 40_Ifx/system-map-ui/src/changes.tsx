@@ -2,6 +2,8 @@ import type {
   Change,
   ChangedFile,
   CommitList,
+  DesignEntry,
+  DiffBase,
   Service,
   SystemDiff,
   SystemMap,
@@ -60,17 +62,26 @@ const subjectLength = 64;
 const short = (text: string) =>
   text.length > subjectLength ? `${text.slice(0, subjectLength - 1)}…` : text;
 
-/** The header's "Compare with" selector. */
+/** The value of a design in the "Compare with" selector: this, then its file. */
+export const designPrefix = "design:";
+
+/** Tells one comparison from another. */
+export const diffKey = (base: DiffBase) =>
+  base.kind === "commit" ? base.commit.sha : `${designPrefix}${base.design.file}`;
+
+/** The header's "Compare with" selector: earlier commits, and proposed designs. */
 export const CompareSelect = ({
   list,
+  designs,
   base,
   busy,
   onChange,
 }: {
-  list: CommitList;
+  list: CommitList | undefined;
+  designs: ReadonlyArray<DesignEntry>;
   base: string | undefined;
   busy: boolean;
-  onChange: (sha: string | undefined) => void;
+  onChange: (value: string | undefined) => void;
 }) => (
   <label className="compare">
     <span className="muted">Compare with</span>
@@ -80,29 +91,101 @@ export const CompareSelect = ({
       disabled={busy}
     >
       <option value="">Nothing</option>
-      {list.commits.map((commit) => {
-        const head = commit.sha === list.head;
-        const label = head
-          ? list.dirty
-            ? `HEAD ${commit.short}: uncommitted changes`
-            : `HEAD ${commit.short} ${short(commit.subject)}`
-          : commit.branchPoint
-            ? `${commit.short} ${list.defaultBranch} (branch point): ${short(commit.subject)}`
-            : `${commit.short} ${short(commit.subject)}`;
-        return (
-          <option
-            key={commit.sha}
-            value={commit.sha}
-            title={`${commit.subject}\n${commit.author}, ${new Date(commit.date).toLocaleString()}`}
-          >
-            {label}
-          </option>
-        );
-      })}
+      {designs.length > 0 && (
+        <optgroup label="Proposed designs">
+          {designs.map((design) => (
+            <option
+              key={design.file}
+              value={`${designPrefix}${design.file}`}
+              title={design.summary ? `${design.file}\n${design.summary}` : design.file}
+            >
+              Design: {short(design.title)}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {list && list.commits.length > 0 && (
+        <optgroup label="Commits">
+          {list.commits.map((commit) => {
+            const head = commit.sha === list.head;
+            const label = head
+              ? list.dirty
+                ? `HEAD ${commit.short}: uncommitted changes`
+                : `HEAD ${commit.short} ${short(commit.subject)}`
+              : commit.branchPoint
+                ? `${commit.short} ${list.defaultBranch} (branch point): ${short(commit.subject)}`
+                : `${commit.short} ${short(commit.subject)}`;
+            return (
+              <option
+                key={commit.sha}
+                value={commit.sha}
+                title={`${commit.subject}\n${commit.author}, ${new Date(commit.date).toLocaleString()}`}
+              >
+                {label}
+              </option>
+            );
+          })}
+        </optgroup>
+      )}
     </select>
     {busy && <span className="muted">Analyzing…</span>}
   </label>
 );
+
+/** How many items a diff adds, changes and removes, counting each box and each part of one. */
+const counts = (diff: SystemDiff) => {
+  const totals: Record<Change, number> = { added: 0, changed: 0, removed: 0 };
+  for (const [key, change] of Object.entries(diff.changes)) {
+    // An implementation's code (`<service id>@<implementation>`) is counted with its operations,
+    // not again on its own. A scoped package's id starts with `@` too.
+    if (key.slice(1).includes("@")) continue;
+    totals[change] += 1;
+  }
+  return totals;
+};
+
+/** The strip that says a design is shown: what it is for, what it changes, what's wrong with it. */
+export const DesignBanner = ({ diff, onClose }: { diff: SystemDiff; onClose: () => void }) => {
+  if (diff.base.kind !== "design") return null;
+  const { design } = diff.base;
+  const totals = counts(diff);
+  const problems = diff.problems ?? [];
+  const nothing = totals.added + totals.changed + totals.removed === 0;
+  return (
+    <div className="design-banner">
+      <div className="design-heading">
+        <span className="chip design">Proposal, not built</span>
+        <strong>{design.title}</strong>
+        <span className="where">{design.file}</span>
+        <span className="design-counts">
+          {nothing ? (
+            <span className="muted">Nothing left to build: the code matches this design.</span>
+          ) : (
+            <>
+              <span className="plus">+{totals.added} to add</span>
+              <span className="changed">•{totals.changed} to change</span>
+              <span className="minus">−{totals.removed} to remove</span>
+            </>
+          )}
+        </span>
+        <div className="spacer" />
+        <button type="button" onClick={onClose}>
+          Close design
+        </button>
+      </div>
+      {design.summary && <p className="design-summary">{design.summary}</p>}
+      {problems.length > 0 && (
+        <ul className="plain design-problems">
+          {problems.map((each, index) => (
+            <li key={index} className={each.level}>
+              {each.level === "error" ? "Problem" : "Note"}: {each.message}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
 
 /** Files that changed, each opening its diff. */
 export const ChangedFiles = ({
@@ -198,17 +281,36 @@ export const ChangesPanel = ({
   const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
   return (
     <div className="panel">
-      <h2>Changes since {diff.base.short}</h2>
-      <p className="muted">
-        {diff.base.subject}. Compared with the working tree, uncommitted changes included.
-      </p>
-      {diff.baseMap.diagnostics.length > 0 && (
+      {diff.base.kind === "commit" ? (
+        <>
+          <h2>Changes since {diff.base.commit.short}</h2>
+          <p className="muted">
+            {diff.base.commit.subject}. Compared with the working tree, uncommitted changes
+            included.
+          </p>
+        </>
+      ) : (
+        <>
+          <h2>Proposed changes</h2>
+          <p className="muted">
+            What building <strong>{diff.base.design.title}</strong> would change in the code. Parts
+            already built match the code and are not listed.
+          </p>
+        </>
+      )}
+      {diff.base.kind === "commit" && diff.baseMap.diagnostics.length > 0 && (
         <div className="notice">
           The base commit analyzed with {diff.baseMap.diagnostics.length} diagnostics, so this
           comparison may be incomplete.
         </div>
       )}
-      {count === 0 && <p className="muted">No service, table or type changed.</p>}
+      {count === 0 && (
+        <p className="muted">
+          {diff.base.kind === "design"
+            ? "The code matches this design."
+            : "No service, table or type changed."}
+        </p>
+      )}
       {groups
         .filter((group) => group.entries.length > 0)
         .map((group) => (
@@ -230,12 +332,14 @@ export const ChangesPanel = ({
             </ul>
           </div>
         ))}
-      <details>
-        <summary>
-          {diff.files.length} file{diff.files.length === 1 ? "" : "s"} changed
-        </summary>
-        <ChangedFiles files={diff.files} onOpen={onOpenFile} />
-      </details>
+      {diff.base.kind === "commit" && (
+        <details>
+          <summary>
+            {diff.files.length} file{diff.files.length === 1 ? "" : "s"} changed
+          </summary>
+          <ChangedFiles files={diff.files} onOpen={onOpenFile} />
+        </details>
+      )}
     </div>
   );
 };
