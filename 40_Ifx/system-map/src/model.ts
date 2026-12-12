@@ -66,6 +66,8 @@ export interface TypeSource extends Location {
   /** The workspace types its own source names. */
   readonly references: ReadonlyArray<TypeReference>;
   readonly fingerprint: Fingerprint;
+  /** Set when the source is a contract class or an implementation rather than a data type. */
+  readonly role?: "contract" | "implementation";
 }
 
 export interface ImplementationOperation {
@@ -84,6 +86,8 @@ export interface Implementation extends Location {
   readonly dependencies: ReadonlyArray<string>;
   readonly operations: ReadonlyArray<ImplementationOperation>;
   readonly fingerprint: Fingerprint;
+  /** Its code's `TypeSource` id, to open it. */
+  readonly type?: string;
 }
 
 export interface Service extends Location {

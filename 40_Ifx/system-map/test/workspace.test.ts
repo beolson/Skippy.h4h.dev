@@ -115,6 +115,25 @@ describe("this repository", () => {
     ]);
   });
 
+  test("opens an implementation's code, a static `layer` included", () => {
+    const source = (serviceName: string, implementation: string) => {
+      const found = service(serviceName).implementations.find(
+        (each) => each.name === implementation,
+      );
+      return map.types.find((each) => each.id === found?.type);
+    };
+    const live = source("welcome-manager", "WelcomeManagerLive");
+    expect(live?.role).toBe("implementation");
+    expect(live?.declarations[0]?.source).toContain(
+      "export const WelcomeManagerLive = Manager.layer(",
+    );
+    const database = source("database-utility", "DatabaseUtility.layer");
+    expect(database?.declarations[0]?.source).toMatch(/static (readonly )?layer = /);
+    expect(map.types.find((each) => each.id === service("welcome-manager").type)?.role).toBe(
+      "contract",
+    );
+  });
+
   test("maps the schema", () => {
     const messages = map.schema.tables.find((each) => each.name === "messages");
     const columns = Object.fromEntries(messages?.columns.map((each) => [each.name, each]) ?? []);

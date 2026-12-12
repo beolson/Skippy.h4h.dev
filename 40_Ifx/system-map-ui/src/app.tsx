@@ -34,6 +34,7 @@ import {
   changedAmong,
   CompareSelect,
   serviceFiles,
+  tableSource,
   union,
 } from "./changes";
 import { DiffModal } from "./diff-modal";
@@ -537,6 +538,8 @@ export const App = () => {
           map={all}
           trail={trail}
           change={diff?.changes[trail[trail.length - 1] ?? ""]}
+          base={diff?.base}
+          changedFiles={diff ? changedFileSet : undefined}
           onDiff={diff ? setDiffFile : undefined}
           onOpen={(type) => setTrail([...trail, type])}
           onBack={() => setTrail(trail.slice(0, -1))}
@@ -741,7 +744,18 @@ const Details = ({
           {service.implementations.map((implementation) => (
             <li key={implementation.name}>
               <ChangeBadge change={change(`${service.id}@${implementation.name}`)} />{" "}
-              <strong>{implementation.name}</strong>{" "}
+              {implementation.type ? (
+                <button
+                  type="button"
+                  className="link strong"
+                  title="Open its code"
+                  onClick={() => onOpenType(implementation.type ?? "")}
+                >
+                  {implementation.name}
+                </button>
+              ) : (
+                <strong>{implementation.name}</strong>
+              )}{" "}
               <span className="muted">({implementation.style})</span>
               <div className="where">{where(implementation)}</div>
             </li>
@@ -803,6 +817,15 @@ const Details = ({
         <h2>
           {table.name} <ChangeBadge change={change(table.id)} />
         </h2>
+        {tableSource(map, table) && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => onOpenType(tableSource(map, table)?.id ?? "")}
+          >
+            View code
+          </button>
+        )}
         <div className="where">{where(table)}</div>
         <ul className="plain">
           {table.columns.map((column) => (

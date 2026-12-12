@@ -5,6 +5,7 @@ import type {
   Service,
   SystemDiff,
   SystemMap,
+  Table,
 } from "@h4hkit/system-map/model";
 import { spaced, stereotype } from "./graph";
 import { ChangeBadge } from "./nodes";
@@ -29,6 +30,10 @@ export const union = (map: SystemMap, diff: SystemDiff | undefined): SystemMap =
     types: missing(map.types ?? [], base.types ?? []),
   };
 };
+
+/** The source of a table's declaration, when the map has it. */
+export const tableSource = (map: SystemMap, table: Table) =>
+  map.types?.find((type) => type.file === table.file && type.name === table.variable);
 
 /** Every file a service's code is in: its contract, its implementations and what they follow. */
 export const serviceFiles = (service: Service): Set<string> => {
@@ -175,7 +180,17 @@ export const ChangesPanel = ({
     },
     {
       title: "Types",
-      entries: entries(map.types ?? [], (type) => type.name),
+      // Contracts and implementations are listed with their services.
+      entries: entries(
+        (map.types ?? []).filter(
+          (type) =>
+            !type.role &&
+            !map.schema.tables.some(
+              (table) => table.file === type.file && table.variable === type.name,
+            ),
+        ),
+        (type) => type.name,
+      ),
       open: onOpenType,
     },
     { title: "Jobs", entries: entries(map.jobs, (job) => job.id), open: () => undefined },

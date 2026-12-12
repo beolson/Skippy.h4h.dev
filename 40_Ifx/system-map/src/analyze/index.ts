@@ -273,6 +273,17 @@ class Analyzer {
 
   private contractType(name: Node): { type?: string } {
     const type = this.typeSources.register(name);
+    if (type) this.typeSources.mark(type, "contract");
+    return type ? { type } : {};
+  }
+
+  /** The source of the variable or static property holding an implementation, to open it. */
+  private implementationType(node: Node): { type?: string } {
+    const holder = this.implementationHolder(node);
+    if (!holder || !(is.isVariableDeclaration(holder) || is.isPropertyDeclaration(holder)))
+      return {};
+    const type = this.typeSources.register(holder.name);
+    if (type) this.typeSources.mark(type, "implementation");
     return type ? { type } : {};
   }
 
@@ -441,6 +452,7 @@ class Analyzer {
       dependencies: [...dependencies].sort(),
       operations,
       fingerprint: fingerprint(node.getText()),
+      ...this.implementationType(node),
     });
   }
 

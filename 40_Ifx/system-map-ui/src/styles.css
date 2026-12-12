@@ -646,3 +646,22 @@ details summary {
   color: #9aa0a6;
   font-style: italic;
 }
+
+.diff-marker {
+  flex: none;
+  width: 1.2em;
+  color: #57606a;
+  user-select: none;
+}
+.diff-line.added .diff-marker {
+  color: #116329;
+}
+.diff-line.removed .diff-marker {
+  color: #82071e;
+}
+.diff-line.removed .line-number {
+  text-decoration: line-through;
+}
+button.link.strong {
+  font-weight: 700;
+}

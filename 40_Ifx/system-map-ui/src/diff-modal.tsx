@@ -5,7 +5,14 @@ import { Modal } from "./modal";
 type DiffLine =
   | { kind: "header"; text: string }
   | { kind: "hunk"; text: string }
-  | { kind: "context" | "added" | "removed"; text: string; old?: number; new?: number }
+  | {
+      kind: "context" | "added" | "removed";
+      text: string;
+      old?: number;
+      new?: number;
+      /** For a removed line: the new file's line it was removed before. */
+      next?: number;
+    }
   | { kind: "note"; text: string };
 
 /** Reads a unified diff (`git diff`) into lines with old and new line numbers. */
@@ -27,7 +34,7 @@ export const parseDiff = (diff: string): Array<DiffLine> => {
     } else if (text.startsWith("+")) {
       lines.push({ kind: "added", text, new: newLine++ });
     } else if (text.startsWith("-")) {
-      lines.push({ kind: "removed", text, old: oldLine++ });
+      lines.push({ kind: "removed", text, old: oldLine++, next: newLine });
     } else if (text.startsWith("\\")) {
       lines.push({ kind: "note", text });
     } else {

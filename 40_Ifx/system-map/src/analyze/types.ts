@@ -4,7 +4,8 @@ import { is, type Node, type Workspace } from "./ts";
 
 /**
  * The top-level statement that declares a name, if it is one a reader would want to open: a class,
- * interface, type alias, enum or module-level variable. Parameters, properties and locals are not.
+ * interface, type alias, enum, module-level variable, or a static property of a top-level class
+ * (`static layer = …`). Parameters, other properties and locals are not.
  */
 const statementOf = (declaration: Node): Node | undefined => {
   if (
@@ -14,6 +15,10 @@ const statementOf = (declaration: Node): Node | undefined => {
     is.isEnumDeclaration(declaration)
   ) {
     return is.isSourceFile(declaration.parent) ? declaration : undefined;
+  }
+  if (is.isPropertyDeclaration(declaration)) {
+    const owner = declaration.parent;
+    return is.isClassDeclaration(owner) && is.isSourceFile(owner.parent) ? declaration : undefined;
   }
   if (is.isVariableDeclaration(declaration)) {
     const statement = declaration.parent.parent;
@@ -119,6 +124,12 @@ export class TypeSources {
       fingerprint: fingerprint(...declarations.map((each) => each.source)),
     });
     return id;
+  }
+
+  /** Marks a registered source as a contract or an implementation rather than a data type. */
+  mark(id: string, role: NonNullable<M.TypeSource["role"]>) {
+    const type = this.types.get(id);
+    if (type && type !== "pending") this.types.set(id, { ...type, role });
   }
 
   all(): Array<M.TypeSource> {
