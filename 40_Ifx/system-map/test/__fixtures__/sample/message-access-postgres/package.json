@@ -1,0 +1,20 @@
+{
+  "name": "@sample/message-access-postgres",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@h4hkit/service-ifx": "workspace:*",
+    "@sample/database-utility-contract": "workspace:*",
+    "@sample/message-access-contract": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

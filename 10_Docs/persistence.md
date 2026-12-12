@@ -12,7 +12,7 @@ Drizzle 1.0 is a pre-release, pinned exactly in the catalog. Check its driver's 
 
 ## Tables and migrations
 
-A table lives in the ResourceAccess implementation package that owns it: `messages` is in `30_Packages/30-skippy-message-access-postgres/src/schema.ts`. Its migrations are committed next to it, in `drizzle/`, and bundled into the package's code at build time, so whatever runs them needs no files on disk.
+There are no tables yet, apart from those of the job queues and the workflow engine. A table lives in the ResourceAccess implementation package that owns it, in `src/schema.ts` (for example `30_Packages/30-skippy-order-access-postgres/src/schema.ts`). Its migrations are committed next to it, in `drizzle/`, and bundled into the package's code at build time, so whatever runs them needs no files on disk. [A ResourceAccess on Postgres](building-services.md#a-resourceaccess-on-postgres) has the files to copy.
 
 Migrations are applied through the layer taxonomy, as a step of system startup:
 
@@ -20,19 +20,19 @@ Migrations are applied through the layer taxonomy, as a step of system startup:
 skippy startup  (20_Apps/skippy-cli: a client)
   ├─ workflow engine tables        — app wiring: SqlMessageStorage and SqlRunnerStorage migrations
   └─ StartupManager.start()        — runs the startup steps in order
-       ├─ MessageAccess.migrate()  — applies this resource's migrations
+       ├─ <each>Access.migrate()   — applies that resource's migrations (none yet)
        │    └─ DatabaseUtility     — Drizzle
        └─ QueueUtility.migrate()   — the job queue table
 ```
 
 **All schema changes happen at startup.** The apps only read and write: `QueueUtilityPostgres` and the worker's workflow storage are built without their migrations (`PersistedQueue.layerStorageSql`, `SqlMessageStorage.layerStorage`, `SqlRunnerStorage.layerStorage`). That is what will let the apps run as a database role without DDL rights. The workflow engine is app wiring, not a service, so its migrations are wired in the CLI rather than run as a `StartupManager` step.
 
-`StartupManager` owns everything that must happen before the apps start; migrations are its first steps, and other startup tasks can join them later. It is a plain manager, not a durable workflow: it runs before anything else, and the database it would keep workflow state in is the one being migrated. A ResourceAccess whose resource has storage exposes `migrate()`; the memory implementations make it a no-op. To add a resource, add a step calling its `migrate()` to `StartupManagerLive`, in the order it should run.
+`StartupManager` owns everything that must happen before the apps start; migrations are its first steps, and other startup tasks can join them later. It is a plain manager, not a durable workflow: it runs before anything else, and the database it would keep workflow state in is the one being migrated. A ResourceAccess whose resource has storage exposes `migrate()`; the memory implementations make it a no-op. To add a resource, add a step calling its `migrate()` to `StartupManagerLive`, in the order it should run, and provide its implementation to `StartupManagerLive` in `20_Apps/skippy-cli/src/cli.ts`.
 
-| Command                   | Does                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------- |
-| `just db-generate <name>` | Writes a new migration from changes to `schema.ts`                            |
-| `just startup`            | Runs `skippy startup` (including migrations) against the database at `DB_URI` |
+| Command                             | Does                                                                                                                               |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `just db-generate <package> <name>` | Writes a new migration from changes to a package's `schema.ts`, e.g. `just db-generate 30-skippy-order-access-postgres add-status` |
+| `just startup`                      | Runs `skippy startup` (including migrations) against the database at `DB_URI`                                                      |
 
 `just dev` and `just uat` run startup automatically: Aspire's `startup` resource runs `skippy startup`, and `web` and `worker` start only after it succeeds. A failed step exits non-zero, so the apps don't start.
 
@@ -40,4 +40,4 @@ Never change the schema without a migration.
 
 ## Tests
 
-`message-access-contract` ships a conformance suite (`./testing`) that both `message-access-memory` and `message-access-postgres` run. It calls `migrate()` first. The Postgres run needs `DB_URI` and is skipped without it.
+A ResourceAccess contract with several implementations can ship a conformance suite (`./testing`) that each implementation runs; it calls `migrate()` first. Tests that need Postgres read `DB_URI` and are skipped without it, as `database-utility-postgres` and `queue-utility-postgres` do. See [building-services.md](building-services.md#tests).

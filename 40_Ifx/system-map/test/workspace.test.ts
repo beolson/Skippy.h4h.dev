@@ -3,9 +3,9 @@ import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { analyze } from "../src/analyze/index";
 import type { SystemMap, Step } from "../src/model";
 
-// Integration: the sample services in this repository.
-const root = fileURLToPath(new URL("../../..", import.meta.url));
-const key = (name: string) => `@h4hkit/skippy-${name}-contract/${name}`;
+// Integration: the sample system in `__fixtures__/sample` (see its README).
+const root = fileURLToPath(new URL("./__fixtures__/sample", import.meta.url));
+const key = (name: string) => `@sample/${name}-contract/${name}`;
 const short = (step: Step) => {
   switch (step.type) {
     case "call":
@@ -35,19 +35,17 @@ const steps = (name: string, implementation: string, operation: string) =>
     ?.operations.find((each) => each.name === operation)
     ?.steps.map(short);
 
-describe("this repository", () => {
+describe("the sample system", () => {
   test("finds every contract, with its kind", () => {
     const kinds = Object.fromEntries(map.services.map((each) => [each.className, each.kind]));
     expect(kinds).toEqual({
       WelcomeManager: "manager",
       DeliveryManager: "manager",
-      StartupManager: "manager",
       FormattingEngine: "engine",
       PunctuationEngine: "engine",
       MessageAccess: "resource-access",
       IdUtility: "utility",
       DatabaseUtility: "utility",
-      QueueUtility: "utility",
     });
     expect(service("welcome-manager").id).toBe(key("welcome-manager"));
     // No analysis gaps and no rule violations.
@@ -68,7 +66,7 @@ describe("this repository", () => {
 
   test("runs a queued job through its worker, into a workflow's activities", () => {
     const delivery = map.jobs.find((each) => each.id === "delivery");
-    expect(delivery?.handler?.client).toBe("@h4hkit/skippy-worker");
+    expect(delivery?.handler?.client).toBe("@sample/worker");
     expect(delivery?.handler?.steps.map(short)).toEqual(["delivery-manager.deliver"]);
     const deliver = service("delivery-manager").implementations[0]?.operations[0]?.steps[0];
     expect(deliver).toMatchObject({ operation: "markDelivered", label: "mark-delivered" });
@@ -94,7 +92,7 @@ describe("this repository", () => {
     const type = (id: string | undefined) => map.types.find((each) => each.id === id);
 
     const welcome = type(welcomeLater?.references[0]?.type);
-    expect(welcome?.package).toBe("@h4hkit/skippy-welcome-manager-contract");
+    expect(welcome?.package).toBe("@sample/welcome-manager-contract");
     // The Schema value and the type of the same name, each with its own line.
     expect(welcome?.declarations.map((each) => each.source.split("\n")[0])).toEqual([
       "export const Welcome = Schema.Struct({",
@@ -128,7 +126,7 @@ describe("this repository", () => {
       "export const WelcomeManagerLive = Manager.layer(",
     );
     const database = source("database-utility", "DatabaseUtilityPostgres");
-    expect(database?.package).toBe("@h4hkit/skippy-database-utility-postgres");
+    expect(database?.package).toBe("@sample/database-utility-postgres");
     expect(database?.declarations[0]?.source).toContain(
       "export const DatabaseUtilityPostgres = Utility.layer(",
     );
@@ -146,12 +144,8 @@ describe("this repository", () => {
   });
 
   test("finds the clients and what they wire", () => {
-    expect(map.clients.map((each) => each.name)).toEqual([
-      "skippy-cli",
-      "skippy-web",
-      "skippy-worker",
-    ]);
-    const web = map.clients.find((each) => each.name === "skippy-web");
+    expect(map.clients.map((each) => each.name)).toEqual(["web", "worker"]);
+    const web = map.clients.find((each) => each.name === "web");
     expect(web?.calls.map(short).sort()).toEqual([
       "welcome-manager.greet",
       "welcome-manager.recent",

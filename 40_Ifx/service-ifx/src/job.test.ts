@@ -1,7 +1,7 @@
 import { Effect, Layer, Logger, Ref, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, test } from "vite-plus/test";
-import { Job, QueueError, QueueUtility, QueueUtilityMemory, Utility } from "./index";
+import { Job, JobQueue, JobQueueError, Utility } from "./index";
 
 const PingJob = Job.make("ping", { payload: { n: Schema.Number } });
 
@@ -28,9 +28,7 @@ test("a queued job runs once in its worker", async () => {
       return yield* Ref.get(seen);
     }).pipe(
       Effect.timeout("5 seconds"),
-      Effect.provide(
-        Layer.merge(Job.client(PingJob), Worker).pipe(Layer.provide(QueueUtilityMemory)),
-      ),
+      Effect.provide(Layer.merge(Job.client(PingJob), Worker).pipe(Layer.provide(Job.queueMemory))),
     ),
   );
   expect(result).toEqual([1, 2]);
@@ -57,9 +55,7 @@ test("a job that fails its last attempt is dead-lettered: logged as an error, ne
       return yield* Ref.get(runs);
     }).pipe(
       Effect.timeout("5 seconds"),
-      Effect.provide(
-        Layer.merge(Job.client(OnceJob), Worker).pipe(Layer.provide(QueueUtilityMemory)),
-      ),
+      Effect.provide(Layer.merge(Job.client(OnceJob), Worker).pipe(Layer.provide(Job.queueMemory))),
       Effect.provide(logs.layer),
     ),
   );
@@ -71,13 +67,12 @@ test("a job that fails its last attempt is dead-lettered: logged as an error, ne
 
 test("when the queue itself fails, the worker backs off instead of spinning", async () => {
   const takes = Ref.makeUnsafe(0);
-  const BrokenQueue = Utility.succeed(QueueUtility, {
-    migrate: () => Effect.void,
+  const BrokenQueue = Layer.succeed(JobQueue, {
     offer: () => Effect.succeed(""),
     take: () =>
       Effect.andThen(
         Ref.update(takes, (n) => n + 1),
-        Effect.fail(new QueueError({ message: "the database is down" })),
+        Effect.fail(new JobQueueError({ message: "the database is down" })),
       ),
   });
   const Worker = Job.worker(PingJob, () => Effect.void);
@@ -96,4 +91,44 @@ test("when the queue itself fails, the worker backs off instead of spinning", as
   );
   expect(count).toBe(3);
   expect(logs.lines.filter((line) => line.startsWith("Warn:"))).toHaveLength(3);
+});
+
+test("queueFrom runs jobs on a queue utility, and tells the queue's failures from the job's", async () => {
+  class QueueFailed extends Schema.TaggedError<QueueFailed>()("QueueFailed", {}) {}
+  class Queue extends Utility.Contract<
+    Queue,
+    {
+      offer(queue: string, item: unknown): Effect.Effect<string, QueueFailed>;
+      take<E>(
+        queue: string,
+        handler: (item: unknown, meta: { id: string; attempts: number }) => Effect.Effect<void, E>,
+      ): Effect.Effect<void, E | QueueFailed>;
+    }
+  >()("test/queue-utility") {}
+  const items: Array<unknown> = [];
+  const FakeQueue = Utility.succeed(Queue, {
+    offer: (_, item) =>
+      item === "refuse"
+        ? Effect.fail(new QueueFailed())
+        : Effect.sync(() => items.push(item)).pipe(Effect.as("id")),
+    take: (_, handler) =>
+      items.length === 0
+        ? Effect.fail(new QueueFailed())
+        : handler(items.shift(), { id: "id", attempts: 1 }),
+  });
+
+  const [offered, refused, handlerError, queueError] = await Effect.runPromise(
+    Effect.gen(function* () {
+      const queue = yield* JobQueue;
+      const offered = yield* queue.offer("q", 1);
+      const refused = yield* Effect.flip(queue.offer("q", "refuse"));
+      const handlerError = yield* Effect.flip(queue.take("q", () => Effect.fail("job failed")));
+      const queueError = yield* Effect.flip(queue.take("q", () => Effect.void));
+      return [offered, refused, handlerError, queueError] as const;
+    }).pipe(Effect.provide(Job.queueFrom(Queue).pipe(Layer.provide(FakeQueue)))),
+  );
+  expect(offered).toBe("id");
+  expect(refused).toMatchObject({ _tag: "JobQueueError", cause: { _tag: "QueueFailed" } });
+  expect(handlerError).toBe("job failed");
+  expect(queueError).toMatchObject({ _tag: "JobQueueError", cause: { _tag: "QueueFailed" } });
 });

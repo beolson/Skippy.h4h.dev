@@ -6,12 +6,18 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "test": "vp test run"
+  },
   "dependencies": {
     "@h4hkit/service-ifx": "workspace:*",
+    "@h4hkit/skippy-queue-utility-contract": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@h4hkit/skippy-database-utility-postgres": "workspace:*",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

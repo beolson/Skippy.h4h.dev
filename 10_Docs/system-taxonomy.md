@@ -2,7 +2,9 @@
 
 The system is decomposed by **volatility**: each layer, and each service in it, encapsulates one area of likely change, so that a change stays inside one service. This page says what belongs in each layer, which layer may call which, and how services and their packages are named.
 
-`40_Ifx/service-ifx` (`@h4hkit/service-ifx`) enforces most of these rules in the TypeScript compiler, on top of Effect's `Context.Service` and `Layer`. [Building services](#building-services) shows how.
+`40_Ifx/service-ifx` (`@h4hkit/service-ifx`) enforces most of these rules in the TypeScript compiler, on top of Effect's `Context.Service` and `Layer`. [Building services](#building-services) shows the API; [building-services.md](building-services.md) walks through adding a service, step by step.
+
+The examples on this page come from the **welcome sample**, a small system kept as a test fixture in [`40_Ifx/system-map/test/__fixtures__/sample`](../40_Ifx/system-map/test/__fixtures__/sample). Of the services named here, only `StartupManager`, `DatabaseUtility` and `QueueUtility` exist in `30_Packages`.
 
 ## The layers
 
@@ -45,7 +47,7 @@ A manager encapsulates the **sequence** of a family of use cases: which steps ha
 - A manager may call engines, ResourceAccess and utilities.
 - A manager **never calls another manager directly**. To hand work on, it queues a job that the other manager runs later. This is how long-running work, such as background jobs, leaves the request that started it.
 - A manager whose sequence must survive restarts, or that waits a long time, is a **durable workflow**. Others are plain managers, including `StartupManager`, which runs before there is a database to hold workflow state.
-- Examples: `WelcomeManager` (welcoming someone now or later), `DeliveryManager` (delivering a message after a delay), `StartupManager` (what must happen before the apps start).
+- Examples: `StartupManager` (what must happen before the apps start); in the sample, `WelcomeManager` (welcoming someone now or later) and `DeliveryManager` (delivering a message after a delay).
 
 ### Engines
 
@@ -77,7 +79,7 @@ A utility encapsulates a **cross-cutting capability** that has nothing to do wit
 - Any layer may use utilities.
 - Utilities are the only services that may depend on services that aren't ours, such as a driver or an SDK client. 3rd-party code therefore enters the system through a utility.
 - A utility never calls a manager, an engine, a ResourceAccess or another utility.
-- Examples: `IdUtility` (wraps `nanoid`), `QueueUtility` (durable queues for jobs), `DatabaseUtility` (the Postgres database, through Drizzle).
+- Examples: `QueueUtility` (durable queues for jobs), `DatabaseUtility` (the Postgres database, through Drizzle); in the sample, `IdUtility` (wraps `nanoid`).
 
 ### Development tools
 
@@ -85,7 +87,9 @@ Tools in `40_Ifx` that only read the code, such as `system-map` (see [system-map
 
 ### The internal framework
 
-`40_Ifx/service-ifx` is not a layer. It defines the layers, enforces the rules and provides technology-neutral plumbing (runtime, logging, telemetry, jobs on `QueueUtility`). It contains **no technology**: anything tied to one is a utility in `30_Packages` (`QueueUtilityPostgres`, `DatabaseUtilityPostgres`, which also opens the Postgres connection) or app wiring (the workflow engine).
+`40_Ifx/service-ifx` is not a layer. It defines the layers, enforces the rules and provides technology-neutral plumbing (runtime, logging, telemetry, jobs). It contains **no technology** and depends on nothing in `30_Packages`: anything tied to a technology is a utility in `30_Packages` (`QueueUtilityPostgres`, `DatabaseUtilityPostgres`, which also opens the Postgres connection) or app wiring (the workflow engine).
+
+Jobs run on `JobQueue`, a port `service-ifx` defines but doesn't implement. It is plumbing, not a service: an app plugs a queue utility into it with `Job.queueFrom(QueueUtility)`, and tests use `Job.queueMemory`.
 
 ## Contracts and packages
 
@@ -97,28 +101,16 @@ Each service is defined by a **contract**, which lives in its own package, separ
 
 ```text
 30_Packages/
-├── 10-skippy-welcome-manager-contract/    10-skippy-welcome-manager/
-├── 10-skippy-delivery-manager-contract/   10-skippy-delivery-manager/
 ├── 10-skippy-startup-manager-contract/    10-skippy-startup-manager/
-├── 20-skippy-formatting-engine-contract/  20-skippy-formatting-engine/
-├── 20-skippy-punctuation-engine-contract/ 20-skippy-punctuation-engine/
-├── 30-skippy-message-access-contract/     30-skippy-message-access-memory/  30-skippy-message-access-postgres/
 ├── 40-skippy-database-utility-contract/   40-skippy-database-utility-postgres/
-├── 40-skippy-id-utility-contract/         40-skippy-id-utility/
-└──                                        40-skippy-queue-utility-postgres/  (contract: QueueUtility in service-ifx)
+└── 40-skippy-queue-utility-contract/      40-skippy-queue-utility-postgres/
 ```
 
-| Contract                               | Implementations                                                                 |
-| -------------------------------------- | ------------------------------------------------------------------------------- |
-| `welcome-manager-contract`             | `welcome-manager`                                                               |
-| `delivery-manager-contract`            | `delivery-manager`                                                              |
-| `startup-manager-contract`             | `startup-manager`                                                               |
-| `formatting-engine-contract`           | `formatting-engine`                                                             |
-| `punctuation-engine-contract`          | `punctuation-engine`                                                            |
-| `message-access-contract`              | `message-access-memory`, `message-access-postgres` (through `DatabaseUtility`)  |
-| `database-utility-contract`            | `database-utility-postgres`                                                     |
-| `id-utility-contract`                  | `id-utility`                                                                    |
-| `QueueUtility` in `40_Ifx/service-ifx` | `queue-utility-postgres` (`QueueUtilityMemory`, for tests, is in `service-ifx`) |
+| Contract                    | Implementations                                                        |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `startup-manager-contract`  | `startup-manager`                                                      |
+| `database-utility-contract` | `database-utility-postgres`                                            |
+| `queue-utility-contract`    | `queue-utility-postgres` (tests run jobs on `Job.queueMemory` instead) |
 
 ## Naming
 
@@ -193,7 +185,7 @@ export const MessageAccessPostgres = ResourceAccess.layer(
 
 `Manager.layer`, `Engine.layer`, `ResourceAccess.layer` and `Utility.layer` each check what the build effect requires against [the layer table](#the-layers). Use `.succeed(contract, implementation)` when there are no dependencies.
 
-A ResourceAccess contract can ship a conformance suite that every implementation runs: see `message-access-contract/src/testing.ts`.
+A ResourceAccess contract can ship a conformance suite that every implementation runs: see [a conformance suite](building-services.md#a-conformance-suite).
 
 ### Manager to manager: queued jobs
 
@@ -207,7 +199,7 @@ export const DeliveryJob = Job.make("delivery", {
 
 - The calling manager depends on `DeliveryJob.Client` and calls `enqueue(payload)`.
 - A worker app runs the job with `Job.worker(DeliveryJob, (payload) => …)`. The handler is a **client**, so it may call only managers.
-- Jobs run on `QueueUtility`. Apps use `QueueUtilityPostgres` (`30_Packages/40-skippy-queue-utility-postgres`); tests use `QueueUtilityMemory`. Delivery is at least once, so handlers must be safe to repeat.
+- Jobs run on the `JobQueue` port. Apps provide it from `QueueUtility`: `Job.queueFrom(QueueUtility)`, with `QueueUtilityPostgres` (`30_Packages/40-skippy-queue-utility-postgres`) below it. Tests use `Job.queueMemory`. Delivery is at least once, so handlers must be safe to repeat.
 - A failed run is logged as a warning and retried with backoff (from 1 second, up to 5 minutes). After `maxAttempts` failed runs (10 unless `Job.make` says otherwise) the job is **dead-lettered**: it is logged as an error, counted in the `job_dead_lettered` metric, and never run again. Whatever it was meant to do must then be handled by hand.
 - When the queue itself fails, such as when the database is unreachable, the worker logs it and backs off (200 ms, doubling, up to 30 seconds) rather than retrying at once.
 
@@ -242,9 +234,11 @@ Where an entry point runs effects some other way, such as an `effect/cli` comman
 
 ### System startup
 
-Before the apps start, `20_Apps/skippy-cli` runs `skippy startup`. The command is a client of `StartupManager`, which runs the startup steps in order; today those are migrations, calling `migrate()` on each ResourceAccess and on `QueueUtility`. Every schema change happens there, never in the apps. See [persistence.md](persistence.md).
+Before the apps start, `20_Apps/skippy-cli` runs `skippy startup`. The command is a client of `StartupManager`, which runs the startup steps in order. Those are migrations: `migrate()` on each ResourceAccess with storage, then on `QueueUtility` (today, the only step). Every schema change happens there, never in the apps. See [persistence.md](persistence.md).
 
 ### The sample, end to end
+
+How the welcome sample's pieces fit together, as an example of a whole use case:
 
 1. `web`'s home page calls `WelcomeManager.greet("world")`, which builds the text with `FormattingEngine`, then ends it with `PunctuationEngine`, and stores nothing. `WelcomeManager.welcome` does the same, then gets an id from `IdUtility` (which wraps `nanoid`) and stores the message through `MessageAccess`.
 2. **Welcome slowly** calls `WelcomeManager.welcomeLater`. That stores a pending message and queues `DeliveryJob`.

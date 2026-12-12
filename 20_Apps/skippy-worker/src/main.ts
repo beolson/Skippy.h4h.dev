@@ -1,7 +1,8 @@
 import { NodeRuntime } from "@effect/platform-node";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
+import { QueueUtility } from "@h4hkit/skippy-queue-utility-contract";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
-import { RuntimeLayer } from "@h4hkit/service-ifx";
+import { Job, RuntimeLayer } from "@h4hkit/service-ifx";
 import { Layer } from "effect";
 import {
   ClusterWorkflowEngine,
@@ -35,6 +36,7 @@ const WorkflowEngineLayer = ClusterWorkflowEngine.layer.pipe(
 const Main = Workers.pipe(
   Layer.provide(Managers),
   Layer.provide(WorkflowEngineLayer),
+  Layer.provide(Job.queueFrom(QueueUtility)),
   Layer.provide(QueueUtilityPostgres),
   Layer.provide(DatabaseUtilityPostgres),
   Layer.provide(RuntimeLayer),

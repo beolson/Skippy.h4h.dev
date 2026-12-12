@@ -1,6 +1,8 @@
 import { Cause, Context, Effect, Layer, Metric, Schedule, Schema, type Scope } from "effect";
 import type { Branded, CheckDependencies } from "./kind";
-import { defaultMaxAttempts, type QueueError, QueueUtility } from "./queue-utility";
+import { defaultMaxAttempts, JobQueue, type JobQueueError } from "./job-queue";
+
+export { queueFrom, queueMemory } from "./job-queue";
 
 /**
  * The service a manager depends on to queue a job. It is the only way one manager may cause
@@ -15,10 +17,10 @@ export interface JobClientShape<Payload> {
   enqueue(
     payload: Payload,
     options?: { readonly id?: string },
-  ): Effect.Effect<string, QueueError | Schema.SchemaError>;
+  ): Effect.Effect<string, JobQueueError | Schema.SchemaError>;
 }
 
-/** A job: a named, schema-encoded call from one manager to another, carried by `QueueUtility`. */
+/** A job: a named, schema-encoded call from one manager to another, carried by the `JobQueue`. */
 export interface Job<Name extends string, Fields extends Schema.Struct.Fields> {
   readonly name: Name;
   readonly payload: Schema.Struct<Fields>;
@@ -64,10 +66,10 @@ type Codec<Fields extends Schema.Struct.Fields> = Schema.Codec<
 /** Provides the job's client, which a calling manager uses to queue it. */
 export const client = <Name extends string, Fields extends Schema.Struct.Fields>(
   job: Job<Name, Fields>,
-): Layer.Layer<JobClient<Name>, never, QueueUtility> =>
+): Layer.Layer<JobClient<Name>, never, JobQueue> =>
   Layer.effect(
     job.Client,
-    QueueUtility.useSync((queue) => {
+    JobQueue.useSync((queue) => {
       const encode = Schema.encodeUnknownEffect(job.payload as unknown as Codec<Fields>);
       return job.Client.of({
         enqueue: (payload, options) =>
@@ -110,10 +112,10 @@ export const worker = <Name extends string, Fields extends Schema.Struct.Fields,
   handler: (
     payload: Schema.Struct<Fields>["Type"],
   ) => Effect.Effect<void, E, R> & CheckDependencies<"client", R>,
-): Layer.Layer<never, never, QueueUtility | Exclude<R, Scope.Scope>> =>
+): Layer.Layer<never, never, JobQueue | Exclude<R, Scope.Scope>> =>
   Layer.effectDiscard(
     Effect.gen(function* () {
-      const queue = yield* QueueUtility;
+      const queue = yield* JobQueue;
       const context = yield* Effect.context<R>();
       const decode = Schema.decodeUnknownEffect(job.payload as unknown as Codec<Fields>);
 
@@ -164,4 +166,4 @@ export const worker = <Name extends string, Fields extends Schema.Struct.Fields,
 
       yield* Effect.forkScoped(Effect.forever(takeWithBackoff));
     }),
-  ) as Layer.Layer<never, never, QueueUtility | Exclude<R, Scope.Scope>>;
+  ) as Layer.Layer<never, never, JobQueue | Exclude<R, Scope.Scope>>;

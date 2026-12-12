@@ -50,9 +50,10 @@ uat:
 build:
     vp run -r build
 
-# Generate a Drizzle migration from schema changes, e.g. `just db-generate add-status`
-db-generate name:
-    vp -C 30_Packages/30-skippy-message-access-postgres exec drizzle-kit generate --name {{ name }}
+# Generate a Drizzle migration from a ResourceAccess package's schema changes,
+# e.g. `just db-generate 30-skippy-order-access-postgres add-status`
+db-generate package name:
+    vp -C 30_Packages/{{ package }} exec drizzle-kit generate --name {{ name }}
 
 # Run the system startup tasks (such as migrations) against DB_URI. `just dev` and `just uat` do this first.
 startup:

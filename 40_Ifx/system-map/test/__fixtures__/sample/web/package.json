@@ -1,0 +1,22 @@
+{
+  "name": "@sample/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@h4hkit/service-ifx": "workspace:*",
+    "@sample/database-utility-postgres": "workspace:*",
+    "@sample/delivery-manager-contract": "workspace:*",
+    "@sample/formatting-engine": "workspace:*",
+    "@sample/id-utility": "workspace:*",
+    "@sample/message-access-postgres": "workspace:*",
+    "@sample/punctuation-engine": "workspace:*",
+    "@sample/welcome-manager": "workspace:*",
+    "@sample/welcome-manager-contract": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}
