@@ -1,0 +1,162 @@
+import {
+  CalendarAccess,
+  CredentialsRevoked,
+  DigestResult,
+  DueRecord,
+  IngestResult,
+} from "@h4hkit/skippy-calendar-access-contract";
+import { IntegrationManager, SyncRequest } from "@h4hkit/skippy-integration-manager-contract";
+import { ResourceAccess, Strategy } from "@h4hkit/service-ifx";
+import { AccountRecord, OpenAccount, UserAccess } from "@h4hkit/skippy-user-access-contract";
+import { DateTime, Effect, Layer, Option, Redacted } from "effect";
+import { WorkflowEngine } from "effect/workflow";
+import { describe, expect, test } from "vite-plus/test";
+import { IntegrationManagerLive } from "./integration-manager-live";
+
+const dueAt = DateTime.makeUnsafe("2026-12-12T10:00:00Z");
+const account = (id: number, provider: "google" | "apple") =>
+  new AccountRecord({
+    id,
+    memberId: 1,
+    provider,
+    label: `${provider}@example.com`,
+    status: "connected",
+    scopes: [],
+    features: [],
+  });
+
+const setup = (calls: Array<string>, options: { connected?: boolean; revoked?: boolean } = {}) => {
+  const users = ResourceAccess.succeed(UserAccess, {
+    migrate: () => Effect.void,
+    authorize: () => Effect.die("unused"),
+    connect: () => Effect.die("unused"),
+    member: () => Effect.succeed(Option.none()),
+    accounts: () => Effect.succeed([]),
+    account: () => Effect.succeed(Option.none()),
+    open: (id) =>
+      Effect.succeed(
+        options.connected === false
+          ? Option.none()
+          : Option.some(
+              new OpenAccount({
+                account: account(id, id === 11 ? "apple" : "google"),
+                secret: Redacted.make("s"),
+              }),
+            ),
+      ),
+    disconnect: () => Effect.die("unused"),
+    recordFailure: (id, reason) => Effect.sync(() => void calls.push(`failed ${id} ${reason}`)),
+    removeAccount: (id) => Effect.sync(() => (calls.push(`user remove ${id}`), Option.none())),
+    addMember: () => Effect.die("unused"),
+    members: () => Effect.succeed([]),
+  });
+  const calendar = (name: string) =>
+    ResourceAccess.succeed(CalendarAccess, {
+      migrate: () => Effect.void,
+      discover: () => Effect.die("unused"),
+      calendars: () => Effect.succeed([]),
+      configure: () => Effect.die("unused"),
+      claimDue: () =>
+        Effect.succeed([
+          new DueRecord({ accountId: 10, dueAt }),
+          new DueRecord({ accountId: 11, dueAt }),
+        ]),
+      recordSync: (id) => Effect.sync(() => void calls.push(`${name} record ${id}`)),
+      ingest: (request) =>
+        Effect.suspend(() => {
+          calls.push(`${name} ingest ${request.syncId} ${request.login}`);
+          return options.revoked
+            ? Effect.fail(new CredentialsRevoked({ message: "token revoked" }))
+            : Effect.succeed(new IngestResult({ batchId: 7, landed: 3, full: true }));
+        }),
+      digest: (batchId) =>
+        Effect.sync(() => {
+          calls.push(`${name} digest ${batchId}`);
+          return new DigestResult({ upserted: 2, removed: 1, skipped: 0 });
+        }),
+      removeAccount: (id) => Effect.sync(() => void calls.push(`calendar remove ${id}`)),
+      events: () => Effect.succeed([]),
+      createEvent: () => Effect.die("unused"),
+      updateEvent: () => Effect.die("unused"),
+      deleteEvent: () => Effect.die("unused"),
+      restoreEvent: () => Effect.die("unused"),
+      assignEvent: () => Effect.die("unused"),
+    });
+  return IntegrationManagerLive.pipe(
+    Layer.provide([
+      users,
+      Strategy.layer(
+        CalendarAccess,
+        { google: calendar("google"), apple: calendar("apple") },
+        { default: "google" },
+      ),
+      WorkflowEngine.layerMemory,
+    ]),
+  );
+};
+
+const run = <A, E>(
+  effect: Effect.Effect<A, E, IntegrationManager>,
+  layer: Layer.Layer<IntegrationManager>,
+) => Effect.runPromise(effect.pipe(Effect.provide(layer)));
+
+describe("IntegrationManagerLive", () => {
+  test("a sync ingests then digests with the account's provider, then records it", async () => {
+    const calls: Array<string> = [];
+    const outcome = await run(
+      IntegrationManager.use((m) => m.sync(new SyncRequest({ accountId: 11, dueAt }))),
+      setup(calls),
+    );
+    expect(outcome).toMatchObject({ status: "synced", landed: 3, upserted: 2, removed: 1 });
+    expect(calls).toEqual([
+      "apple ingest 11/2026-12-12T10:00:00.000Z apple@example.com",
+      "apple digest 7",
+      "apple record 11",
+    ]);
+  });
+
+  test("a revoked credential marks the account failed and stops", async () => {
+    const calls: Array<string> = [];
+    const outcome = await run(
+      IntegrationManager.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))),
+      setup(calls, { revoked: true }),
+    );
+    expect(outcome.status).toBe("credentials-revoked");
+    expect(calls).toEqual([
+      "google ingest 10/2026-12-12T10:00:00.000Z google@example.com",
+      "failed 10 token revoked",
+    ]);
+  });
+
+  test("an account that isn't connected ends the sync at once", async () => {
+    const calls: Array<string> = [];
+    const outcome = await run(
+      IntegrationManager.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))),
+      setup(calls, { connected: false }),
+    );
+    expect(outcome.status).toBe("account-removed");
+    expect(calls).toEqual([]);
+  });
+
+  test("sweep starts every due sync", async () => {
+    const calls: Array<string> = [];
+    const outcome = await run(
+      IntegrationManager.use((m) => Effect.tap(m.sweep(dueAt), () => Effect.sleep("50 millis"))),
+      setup(calls),
+    );
+    expect(outcome.started).toBe(2);
+    expect(calls.filter((call) => call.includes("record")).toSorted()).toEqual([
+      "apple record 11",
+      "google record 10",
+    ]);
+  });
+
+  test("removing an account removes its calendar data first", async () => {
+    const calls: Array<string> = [];
+    await run(
+      IntegrationManager.use((m) => m.removeAccount(10)),
+      setup(calls),
+    );
+    expect(calls).toEqual(["calendar remove 10", "user remove 10"]);
+  });
+});

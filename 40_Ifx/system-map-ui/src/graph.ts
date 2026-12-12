@@ -1,4 +1,4 @@
-import type { Change, ServiceKind, SystemMap, Step } from "@h4hkit/system-map/model";
+import type { Change, ServiceKind, SystemMap, Step, Table } from "@h4hkit/system-map/model";
 
 /** What a box in the diagram stands for. */
 export type BoxKind = "client" | ServiceKind | "resource";
@@ -65,7 +65,7 @@ export const stereotype: Record<BoxKind, string> = {
   engine: "Engine",
   "resource-access": "Resource Access",
   utility: "Utility",
-  resource: "Resource",
+  resource: "Schema",
 };
 
 /** `WelcomeManager` → `Welcome Manager`, as IDesign diagrams name boxes. */
@@ -73,6 +73,67 @@ export const spaced = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, "$1 $
 
 const capitalized = (name: string) =>
   name.replace(/[_-]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+
+/** A table's schema, as the diagram names it: dialects without schemas have one, unnamed. */
+export const schemaName = (table: Pick<Table, "schema"> | undefined) => table?.schema || "default";
+
+/** The box for a database schema: the Services view goes no deeper than this. */
+export const schemaNodeId = (schema: string) => `schema:${schema}`;
+
+/** The schema a `schemaNodeId` names, or undefined for any other id. */
+export const schemaOfNode = (id: string) =>
+  id.startsWith("schema:") ? id.slice("schema:".length) : undefined;
+
+/** The tables in a schema. */
+export const tablesIn = (map: SystemMap, schema: string) =>
+  map.schema.tables.filter((table) => schemaName(table) === schema);
+
+/** The ResourceAccess services that reach a schema's tables, by class name. */
+export const schemaOwners = (map: SystemMap, schema: string): Array<string> => {
+  const tables = new Set(tablesIn(map, schema).map((table) => table.id));
+  return map.services
+    .filter((service) =>
+      service.implementations.some((implementation) =>
+        implementation.operations.some((operation) =>
+          operation.steps.some((step) => step.type === "resource" && tables.has(step.table)),
+        ),
+      ),
+    )
+    .map((service) => service.className)
+    .sort();
+};
+
+/**
+ * What changed in each schema, from its tables' changes: added when every table in it was added,
+ * removed when every one was removed, otherwise changed when any table or column changed.
+ */
+export const schemaChanges = (
+  tables: ReadonlyArray<Table>,
+  changes: Readonly<Record<string, Change>>,
+): Record<string, Change> => {
+  const bySchema = new Map<string, Array<Table>>();
+  for (const table of tables) {
+    const list = bySchema.get(schemaName(table)) ?? [];
+    if (!list.some((each) => each.id === table.id)) list.push(table);
+    bySchema.set(schemaName(table), list);
+  }
+  const result: Record<string, Change> = {};
+  for (const [schema, list] of bySchema) {
+    const own = list.map((table) => changes[table.id]);
+    const columnChanged = list.some((table) =>
+      Object.keys(changes).some((key) => key.startsWith(`${table.id}.`)),
+    );
+    const change: Change | undefined = own.every((each) => each === "added")
+      ? "added"
+      : own.every((each) => each === "removed")
+        ? "removed"
+        : own.some(Boolean) || columnChanged
+          ? "changed"
+          : undefined;
+    if (change) result[schemaNodeId(schema)] = change;
+  }
+  return result;
+};
 
 export const edgeId = (source: string, target: string, queued: boolean) =>
   `${source}→${target}${queued ? " queued" : ""}`;
@@ -124,14 +185,12 @@ class GraphBuilder {
     return id;
   }
 
-  table(id: string): string {
+  /** The box for the schema a table is in. */
+  schema(tableId: string): string {
+    const schema = schemaName(this.map.schema.tables.find((each) => each.id === tableId));
+    const id = schemaNodeId(schema);
     if (!this.nodes.has(id)) {
-      const table = this.map.schema.tables.find((each) => each.id === id);
-      this.nodes.set(id, {
-        id,
-        kind: "resource",
-        title: capitalized(table?.name ?? id.split("/").pop() ?? id),
-      });
+      this.nodes.set(id, { id, kind: "resource", title: capitalized(schema) });
     }
     return id;
   }
@@ -159,7 +218,7 @@ class GraphBuilder {
       case "use":
         return { id: this.service(step.service), queued: false };
       case "resource":
-        return { id: this.table(step.table), queued: false };
+        return { id: this.schema(step.table), queued: false };
       case "enqueue":
         return { id: this.queueId(), queued: true };
     }
@@ -180,7 +239,7 @@ class GraphBuilder {
   }
 }
 
-/** Every client, service and table, and an edge for each pair that calls. */
+/** Every client, service and schema, and an edge for each pair that calls. */
 export const overview = (map: SystemMap, options: ViewOptions): Graph => {
   const graph = new GraphBuilder(map, options);
   for (const service of map.services) graph.service(service.id);

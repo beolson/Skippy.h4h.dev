@@ -1,6 +1,9 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { pgSchema, text, timestamp } from "drizzle-orm/pg-core";
 
-export const messages = pgTable("messages", {
+/** MessageAccess keeps its tables in a schema of its own, named after it. */
+export const message = pgSchema("message");
+
+export const messages = message.table("messages", {
   id: text().primaryKey(),
   recipient: text().notNull(),
   text: text().notNull(),

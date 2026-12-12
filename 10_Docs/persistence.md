@@ -12,7 +12,20 @@ Drizzle 1.0 is a pre-release, pinned exactly in the catalog. Check its driver's 
 
 ## Tables and migrations
 
-There are no tables yet, apart from those of the job queues and the workflow engine. A table lives in the ResourceAccess implementation package that owns it, in `src/schema.ts` (for example `30_Packages/30-skippy-order-access-postgres/src/schema.ts`). Its migrations are committed next to it, in `drizzle/`, and bundled into the package's code at build time, so whatever runs them needs no files on disk. [A ResourceAccess on Postgres](building-services.md#a-resourceaccess-on-postgres) has the files to copy.
+The shared calendar's tables are the first: `user.*` (members and linked accounts) and `calendar.*` (calendars, schedules, events and the sync's landing tables). A table lives in the ResourceAccess implementation package that owns it, in `src/schema.ts` (for example `30_Packages/30-skippy-order-access-postgres/src/schema.ts`). Its migrations are committed next to it, in `drizzle/`, and bundled into the package's code at build time, so whatever runs them needs no files on disk. [A ResourceAccess on Postgres](building-services.md#a-resourceaccess-on-postgres) has the files to copy.
+
+Each ResourceAccess keeps its tables, and its migration journal, in a Postgres schema of its own, named after its prefix: `OrderAccess`'s tables are `order.*`. Nothing goes in `public`. `system-map check` (in `just check`) reports a table in the wrong schema, or in a package that implements no ResourceAccess.
+
+A table may have a foreign key into another access's schema, when that access migrates first and nothing refers back: `calendar.calendars.account_id` refers to `user.accounts`. The package doesn't import the other access's tables (its package exports only its service). It declares a **reference table** instead: the other table's schema and name, with only its primary key.
+
+```ts
+// In 30-skippy-calendar-access-base/src/schema.ts: UserAccess's table, as far as the key needs it.
+const accounts = pgSchema("user").table("accounts", {
+  id: bigint({ mode: "number" }).primaryKey(),
+});
+```
+
+Its drizzle-kit config is filtered to its own schema (`schemaFilter: ["calendar"]`), so drizzle-kit generates the foreign keys but never the reference tables. `system-map` doesn't count a reference table as the package's own, and draws its foreign keys to the real table. Start the migration that creates the schema with `CREATE SCHEMA IF NOT EXISTS`: Drizzle's migrator creates the schema of its journal first.
 
 Migrations are applied through the layer taxonomy, as a step of system startup:
 
@@ -20,7 +33,8 @@ Migrations are applied through the layer taxonomy, as a step of system startup:
 skippy startup  (20_Apps/skippy-cli: a client)
   ├─ workflow engine tables        — app wiring: SqlMessageStorage and SqlRunnerStorage migrations
   └─ StartupManager.start()        — runs the startup steps in order
-       ├─ <each>Access.migrate()   — applies that resource's migrations (none yet)
+       ├─ UserAccess.migrate()     — user.*: members, accounts (first: calendar.* refers to them)
+       ├─ CalendarAccess.migrate() — calendar.*, through the strategy's default implementation
        │    └─ DatabaseUtility     — Drizzle
        └─ QueueUtility.migrate()   — the job queue table
 ```

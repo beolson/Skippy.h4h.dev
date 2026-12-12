@@ -66,6 +66,7 @@ A ResourceAccess encapsulates **how a resource is reached**: which database or A
 - One contract can have several implementations, one per backend (`MessageAccessMemory`, `MessageAccessPostgres`).
 - A ResourceAccess may call only utilities. It reaches its resource through a utility that wraps the driver (`DatabaseUtility`).
 - A ResourceAccess whose resource has storage exposes `migrate()`, which `StartupManager` calls at startup.
+- A ResourceAccess on Postgres owns **one schema**, named after its prefix (`CalendarAccess` → `calendar`, `UserAccess` → `user`), and every table it owns is in it, including those its base package declares. Implementations of the same contract share its schema; no two contracts share one. Its migration journal lives there too.
 - A ResourceAccess never calls another ResourceAccess, an engine or a manager.
 
 ### Resources
@@ -95,7 +96,7 @@ Jobs run on `JobQueue`, a port `service-ifx` defines but doesn't implement. It i
 
 Each service is defined by a **contract**, which lives in its own package, separate from its implementations.
 
-- An implementation package depends on its own contract and on the contracts of the services it calls, **never on another implementation package**. Only apps choose implementations and assemble them.
+- An implementation package depends on its own contract and on the contracts of the services it calls, **never on another implementation package**. Only apps choose implementations and assemble them. The one exception is a [base package](#base-classes) of the same contract.
 - Each contract owns its data types and errors. `WelcomeManager` returns `Welcome`; `MessageAccess` returns `MessageRecord`. The manager maps between them, so clients never see a resource's model.
 - A contract with more than one implementation has one package per implementation, named `<service>-<backend>`, so an app depends only on the backend it uses.
 
@@ -111,6 +112,24 @@ Each service is defined by a **contract**, which lives in its own package, separ
 | `startup-manager-contract`  | `startup-manager`                                                      |
 | `database-utility-contract` | `database-utility-postgres`                                            |
 | `queue-utility-contract`    | `queue-utility-postgres` (tests run jobs on `Job.queueMemory` instead) |
+
+### Base classes
+
+When several implementations of one contract share most of their code, such as a `CalendarAccess` that keeps events in Postgres the same way whether they come from Google or Apple, the shared code goes in a **base class** and each implementation is a subclass that fills in what differs.
+
+```text
+30_Packages/
+├── 30-skippy-calendar-access-contract/   the contract
+├── 30-skippy-calendar-access-base/       abstract class CalendarAccessBase: storage, the edit log, …
+├── 30-skippy-calendar-access-google/     class GoogleCalendar extends CalendarAccessBase → CalendarAccessGoogle
+└── 30-skippy-calendar-access-apple/      class AppleCalendar extends CalendarAccessBase → CalendarAccessApple
+```
+
+- The base package is named `<service>-base`. It depends on the contract, and it exports one thing: the base class, declared with `<Kind>.Base(contract)`.
+- A subclass package depends on its contract and its base package. It exports its implementation as a layer, as any implementation package does; the subclass itself stays inside the package.
+- Each subclass is a separate implementation of the contract. A subclass may not be given a dependency its own kind may not call: the layer that constructs it is checked as any other.
+
+See [a base class](building-services.md#a-base-class) for the code. When a caller picks among the implementations per call, by an account's provider for example, the app provides them together as a [strategy](building-services.md#choosing-an-implementation-per-call-strategy).
 
 ## Naming
 
@@ -250,7 +269,8 @@ How the welcome sample's pieces fit together, as an example of a whole use case:
 A service package exports its service and nothing else. From its entry (`"."`, the only path in `exports`):
 
 - a **contract package** exports the contract class, and the data and errors in its signatures: interfaces, type aliases, `Schema` classes and values (including `Schema.TaggedError`s) and `Job.make` jobs. It may add `"./testing"` for a conformance suite every implementation runs;
-- an **implementation package** exports its implementations (`WelcomeManagerLive`, `MessageAccessPostgres`) and the types they need.
+- an **implementation package** exports its implementations (`WelcomeManagerLive`, `MessageAccessPostgres`) and the types they need;
+- a **base package** exports its [base class](#base-classes) (`CalendarAccessBase`).
 
 No helper functions, constants or tables. Logic another package needs is a service of its own (an engine for a business rule, a utility for a technical one), so it shows up in the call chains and obeys the layer rules. Something only tests need stays inside the package. A file a tool reads by path, such as the Drizzle schema `drizzle-kit` loads, may export what the tool needs, as long as the package entry doesn't re-export it.
 
@@ -265,12 +285,12 @@ The compiler (through `40_Ifx/service-ifx`) rejects:
 - a contract method that requires a service, which would hide a dependency from those checks;
 - a service name that breaks naming rules 1, 2 or 4, with errors such as `"\"greeting-manager\": only engines may use a gerund as the prefix"`. The gerund check flags any prefix ending in "-ing".
 
-`system-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service**. See [what a service package exports](#what-a-service-package-exports).
+`system-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service** (see [what a service package exports](#what-a-service-package-exports)), and **a table outside its ResourceAccess's schema**: one in `public`, one in another schema, or one in a package that implements no ResourceAccess. A [reference table](persistence.md#tables-and-migrations), declared only so a foreign key can name another access's table, is not the package's own and isn't reported.
 
 Code review covers what neither can judge:
 
 - whether code is in the right layer for the volatility it encapsulates;
 - naming rules 3 and 5, and whether a class name matches its key;
-- package boundaries: an implementation never importing another implementation.
+- package boundaries: an implementation never importing another implementation, except its contract's base package.
 
 `40_Ifx/service-ifx/src/rules.test.ts` holds one `@ts-expect-error` for every forbidden call and badly formed name. If a rule ever stops rejecting one, `just check` fails.

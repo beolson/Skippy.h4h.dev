@@ -43,6 +43,7 @@ const messages: Table = {
   name: "messages",
   variable: "messages",
   dialect: "pg",
+  schema: "db",
   package: "pkg-db",
   ...at,
   columns: [
@@ -92,7 +93,7 @@ const manager = service("welcome-manager", {
 });
 
 const map: SystemMap = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   generatedAt: "",
   root: "/",
   clients: [],
@@ -239,6 +240,23 @@ test("a changed foreign key changes its column", () => {
     table: "pkg-db/messages",
     column: "id",
   });
+});
+
+test("a table's schema: given for a new table, changed on an existing one", () => {
+  const result = changes({
+    tables: [
+      { package: "pkg-db", name: "drafts", schema: "db", columns: [{ name: "id", type: "text" }] },
+      { package: "pkg-db", name: "loose", columns: [{ name: "id", type: "text" }] },
+    ],
+  });
+  expect(result.problems).toEqual([]);
+  const schemas = Object.fromEntries(result.map.schema.tables.map((t) => [t.name, t.schema]));
+  expect(schemas).toEqual({ messages: "db", drafts: "db", loose: "public" });
+
+  expect(changes({ tables: [{ id: "pkg-db/messages", schema: "db" }] }).changes).toEqual({});
+  const moved = changes({ tables: [{ id: "pkg-db/messages", schema: "archive" }] });
+  expect(moved.changes).toEqual({ "pkg-db/messages": "changed" });
+  expect(moved.map.schema.tables[0]?.schema).toBe("archive");
 });
 
 test("restating a foreign key by the table's name changes nothing", () => {

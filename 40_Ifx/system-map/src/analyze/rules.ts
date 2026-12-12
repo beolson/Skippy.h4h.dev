@@ -6,6 +6,9 @@ import { is, type Node, type Workspace } from "./ts";
 /** What a service package's entry may export. */
 export const exportsRule = "service-package-exports";
 
+/** Each ResourceAccess keeps its tables in one schema of its own. */
+export const schemaRule = "resource-access-schema";
+
 export interface ServicePackage {
   readonly name: string;
   readonly dir: string;
@@ -18,6 +21,8 @@ export interface Known {
   readonly contracts: ReadonlySet<string>;
   readonly implementations: ReadonlySet<string>;
   readonly jobs: ReadonlySet<string>;
+  /** Base classes, declared with `<Kind>.Base(contract)`. */
+  readonly bases: ReadonlySet<string>;
 }
 
 const unwrap = (node: Node): Node =>
@@ -71,14 +76,17 @@ export const checkServicePackages = (
       return undefined;
     if (
       key &&
-      (known.contracts.has(key) || known.implementations.has(key) || known.jobs.has(key))
+      (known.contracts.has(key) ||
+        known.implementations.has(key) ||
+        known.jobs.has(key) ||
+        known.bases.has(key))
     ) {
       return undefined;
     }
     if (is.isClassDeclaration(declaration)) {
       const heritage = declaration.heritageClauses?.flatMap((clause) => [...clause.types]) ?? [];
       if (heritage.some((type) => fromSchema(type.expression))) return undefined;
-      return "a class that is neither a contract nor a Schema class";
+      return "a class that is neither a contract, a base class (`<Kind>.Base`) nor a Schema class";
     }
     if (is.isVariableDeclaration(declaration)) {
       if (declaration.initializer && fromSchema(declaration.initializer)) return undefined;
@@ -199,4 +207,50 @@ export const servicePackageOf = (
     ...current,
     ...(role === "contract" ? { hasContract: true } : { hasImplementation: true }),
   });
+};
+
+/** A ResourceAccess, as the schema rule needs it. */
+export interface SchemaOwner {
+  readonly className: string;
+  /** The service name, such as `calendar-access`. */
+  readonly name: string;
+}
+
+/**
+ * A Postgres table belongs to the ResourceAccess its package implements, and is in that access's
+ * own schema, named after its prefix: `CalendarAccess` keeps its tables in `calendar`.
+ */
+export const checkTableSchemas = (
+  tables: ReadonlyArray<M.Table>,
+  owners: ReadonlyMap<string, ReadonlyArray<SchemaOwner>>,
+): Array<M.Diagnostic> => {
+  const diagnostics: Array<M.Diagnostic> = [];
+  for (const table of tables) {
+    if (table.dialect !== "pg") continue;
+    const report = (message: string) =>
+      diagnostics.push({
+        level: "error",
+        rule: schemaRule,
+        message,
+        file: table.file,
+        line: table.line,
+      });
+    const owned = owners.get(table.package) ?? [];
+    const [owner] = owned;
+    if (!owner) {
+      report(
+        `${table.package}: table ${table.name} is not in a ResourceAccess package. A table belongs to the ResourceAccess that owns it.`,
+      );
+      continue;
+    }
+    const expected = owned.map((each) => each.name.replace(/-access$/, ""));
+    if (expected.includes(table.schema)) continue;
+    const name = expected[0] ?? "";
+    report(
+      table.schema === "public"
+        ? `${table.package}: table ${table.name} is in the public schema. ${owner.className} keeps its tables in its own schema: pgSchema("${name}").table(…)`
+        : `${table.package}: table ${table.name} is in schema "${table.schema}", but ${owner.className} keeps its tables in "${name}"`,
+    );
+  }
+  return diagnostics;
 };

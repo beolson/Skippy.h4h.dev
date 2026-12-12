@@ -215,6 +215,51 @@ export const makeLayer =
     return Layer.effect(contract, make as Effect.Effect<Shape, E, R>);
   };
 
+/**
+ * An abstract base class for a contract's implementations: what `<Kind>.Base(contract)` returns.
+ * It carries the contract and its kind, so tools can tell a base class from a stray class.
+ */
+export type BaseClass<K extends ContractKind, Self, Shape> = (abstract new () => object) & {
+  readonly contract: AnyContract<K, Self, Shape>;
+};
+
+/**
+ * Binds every method from `from`'s prototype chain down to `instance`'s own class, so a method
+ * keeps its `this` when it is taken off the service: `const { pull } = yield* CalendarAccess`.
+ */
+const bindMethods = (instance: object, stop: object) => {
+  const target = instance as Record<PropertyKey, unknown>;
+  for (
+    let prototype: object | null = Object.getPrototypeOf(instance);
+    prototype && prototype !== stop;
+    prototype = Object.getPrototypeOf(prototype)
+  ) {
+    for (const name of Reflect.ownKeys(prototype)) {
+      if (name === "constructor" || Object.hasOwn(target, name)) continue;
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
+      if (descriptor && typeof descriptor.value === "function") {
+        target[name] = (descriptor.value as (...args: Array<unknown>) => unknown).bind(instance);
+      }
+    }
+  }
+};
+
+/** Builds the `Base` constructor for one kind. */
+export const makeBase =
+  <K extends ContractKind>(kind: K) =>
+  <Self, Shape>(contract: AnyContract<K, Self, Shape>): BaseClass<K, Self, Shape> => {
+    if (contract.kind !== kind) {
+      throw new Error(`${contract.key} is a ${contract.kind} contract, not a ${kind} contract`);
+    }
+    abstract class Base {
+      static readonly contract = contract;
+      constructor() {
+        bindMethods(this, Base.prototype);
+      }
+    }
+    return Base;
+  };
+
 /** Builds the checked `succeed` constructor, for implementations with no dependencies. */
 export const makeSucceed =
   <K extends ServiceKind>(kind: K) =>

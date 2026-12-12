@@ -8,6 +8,17 @@ const dialects: Record<string, M.Table["dialect"]> = {
   sqliteTable: "sqlite",
 };
 
+const schemaDialects: Record<string, M.Table["dialect"]> = {
+  pgSchema: "pg",
+  mysqlSchema: "mysql",
+};
+
+/** The default schema a table is in when it isn't declared in one. */
+const defaultSchema: Record<M.Table["dialect"], string> = { pg: "public", mysql: "", sqlite: "" };
+
+const fromDrizzle = (handles: ReadonlyArray<{ readonly path: string }>) =>
+  handles.some((handle) => handle.path.includes("/drizzle-orm/"));
+
 /** A `.references(() => other.column)` found while parsing, resolved once every table is known. */
 export interface PendingReference {
   readonly table: string;
@@ -27,8 +38,44 @@ const text = (node: Node | undefined) =>
     : undefined;
 
 /**
+ * `calendar.table(…)`, where `const calendar = pgSchema("calendar")` (or `mysqlSchema`), or
+ * `pgSchema("calendar").table(…)`, from
+ * `drizzle-orm`: the schema's dialect and name.
+ */
+const schemaOf = (
+  workspace: Workspace,
+  callee: Node,
+): { dialect: M.Table["dialect"]; schema: string } | undefined => {
+  if (!is.isPropertyAccessExpression(callee) || callee.name.text !== "table") return undefined;
+  // `pgSchema("calendar").table(…)`, or a variable holding the schema.
+  let call: Node | undefined = unwrap(callee.expression);
+  if (is.isIdentifier(call)) {
+    const handle = workspace.resolve(call)?.declarations[0];
+    const declaration = handle && workspace.nodeOf(handle);
+    call =
+      declaration && is.isVariableDeclaration(declaration) && declaration.initializer
+        ? unwrap(declaration.initializer)
+        : undefined;
+  }
+  if (!call) return undefined;
+  if (!is.isCallExpression(call)) return undefined;
+  const target = unwrap(call.expression);
+  const name = is.isIdentifier(target)
+    ? target
+    : is.isPropertyAccessExpression(target)
+      ? target.name
+      : undefined;
+  const resolved = workspace.resolve(name);
+  const dialect = resolved ? schemaDialects[resolved.name] : undefined;
+  const schema = text(call.arguments[0]);
+  if (!resolved || !dialect || !schema || !fromDrizzle(resolved.declarations)) return undefined;
+  return { dialect, schema };
+};
+
+/**
  * `const users = pgTable("users", { … })`, with `pgTable` (or `mysqlTable`, `sqliteTable`)
- * imported from `drizzle-orm`. The columns argument may be an object or `(t) => ({ … })`.
+ * imported from `drizzle-orm`, or `const events = calendar.table("events", { … })` in a schema
+ * (see `schemaOf`). The columns argument may be an object or `(t) => ({ … })`.
  */
 export const parseTable = (
   workspace: Workspace,
@@ -44,11 +91,12 @@ export const parseTable = (
     : is.isPropertyAccessExpression(callee)
       ? callee.name
       : undefined;
+  const inSchema = schemaOf(workspace, callee);
   const resolved = workspace.resolve(calleeName);
-  const dialect = resolved ? dialects[resolved.name] : undefined;
-  if (!resolved || !dialect) return undefined;
-  if (!resolved.declarations.some((handle) => handle.path.includes("/drizzle-orm/")))
-    return undefined;
+  const dialect = inSchema?.dialect ?? (resolved ? dialects[resolved.name] : undefined);
+  if (!dialect) return undefined;
+  if (!inSchema && !(resolved && fromDrizzle(resolved.declarations))) return undefined;
+  const schema = inSchema?.schema ?? defaultSchema[dialect];
 
   const name = text(call.arguments[0]);
   let columnsNode: Node | undefined = call.arguments[1] && unwrap(call.arguments[1]);
@@ -61,7 +109,19 @@ export const parseTable = (
   const id = `${packageName}/${name}`;
   const columns: Array<M.Column> = [];
   const references: Array<PendingReference> = [];
-  for (const property of columnsNode.properties) {
+  // `...audit`: columns shared through a constant are the table's own.
+  const properties = columnsNode.properties.flatMap((property): Array<Node> => {
+    if (!is.isSpreadAssignment(property)) return [property];
+    const target = unwrap(property.expression);
+    const declaration = is.isIdentifier(target)
+      ? workspace.resolve(target)?.declarations[0]
+      : undefined;
+    const node = declaration && workspace.nodeOf(declaration);
+    const shared =
+      node && is.isVariableDeclaration(node) && node.initializer && unwrap(node.initializer);
+    return shared && is.isObjectLiteralExpression(shared) ? [...shared.properties] : [];
+  });
+  for (const property of properties) {
     if (!is.isPropertyAssignment(property)) continue;
     const parsed = parseColumn(
       workspace,
@@ -80,6 +140,7 @@ export const parseTable = (
       name,
       variable: declaration.name.getText(),
       dialect,
+      schema,
       package: packageName,
       ...workspace.locate(declaration.name),
       columns,

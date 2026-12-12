@@ -12,6 +12,8 @@ const contentTypes: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".json": "application/json; charset=utf-8",
   ".woff2": "font/woff2",
+  // libavoid's router: browsers compile WebAssembly as it streams in only with this type.
+  ".wasm": "application/wasm",
 };
 
 export interface ServerOptions {

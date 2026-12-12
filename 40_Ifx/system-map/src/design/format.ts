@@ -77,6 +77,8 @@ export const DesignTable = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   package: Schema.optionalKey(Schema.String),
   dialect: Schema.optionalKey(Schema.Literals(["pg", "mysql", "sqlite"])),
+  /** The database schema it is in; `public` when left out of a new Postgres table. */
+  schema: Schema.optionalKey(Schema.String),
   columns: Schema.optionalKey(Schema.Array(DesignColumn)),
   notes,
   remove,

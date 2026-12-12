@@ -182,12 +182,16 @@ export const applyDesign = (current: M.SystemMap, design: Design, file: string):
         name,
         variable: camel(name),
         dialect: given.dialect ?? "pg",
+        schema: given.schema ?? (given.dialect && given.dialect !== "pg" ? "" : "public"),
         package: given.package ?? id.slice(0, id.lastIndexOf("/")),
         ...at,
         columns: [],
         fingerprint: fingerprint(file, id),
       };
       map.schema.tables.push(table);
+    } else if (given.schema !== undefined && given.schema !== table.schema) {
+      table.schema = given.schema;
+      table.fingerprint = fingerprint(table.fingerprint, given.schema);
     }
     for (const column of given.columns ?? []) {
       note(`${id}.${column.name}`, column.notes);

@@ -1,21 +1,32 @@
 import "@tanstack/react-start/server-only";
-import { Client, RuntimeLayer } from "@h4hkit/service-ifx";
+import { AccountManagerLive } from "@h4hkit/skippy-account-manager";
+import { CalendarAccessApple } from "@h4hkit/skippy-calendar-access-apple";
+import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
+import { CalendarAccessGoogle } from "@h4hkit/skippy-calendar-access-google";
+import { CalendarManagerLive } from "@h4hkit/skippy-calendar-manager";
+import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
+import { RemoveAccountJob, SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
+import { QueueUtility } from "@h4hkit/skippy-queue-utility-contract";
+import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
+import { UserAccessPostgres } from "@h4hkit/skippy-user-access-postgres";
+import { Client, Job, RuntimeLayer, Strategy } from "@h4hkit/service-ifx";
 import { Effect, Exit, Layer } from "effect";
 
-/**
- * The managers this app calls, with the implementations it chooses for each contract they need.
- * Add them here as they are built, for example:
- *
- * ```ts
- * const Managers = OrderManagerLive.pipe(
- *   Layer.provide([PricingEngineLive, OrderAccessPostgres]),
- *   Layer.provide(Job.client(FulfillmentJob).pipe(Layer.provide(Job.queueFrom(QueueUtility)))),
- *   Layer.provide(QueueUtilityPostgres),
- *   Layer.provide(DatabaseUtilityPostgres),
- * );
- * ```
- */
-const Managers = Layer.empty;
+/** CalendarAccess, chosen per account by its provider; the default for what they all share. */
+const Calendar = Strategy.layer(
+  CalendarAccess,
+  { google: CalendarAccessGoogle, apple: CalendarAccessApple },
+  { default: "google" },
+);
+
+/** The managers this app calls, with the implementations it chooses for each contract they need. */
+const Managers = Layer.mergeAll(AccountManagerLive, CalendarManagerLive).pipe(
+  Layer.provide([UserAccessPostgres, Calendar]),
+  Layer.provide([Job.client(SyncAccountJob), Job.client(RemoveAccountJob)]),
+  Layer.provide(Job.queueFrom(QueueUtility)),
+  Layer.provide(QueueUtilityPostgres),
+  Layer.provide(DatabaseUtilityPostgres),
+);
 
 /** The app's single runtime. Server functions are clients: through it they can call only managers. */
 const client = Client.runtime(Managers.pipe(Layer.provideMerge(RuntimeLayer)));

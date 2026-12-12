@@ -10,9 +10,15 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@h4hkit/service-ifx": "workspace:*",
+    "@h4hkit/skippy-calendar-access-apple": "workspace:*",
+    "@h4hkit/skippy-calendar-access-contract": "workspace:*",
+    "@h4hkit/skippy-calendar-access-google": "workspace:*",
     "@h4hkit/skippy-database-utility-postgres": "workspace:*",
+    "@h4hkit/skippy-integration-manager": "workspace:*",
+    "@h4hkit/skippy-integration-manager-contract": "workspace:*",
     "@h4hkit/skippy-queue-utility-contract": "workspace:*",
     "@h4hkit/skippy-queue-utility-postgres": "workspace:*",
+    "@h4hkit/skippy-user-access-postgres": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

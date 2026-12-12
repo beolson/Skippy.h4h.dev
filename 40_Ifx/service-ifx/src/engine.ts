@@ -1,4 +1,4 @@
-import { makeContract, makeLayer, makeSucceed } from "./kind";
+import { makeBase, makeContract, makeLayer, makeSucceed } from "./kind";
 
 /**
  * Engines encapsulate complex business rules (rules engines, calculations) that a manager would
@@ -14,3 +14,11 @@ export const layer = makeLayer("engine");
 
 /** Implements an engine contract that has no dependencies. */
 export const succeed = makeSucceed("engine");
+
+/**
+ * An abstract base class for engine implementations that share code: `abstract class XBase extends
+ * Engine.Base(XContract) implements Context.Service.Shape<typeof XContract>`. Subclasses fill in what differs, and each is
+ * exported as a layer: `Engine.layer(XContract, Effect.map(deps, (d) => new X(d)))`. Dependencies
+ * reach the class through its constructor, so the layer rules are checked where the layer is built.
+ */
+export const Base = makeBase("engine");

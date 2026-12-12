@@ -18,6 +18,8 @@ export default defineConfig({
       },
     },
   },
+  // libavoid-js finds its .wasm next to its own module; pre-bundling would move the module.
+  optimizeDeps: { exclude: ["libavoid-js"] },
   // In development, `system-map serve` supplies the data.
   server: { proxy: { "/api": "http://127.0.0.1:4310" } },
 });

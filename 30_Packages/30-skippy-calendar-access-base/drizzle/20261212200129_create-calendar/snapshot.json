@@ -1,0 +1,2226 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3ed1003e-a8b6-4a71-a18f-497a1da8ffa6",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "calendar"
+      ],
+      "writes": [
+        "s|sch|calendar",
+        "n|sch|calendar",
+        "e|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|tbl|calendar.calendar_events",
+        "n|tbl|calendar.calendar_events",
+        "e|tbl|calendar.calendar_events",
+        "n|rel|calendar.calendar_events",
+        "n|type|calendar.calendar_events",
+        "n|rel|calendar.calendar_events_pkey",
+        "n|rel|calendar.calendar_events_root_version",
+        "n|rel|calendar.calendar_events_id_root",
+        "n|rel|calendar.calendar_events_previous_id_key"
+      ],
+      "reads": [
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendars"
+      ],
+      "writes": [
+        "s|tbl|calendar.calendars",
+        "n|tbl|calendar.calendars",
+        "e|tbl|calendar.calendars",
+        "n|rel|calendar.calendars",
+        "n|type|calendar.calendars",
+        "n|rel|calendar.calendars_pkey",
+        "n|rel|calendar.calendars_account_calendar"
+      ],
+      "reads": [
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "event_members"
+      ],
+      "writes": [
+        "s|tbl|calendar.event_members",
+        "n|tbl|calendar.event_members",
+        "e|tbl|calendar.event_members",
+        "n|rel|calendar.event_members",
+        "n|type|calendar.event_members",
+        "n|rel|calendar.event_members_pkey"
+      ],
+      "reads": [
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_batches"
+      ],
+      "writes": [
+        "s|tbl|calendar.landing_batches",
+        "n|tbl|calendar.landing_batches",
+        "e|tbl|calendar.landing_batches",
+        "n|rel|calendar.landing_batches",
+        "n|type|calendar.landing_batches",
+        "n|rel|calendar.landing_batches_pkey",
+        "n|rel|calendar.landing_batches_sync_id_key"
+      ],
+      "reads": [
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_events"
+      ],
+      "writes": [
+        "s|tbl|calendar.landing_events",
+        "n|tbl|calendar.landing_events",
+        "e|tbl|calendar.landing_events",
+        "n|rel|calendar.landing_events",
+        "n|type|calendar.landing_events",
+        "n|rel|calendar.landing_events_pkey",
+        "n|rel|calendar.landing_events_batch_event"
+      ],
+      "reads": [
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "sync_schedules"
+      ],
+      "writes": [
+        "s|tbl|calendar.sync_schedules",
+        "n|tbl|calendar.sync_schedules",
+        "e|tbl|calendar.sync_schedules",
+        "n|rel|calendar.sync_schedules",
+        "n|type|calendar.sync_schedules",
+        "n|rel|calendar.sync_schedules_pkey"
+      ],
+      "reads": [
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "calendar",
+        "calendar_events",
+        "calendar_events_latest"
+      ],
+      "writes": [
+        "s|idx|calendar.calendar_events_latest",
+        "n|idx|calendar.calendar_events_latest",
+        "e|idx|calendar.calendar_events_latest",
+        "n|rel|calendar.calendar_events_latest"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|col|calendar.calendar_events.root_event_id",
+        "n|col|calendar.calendar_events.version"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "calendar",
+        "calendar_events",
+        "calendar_events_synced"
+      ],
+      "writes": [
+        "s|idx|calendar.calendar_events_synced",
+        "n|idx|calendar.calendar_events_synced",
+        "e|idx|calendar.calendar_events_synced",
+        "n|rel|calendar.calendar_events_synced"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|col|calendar.calendar_events.account_id",
+        "n|col|calendar.calendar_events.calendar_id",
+        "n|col|calendar.calendar_events.provider_event_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "calendar",
+        "sync_schedules",
+        "sync_schedules_next_sync_at"
+      ],
+      "writes": [
+        "s|idx|calendar.sync_schedules_next_sync_at",
+        "n|idx|calendar.sync_schedules_next_sync_at",
+        "e|idx|calendar.sync_schedules_next_sync_at",
+        "n|rel|calendar.sync_schedules_next_sync_at"
+      ],
+      "reads": [
+        "n|tbl|calendar.sync_schedules",
+        "n|sch|calendar",
+        "n|col|calendar.sync_schedules.next_sync_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|fk|calendar.calendar_events.calendar_events_root_event_id_calendar_events_id_fkey",
+        "n|fk|calendar.calendar_events.calendar_events_root_event_id_calendar_events_id_fkey",
+        "e|fk|calendar.calendar_events.calendar_events_root_event_id_calendar_events_id_fkey",
+        "n|con|calendar.calendar_events.calendar_events_root_event_id_calendar_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|col|calendar.calendar_events.root_event_id",
+        "n|col|calendar.calendar_events.id",
+        "e|uniqueness|calendar.calendar_events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|fk|calendar.calendar_events.calendar_events_previous_id_calendar_events_id_fkey",
+        "n|fk|calendar.calendar_events.calendar_events_previous_id_calendar_events_id_fkey",
+        "e|fk|calendar.calendar_events.calendar_events_previous_id_calendar_events_id_fkey",
+        "n|con|calendar.calendar_events.calendar_events_previous_id_calendar_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|col|calendar.calendar_events.previous_id",
+        "n|col|calendar.calendar_events.id",
+        "e|uniqueness|calendar.calendar_events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|fk|calendar.calendar_events.calendar_events_provider_id_providers_id_fkey",
+        "n|fk|calendar.calendar_events.calendar_events_provider_id_providers_id_fkey",
+        "e|fk|calendar.calendar_events.calendar_events_provider_id_providers_id_fkey",
+        "n|con|calendar.calendar_events.calendar_events_provider_id_providers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|tbl|user.providers",
+        "n|sch|user",
+        "n|col|calendar.calendar_events.provider_id",
+        "n|col|user.providers.id",
+        "e|uniqueness|user.providers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|fk|calendar.calendar_events.calendar_events_account_id_accounts_id_fkey",
+        "n|fk|calendar.calendar_events.calendar_events_account_id_accounts_id_fkey",
+        "e|fk|calendar.calendar_events.calendar_events_account_id_accounts_id_fkey",
+        "n|con|calendar.calendar_events.calendar_events_account_id_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|tbl|user.accounts",
+        "n|sch|user",
+        "n|col|calendar.calendar_events.account_id",
+        "n|col|user.accounts.id",
+        "e|uniqueness|user.accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|fk|calendar.calendar_events.calendar_events_owner_id_members_id_fkey",
+        "n|fk|calendar.calendar_events.calendar_events_owner_id_members_id_fkey",
+        "e|fk|calendar.calendar_events.calendar_events_owner_id_members_id_fkey",
+        "n|con|calendar.calendar_events.calendar_events_owner_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.calendar_events.owner_id",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|fk|calendar.calendar_events.calendar_events_calendar_id_calendars_id_fkey",
+        "n|fk|calendar.calendar_events.calendar_events_calendar_id_calendars_id_fkey",
+        "e|fk|calendar.calendar_events.calendar_events_calendar_id_calendars_id_fkey",
+        "n|con|calendar.calendar_events.calendar_events_calendar_id_calendars_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|tbl|calendar.calendars",
+        "n|sch|calendar",
+        "n|col|calendar.calendar_events.calendar_id",
+        "n|col|calendar.calendars.id",
+        "e|uniqueness|calendar.calendars.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|fk|calendar.calendar_events.calendar_events_created_by_members_id_fkey",
+        "n|fk|calendar.calendar_events.calendar_events_created_by_members_id_fkey",
+        "e|fk|calendar.calendar_events.calendar_events_created_by_members_id_fkey",
+        "n|con|calendar.calendar_events.calendar_events_created_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.calendar_events.created_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|fk|calendar.calendar_events.calendar_events_updated_by_members_id_fkey",
+        "n|fk|calendar.calendar_events.calendar_events_updated_by_members_id_fkey",
+        "e|fk|calendar.calendar_events.calendar_events_updated_by_members_id_fkey",
+        "n|con|calendar.calendar_events.calendar_events_updated_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.calendar_events.updated_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendar_events"
+      ],
+      "writes": [
+        "s|fk|calendar.calendar_events.calendar_events_previous_same_event",
+        "n|fk|calendar.calendar_events.calendar_events_previous_same_event",
+        "e|fk|calendar.calendar_events.calendar_events_previous_same_event",
+        "n|con|calendar.calendar_events.calendar_events_previous_same_event"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|col|calendar.calendar_events.previous_id",
+        "n|col|calendar.calendar_events.root_event_id",
+        "n|col|calendar.calendar_events.id",
+        "n|col|calendar.calendar_events.root_event_id",
+        "e|uniqueness|calendar.calendar_events.id.root_event_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendars"
+      ],
+      "writes": [
+        "s|fk|calendar.calendars.calendars_account_id_accounts_id_fkey",
+        "n|fk|calendar.calendars.calendars_account_id_accounts_id_fkey",
+        "e|fk|calendar.calendars.calendars_account_id_accounts_id_fkey",
+        "n|con|calendar.calendars.calendars_account_id_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendars",
+        "n|sch|calendar",
+        "n|tbl|user.accounts",
+        "n|sch|user",
+        "n|col|calendar.calendars.account_id",
+        "n|col|user.accounts.id",
+        "e|uniqueness|user.accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendars"
+      ],
+      "writes": [
+        "s|fk|calendar.calendars.calendars_created_by_members_id_fkey",
+        "n|fk|calendar.calendars.calendars_created_by_members_id_fkey",
+        "e|fk|calendar.calendars.calendars_created_by_members_id_fkey",
+        "n|con|calendar.calendars.calendars_created_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendars",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.calendars.created_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "calendars"
+      ],
+      "writes": [
+        "s|fk|calendar.calendars.calendars_updated_by_members_id_fkey",
+        "n|fk|calendar.calendars.calendars_updated_by_members_id_fkey",
+        "e|fk|calendar.calendars.calendars_updated_by_members_id_fkey",
+        "n|con|calendar.calendars.calendars_updated_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.calendars",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.calendars.updated_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "event_members"
+      ],
+      "writes": [
+        "s|fk|calendar.event_members.event_members_version_id_calendar_events_id_fkey",
+        "n|fk|calendar.event_members.event_members_version_id_calendar_events_id_fkey",
+        "e|fk|calendar.event_members.event_members_version_id_calendar_events_id_fkey",
+        "n|con|calendar.event_members.event_members_version_id_calendar_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.event_members",
+        "n|sch|calendar",
+        "n|tbl|calendar.calendar_events",
+        "n|sch|calendar",
+        "n|col|calendar.event_members.version_id",
+        "n|col|calendar.calendar_events.id",
+        "e|uniqueness|calendar.calendar_events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "event_members"
+      ],
+      "writes": [
+        "s|fk|calendar.event_members.event_members_member_id_members_id_fkey",
+        "n|fk|calendar.event_members.event_members_member_id_members_id_fkey",
+        "e|fk|calendar.event_members.event_members_member_id_members_id_fkey",
+        "n|con|calendar.event_members.event_members_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.event_members",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.event_members.member_id",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_batches"
+      ],
+      "writes": [
+        "s|fk|calendar.landing_batches.landing_batches_account_id_accounts_id_fkey",
+        "n|fk|calendar.landing_batches.landing_batches_account_id_accounts_id_fkey",
+        "e|fk|calendar.landing_batches.landing_batches_account_id_accounts_id_fkey",
+        "n|con|calendar.landing_batches.landing_batches_account_id_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar",
+        "n|tbl|user.accounts",
+        "n|sch|user",
+        "n|col|calendar.landing_batches.account_id",
+        "n|col|user.accounts.id",
+        "e|uniqueness|user.accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_batches"
+      ],
+      "writes": [
+        "s|fk|calendar.landing_batches.landing_batches_member_id_members_id_fkey",
+        "n|fk|calendar.landing_batches.landing_batches_member_id_members_id_fkey",
+        "e|fk|calendar.landing_batches.landing_batches_member_id_members_id_fkey",
+        "n|con|calendar.landing_batches.landing_batches_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.landing_batches.member_id",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_batches"
+      ],
+      "writes": [
+        "s|fk|calendar.landing_batches.landing_batches_provider_id_providers_id_fkey",
+        "n|fk|calendar.landing_batches.landing_batches_provider_id_providers_id_fkey",
+        "e|fk|calendar.landing_batches.landing_batches_provider_id_providers_id_fkey",
+        "n|con|calendar.landing_batches.landing_batches_provider_id_providers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar",
+        "n|tbl|user.providers",
+        "n|sch|user",
+        "n|col|calendar.landing_batches.provider_id",
+        "n|col|user.providers.id",
+        "e|uniqueness|user.providers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_events"
+      ],
+      "writes": [
+        "s|fk|calendar.landing_events.landing_events_batch_id_landing_batches_id_fkey",
+        "n|fk|calendar.landing_events.landing_events_batch_id_landing_batches_id_fkey",
+        "e|fk|calendar.landing_events.landing_events_batch_id_landing_batches_id_fkey",
+        "n|con|calendar.landing_events.landing_events_batch_id_landing_batches_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_events",
+        "n|sch|calendar",
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar",
+        "n|col|calendar.landing_events.batch_id",
+        "n|col|calendar.landing_batches.id",
+        "e|uniqueness|calendar.landing_batches.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_events"
+      ],
+      "writes": [
+        "s|fk|calendar.landing_events.landing_events_calendar_id_calendars_id_fkey",
+        "n|fk|calendar.landing_events.landing_events_calendar_id_calendars_id_fkey",
+        "e|fk|calendar.landing_events.landing_events_calendar_id_calendars_id_fkey",
+        "n|con|calendar.landing_events.landing_events_calendar_id_calendars_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_events",
+        "n|sch|calendar",
+        "n|tbl|calendar.calendars",
+        "n|sch|calendar",
+        "n|col|calendar.landing_events.calendar_id",
+        "n|col|calendar.calendars.id",
+        "e|uniqueness|calendar.calendars.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "sync_schedules"
+      ],
+      "writes": [
+        "s|fk|calendar.sync_schedules.sync_schedules_account_id_accounts_id_fkey",
+        "n|fk|calendar.sync_schedules.sync_schedules_account_id_accounts_id_fkey",
+        "e|fk|calendar.sync_schedules.sync_schedules_account_id_accounts_id_fkey",
+        "n|con|calendar.sync_schedules.sync_schedules_account_id_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.sync_schedules",
+        "n|sch|calendar",
+        "n|tbl|user.accounts",
+        "n|sch|user",
+        "n|col|calendar.sync_schedules.account_id",
+        "n|col|user.accounts.id",
+        "e|uniqueness|user.accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "sync_schedules"
+      ],
+      "writes": [
+        "s|fk|calendar.sync_schedules.sync_schedules_created_by_members_id_fkey",
+        "n|fk|calendar.sync_schedules.sync_schedules_created_by_members_id_fkey",
+        "e|fk|calendar.sync_schedules.sync_schedules_created_by_members_id_fkey",
+        "n|con|calendar.sync_schedules.sync_schedules_created_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.sync_schedules",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.sync_schedules.created_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "sync_schedules"
+      ],
+      "writes": [
+        "s|fk|calendar.sync_schedules.sync_schedules_updated_by_members_id_fkey",
+        "n|fk|calendar.sync_schedules.sync_schedules_updated_by_members_id_fkey",
+        "e|fk|calendar.sync_schedules.sync_schedules_updated_by_members_id_fkey",
+        "n|con|calendar.sync_schedules.sync_schedules_updated_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.sync_schedules",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.sync_schedules.updated_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "name": "calendar",
+      "entityType": "schemas"
+    },
+    {
+      "schema": "calendar",
+      "name": "calendar_events",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "calendar",
+      "name": "calendars",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "calendar",
+      "name": "event_members",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "calendar",
+      "name": "landing_batches",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "calendar",
+      "name": "landing_events",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "calendar",
+      "name": "sync_schedules",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "byDefault",
+        "name": "calendar_events_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "root_event_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "version",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "previous_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "deleted",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "provider_id",
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "account_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "owner_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "provider_event_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "title",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "starts_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "ends_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "all_day",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "location",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "notes",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "created_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "updated_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "calendars_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "account_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "provider_calendar_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "color",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "selected",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "gone",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "created_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "updated_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "event_members",
+      "name": "version_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "event_members",
+      "name": "member_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "event_members",
+      "name": "origin",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "landing_batches_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "sync_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "account_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "member_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "provider_id",
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "login",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "full",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "window_from",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "window_to",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "cursor",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "status",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "ingested_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "digested_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "landing_events_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "batch_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "calendar_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "provider_event_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "change",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "payload",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "outcome",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "reason",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "account_id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "interval_minutes",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "15",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "look_back_days",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "30",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "look_ahead_days",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "183",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "next_sync_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "last_synced_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "created_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "updated_by",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_latest",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "root_event_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "version",
+          "isExpression": false,
+          "asc": false,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_synced",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "calendar_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "provider_event_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "sync_schedules_next_sync_at",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "next_sync_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_root_event_id_calendar_events_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "root_event_id"
+      ],
+      "schemaTo": "calendar",
+      "tableTo": "calendar_events",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_previous_id_calendar_events_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "previous_id"
+      ],
+      "schemaTo": "calendar",
+      "tableTo": "calendar_events",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_provider_id_providers_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "provider_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "providers",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_account_id_accounts_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "account_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_owner_id_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "owner_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_calendar_id_calendars_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "calendar_id"
+      ],
+      "schemaTo": "calendar",
+      "tableTo": "calendars",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_created_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "created_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_updated_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "updated_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_previous_same_event",
+      "nameExplicit": true,
+      "columns": [
+        "previous_id",
+        "root_event_id"
+      ],
+      "schemaTo": "calendar",
+      "tableTo": "calendar_events",
+      "columnsTo": [
+        "id",
+        "root_event_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "calendars_account_id_accounts_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "account_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "calendars_created_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "created_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "calendars_updated_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "updated_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "event_members",
+      "name": "event_members_version_id_calendar_events_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "version_id"
+      ],
+      "schemaTo": "calendar",
+      "tableTo": "calendar_events",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "event_members",
+      "name": "event_members_member_id_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "member_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "landing_batches_account_id_accounts_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "account_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "landing_batches_member_id_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "member_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "landing_batches_provider_id_providers_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "provider_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "providers",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "landing_events_batch_id_landing_batches_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "batch_id"
+      ],
+      "schemaTo": "calendar",
+      "tableTo": "landing_batches",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "landing_events_calendar_id_calendars_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "calendar_id"
+      ],
+      "schemaTo": "calendar",
+      "tableTo": "calendars",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "sync_schedules_account_id_accounts_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "account_id"
+      ],
+      "schemaTo": "user",
+      "tableTo": "accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "sync_schedules_created_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "created_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "sync_schedules_updated_by_members_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "updated_by"
+      ],
+      "schemaTo": "user",
+      "tableTo": "members",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "calendar",
+      "table": "event_members",
+      "name": "event_members_pkey",
+      "columns": [
+        "version_id",
+        "member_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "calendars_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "landing_batches_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "landing_events_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "calendar",
+      "table": "sync_schedules",
+      "name": "sync_schedules_pkey",
+      "columns": [
+        "account_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_root_version",
+      "nameExplicit": true,
+      "columns": [
+        "root_event_id",
+        "version"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_id_root",
+      "nameExplicit": true,
+      "columns": [
+        "id",
+        "root_event_id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendars",
+      "name": "calendars_account_calendar",
+      "nameExplicit": true,
+      "columns": [
+        "account_id",
+        "provider_calendar_id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_events",
+      "name": "landing_events_batch_event",
+      "nameExplicit": true,
+      "columns": [
+        "batch_id",
+        "calendar_id",
+        "provider_event_id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "calendar",
+      "table": "calendar_events",
+      "name": "calendar_events_previous_id_key",
+      "nameExplicit": false,
+      "columns": [
+        "previous_id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "calendar",
+      "table": "landing_batches",
+      "name": "landing_batches_sync_id_key",
+      "nameExplicit": false,
+      "columns": [
+        "sync_id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    }
+  ]
+}

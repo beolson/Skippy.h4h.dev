@@ -1,5 +1,7 @@
 import { QueueError, QueueUtility } from "@h4hkit/skippy-queue-utility-contract";
-import { Utility } from "@h4hkit/service-ifx";
+import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
+import { type AnyContract, ResourceAccess, Utility } from "@h4hkit/service-ifx";
+import { UserAccess } from "@h4hkit/skippy-user-access-contract";
 import { StartupManager } from "@h4hkit/skippy-startup-manager-contract";
 import { Effect, Layer } from "effect";
 import { expect, test } from "vite-plus/test";
@@ -13,18 +15,44 @@ const queueStub = (migrate: Effect.Effect<void, QueueError>) =>
     take: () => Effect.never,
   });
 
-const start = (queues: Layer.Layer<QueueUtility>) =>
+// Stand-ins for the access packages: only migrate is called at startup.
+const unused = () => Effect.die("not called at startup");
+const accessStub = <Self, Shape>(
+  contract: AnyContract<"resource-access", Self, Shape>,
+  steps: Array<string>,
+  name: string,
+) =>
+  ResourceAccess.succeed(
+    contract,
+    new Proxy(
+      {},
+      {
+        get: (_, key) =>
+          key === "migrate" ? () => Effect.sync(() => void steps.push(name)) : unused,
+      },
+    ) as Shape,
+  );
+
+const start = (queues: Layer.Layer<QueueUtility>, steps: Array<string> = []) =>
   Effect.runPromise(
     StartupManager.use((m) => Effect.exit(m.start())).pipe(
-      Effect.provide(StartupManagerLive.pipe(Layer.provide(queues))),
+      Effect.provide(
+        StartupManagerLive.pipe(
+          Layer.provide([
+            queues,
+            accessStub(UserAccess, steps, "users"),
+            accessStub(CalendarAccess, steps, "calendar"),
+          ]),
+        ),
+      ),
     ),
   );
 
-test("migrates the job queues", async () => {
+test("migrates users, then the calendar, then the job queues", async () => {
   const steps: Array<string> = [];
-  const exit = await start(queueStub(Effect.sync(() => void steps.push("queues"))));
+  const exit = await start(queueStub(Effect.sync(() => void steps.push("queues"))), steps);
   expect(exit._tag).toBe("Success");
-  expect(steps).toEqual(["queues"]);
+  expect(steps).toEqual(["users", "calendar", "queues"]);
 });
 
 test("a failed step stops startup, and says which step failed", async () => {

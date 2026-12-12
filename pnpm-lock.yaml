@@ -288,12 +288,21 @@ catalogs:
     '@xyflow/react':
       specifier: ^13.0.0
       version: 13.1.0
+    drizzle-kit:
+      specifier: 1.0.0-rc.6
+      version: 1.0.0-rc.6
     drizzle-orm:
       specifier: 1.0.0-rc.6
       version: 1.0.0-rc.6
     effect:
       specifier: ^4.2.1
       version: 4.2.1
+    ical.js:
+      specifier: ^2.2.1
+      version: 2.2.1
+    libavoid-js:
+      specifier: ^0.5.0
+      version: 0.5.0
     lucide-react:
       specifier: ^1.89.0
       version: 1.89.0
@@ -312,6 +321,9 @@ catalogs:
     tailwindcss:
       specifier: ^4.3.5
       version: 4.3.5
+    tsdav:
+      specifier: ^2.5.2
+      version: 2.5.2
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -341,6 +353,15 @@ importers:
       '@h4hkit/service-ifx':
         specifier: workspace:*
         version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-calendar-access-apple':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-calendar-access-apple
+      '@h4hkit/skippy-calendar-access-contract':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-calendar-access-contract
+      '@h4hkit/skippy-calendar-access-google':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-calendar-access-google
       '@h4hkit/skippy-database-utility-postgres':
         specifier: workspace:*
         version: link:../../30_Packages/40-skippy-database-utility-postgres
@@ -353,6 +374,9 @@ importers:
       '@h4hkit/skippy-startup-manager-contract':
         specifier: workspace:*
         version: link:../../30_Packages/10-skippy-startup-manager-contract
+      '@h4hkit/skippy-user-access-postgres':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-user-access-postgres
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -438,9 +462,45 @@ importers:
       '@h4hkit/service-ifx':
         specifier: workspace:*
         version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-account-manager':
+        specifier: workspace:*
+        version: link:../../30_Packages/10-skippy-account-manager
+      '@h4hkit/skippy-account-manager-contract':
+        specifier: workspace:*
+        version: link:../../30_Packages/10-skippy-account-manager-contract
+      '@h4hkit/skippy-calendar-access-apple':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-calendar-access-apple
+      '@h4hkit/skippy-calendar-access-contract':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-calendar-access-contract
+      '@h4hkit/skippy-calendar-access-google':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-calendar-access-google
+      '@h4hkit/skippy-calendar-manager':
+        specifier: workspace:*
+        version: link:../../30_Packages/10-skippy-calendar-manager
+      '@h4hkit/skippy-calendar-manager-contract':
+        specifier: workspace:*
+        version: link:../../30_Packages/10-skippy-calendar-manager-contract
+      '@h4hkit/skippy-database-utility-postgres':
+        specifier: workspace:*
+        version: link:../../30_Packages/40-skippy-database-utility-postgres
+      '@h4hkit/skippy-integration-manager-contract':
+        specifier: workspace:*
+        version: link:../../30_Packages/10-skippy-integration-manager-contract
+      '@h4hkit/skippy-queue-utility-contract':
+        specifier: workspace:*
+        version: link:../../30_Packages/40-skippy-queue-utility-contract
+      '@h4hkit/skippy-queue-utility-postgres':
+        specifier: workspace:*
+        version: link:../../30_Packages/40-skippy-queue-utility-postgres
       '@h4hkit/skippy-ui':
         specifier: workspace:*
         version: link:../../40_Ifx/skippy-ui
+      '@h4hkit/skippy-user-access-postgres':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-user-access-postgres
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -502,15 +562,33 @@ importers:
       '@h4hkit/service-ifx':
         specifier: workspace:*
         version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-calendar-access-apple':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-calendar-access-apple
+      '@h4hkit/skippy-calendar-access-contract':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-calendar-access-contract
+      '@h4hkit/skippy-calendar-access-google':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-calendar-access-google
       '@h4hkit/skippy-database-utility-postgres':
         specifier: workspace:*
         version: link:../../30_Packages/40-skippy-database-utility-postgres
+      '@h4hkit/skippy-integration-manager':
+        specifier: workspace:*
+        version: link:../../30_Packages/10-skippy-integration-manager
+      '@h4hkit/skippy-integration-manager-contract':
+        specifier: workspace:*
+        version: link:../../30_Packages/10-skippy-integration-manager-contract
       '@h4hkit/skippy-queue-utility-contract':
         specifier: workspace:*
         version: link:../../30_Packages/40-skippy-queue-utility-contract
       '@h4hkit/skippy-queue-utility-postgres':
         specifier: workspace:*
         version: link:../../30_Packages/40-skippy-queue-utility-postgres
+      '@h4hkit/skippy-user-access-postgres':
+        specifier: workspace:*
+        version: link:../../30_Packages/30-skippy-user-access-postgres
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -528,17 +606,164 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
 
+  30_Packages/10-skippy-account-manager:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-account-manager-contract':
+        specifier: workspace:*
+        version: link:../10-skippy-account-manager-contract
+      '@h4hkit/skippy-integration-manager-contract':
+        specifier: workspace:*
+        version: link:../10-skippy-integration-manager-contract
+      '@h4hkit/skippy-user-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-user-access-contract
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
+
+  30_Packages/10-skippy-account-manager-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  30_Packages/10-skippy-calendar-manager:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-account-manager-contract':
+        specifier: workspace:*
+        version: link:../10-skippy-account-manager-contract
+      '@h4hkit/skippy-calendar-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-calendar-access-contract
+      '@h4hkit/skippy-calendar-manager-contract':
+        specifier: workspace:*
+        version: link:../10-skippy-calendar-manager-contract
+      '@h4hkit/skippy-integration-manager-contract':
+        specifier: workspace:*
+        version: link:../10-skippy-integration-manager-contract
+      '@h4hkit/skippy-user-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-user-access-contract
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
+
+  30_Packages/10-skippy-calendar-manager-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-account-manager-contract':
+        specifier: workspace:*
+        version: link:../10-skippy-account-manager-contract
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  30_Packages/10-skippy-integration-manager:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-calendar-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-calendar-access-contract
+      '@h4hkit/skippy-integration-manager-contract':
+        specifier: workspace:*
+        version: link:../10-skippy-integration-manager-contract
+      '@h4hkit/skippy-user-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-user-access-contract
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
+
+  30_Packages/10-skippy-integration-manager-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   30_Packages/10-skippy-startup-manager:
     dependencies:
       '@h4hkit/service-ifx':
         specifier: workspace:*
         version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-calendar-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-calendar-access-contract
       '@h4hkit/skippy-queue-utility-contract':
         specifier: workspace:*
         version: link:../40-skippy-queue-utility-contract
       '@h4hkit/skippy-startup-manager-contract':
         specifier: workspace:*
         version: link:../10-skippy-startup-manager-contract
+      '@h4hkit/skippy-user-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-user-access-contract
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -568,6 +793,180 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+
+  30_Packages/30-skippy-calendar-access-apple:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-calendar-access-base':
+        specifier: workspace:*
+        version: link:../30-skippy-calendar-access-base
+      '@h4hkit/skippy-calendar-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-calendar-access-contract
+      '@h4hkit/skippy-database-utility-contract':
+        specifier: workspace:*
+        version: link:../40-skippy-database-utility-contract
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+      ical.js:
+        specifier: 'catalog:'
+        version: 2.2.1
+      tsdav:
+        specifier: 'catalog:'
+        version: 2.5.2
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
+
+  30_Packages/30-skippy-calendar-access-base:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-calendar-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-calendar-access-contract
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@h4hkit/skippy-database-utility-contract':
+        specifier: workspace:*
+        version: link:../40-skippy-database-utility-contract
+      '@h4hkit/skippy-database-utility-postgres':
+        specifier: workspace:*
+        version: link:../40-skippy-database-utility-postgres
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      drizzle-kit:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7))
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
+
+  30_Packages/30-skippy-calendar-access-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  30_Packages/30-skippy-calendar-access-google:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-calendar-access-base':
+        specifier: workspace:*
+        version: link:../30-skippy-calendar-access-base
+      '@h4hkit/skippy-calendar-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-calendar-access-contract
+      '@h4hkit/skippy-database-utility-contract':
+        specifier: workspace:*
+        version: link:../40-skippy-database-utility-contract
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
+
+  30_Packages/30-skippy-user-access-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  30_Packages/30-skippy-user-access-postgres:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../40_Ifx/service-ifx
+      '@h4hkit/skippy-database-utility-contract':
+        specifier: workspace:*
+        version: link:../40-skippy-database-utility-contract
+      '@h4hkit/skippy-user-access-contract':
+        specifier: workspace:*
+        version: link:../30-skippy-user-access-contract
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@h4hkit/skippy-database-utility-postgres':
+        specifier: workspace:*
+        version: link:../40-skippy-database-utility-postgres
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      drizzle-kit:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7))
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
 
   30_Packages/40-skippy-database-utility-contract:
     dependencies:
@@ -752,6 +1151,9 @@ importers:
       '@xyflow/react':
         specifier: 'catalog:'
         version: 13.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      libavoid-js:
+        specifier: 'catalog:'
+        version: 0.5.0
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -780,6 +1182,166 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
+
+  40_Ifx/system-map/test/__fixtures__/bases/database-utility-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/feed-access-atom:
+    dependencies:
+      '@bases/database-utility-contract':
+        specifier: workspace:*
+        version: link:../database-utility-contract
+      '@bases/feed-access-base':
+        specifier: workspace:*
+        version: link:../feed-access-base
+      '@bases/feed-access-contract':
+        specifier: workspace:*
+        version: link:../feed-access-contract
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/feed-access-base:
+    dependencies:
+      '@bases/feed-access-contract':
+        specifier: workspace:*
+        version: link:../feed-access-contract
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/feed-access-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/feed-access-plain:
+    dependencies:
+      '@bases/database-utility-contract':
+        specifier: workspace:*
+        version: link:../database-utility-contract
+      '@bases/feed-access-contract':
+        specifier: workspace:*
+        version: link:../feed-access-contract
+      '@bases/http-utility-contract':
+        specifier: workspace:*
+        version: link:../http-utility-contract
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/feed-access-rss:
+    dependencies:
+      '@bases/database-utility-contract':
+        specifier: workspace:*
+        version: link:../database-utility-contract
+      '@bases/feed-access-base':
+        specifier: workspace:*
+        version: link:../feed-access-base
+      '@bases/feed-access-contract':
+        specifier: workspace:*
+        version: link:../feed-access-contract
+      '@bases/http-utility-contract':
+        specifier: workspace:*
+        version: link:../http-utility-contract
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/http-utility-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   40_Ifx/system-map/test/__fixtures__/sample/database-utility-contract:
     dependencies:
@@ -2906,6 +3468,19 @@ packages:
     resolution: {integrity: sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw==}
     engines: {node: '>=12'}
 
+  drizzle-kit@1.0.0-rc.6:
+    resolution: {integrity: sha512-UNwJcuwG8Iw/5M/aKmmzaX61OQgX+gj87MIEZE4J/2pSDCnQJHjhFhmPq8YNHAHnY81bbGsqiWxlyiybDD1E/g==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    hasBin: true
+    peerDependencies:
+      drizzle-orm: '>=1.0.0-rc.5'
+      oxc-parser: ^0.157.0
+    peerDependenciesMeta:
+      drizzle-orm:
+        optional: true
+      oxc-parser:
+        optional: true
+
   drizzle-orm@1.0.0-rc.6:
     resolution: {integrity: sha512-z/2UDIuD/IbA862MbficiLc0BZodaWoXqSrv3Opdi1k0lx5oK4iX+rayJ1RwHbwFvvDGJpVP2mTYwxefar1xEg==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -3219,6 +3794,9 @@ packages:
     resolution: {integrity: sha512-eKCa6bwnJhvxj14kZk5NCPc6Hb6BdsU9DZcOnmQKSnO1VKrfV0zCvtttPZUsBvjmNDn8rpcJfpwSYnHBjc95MQ==}
     engines: {node: '>=18.18.0'}
 
+  ical.js@2.2.1:
+    resolution: {integrity: sha512-yK/UlPbEs316igb/tjRgbFA8ZV75rCsBJp/hWOatpyaPNlgw0dGDmU+FoicOcwX4xXkeXOkYiOmCqNPFpNPkQg==}
+
   ignore@5.3.2:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
     engines: {node: '>= 4'}
@@ -3350,6 +3928,9 @@ packages:
   kleur@4.1.5:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
+
+  libavoid-js@0.5.0:
+    resolution: {integrity: sha512-YCVSiaL8N05nIadQvjlDuS3l0yHX5DoCk4PZTATd4J4J2GbGfmvKTghdHE4qtNKmnDpB6vr9Z0EYCmK9uI2yfg==}
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -3732,6 +4313,10 @@ packages:
   run-parallel@1.2.0:
     resolution: {integrity: sha512-5l4VyZR86LZ/lDxZTR6jqL8AFE2S0IFLMP26AbjsLVADxHdhB/c0GUsH+y39UfCi3dzz8OlQuPmnaJOMoDHQBA==}
 
+  sax@1.6.1:
+    resolution: {integrity: sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q==}
+    engines: {node: '>=11.0.0'}
+
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
@@ -3891,6 +4476,10 @@ packages:
   tsconfig-paths@4.2.0:
     resolution: {integrity: sha512-NoZ4roiN7LnbKn9QqE1amc9DJfzvZXxF4xDavcOWt1BPkdx+m+0gJuPM+S0vCe7zTJMYUP0R8pO2XMr+Y8oLIg==}
     engines: {node: '>=6'}
+
+  tsdav@2.5.2:
+    resolution: {integrity: sha512-18OxysIOhmErQ1FdJWMWrclHATKatPhmUdVKlBFB8uPRS/UAHwDQYdq2WXb/Loz5xi6Ojpiirh1da+OXqAuqUg==}
+    engines: {node: '>=18'}
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
@@ -4095,6 +4684,10 @@ packages:
   wsl-utils@1.0.1:
     resolution: {integrity: sha512-c16PKLIRxBYpR3jSWsdS7SFp0COm5SOQdiFjY818dYFHJbMGuLBszpF07LBWmOS1uzrHa9VGdynsEgoeKy0oOQ==}
     engines: {node: '>=20'}
+
+  xml-js@1.6.11:
+    resolution: {integrity: sha512-7rVi2KMfwfWFl+GpPg6m80IVMWXLRjO+PxTq7V2CDhoGak0wzYzFgUY2m4XJ47OGdXd8eLE8EmwfAmdjw7lC1g==}
+    hasBin: true
 
   xmlbuilder2@4.1.0:
     resolution: {integrity: sha512-WnISm7eVpHIEssC9zcuY95mFCReeYARaT3Y0kvhyWaJXtTQzcQaOoCQeM4egqabkAPMWnxyCtiidMIaZubBLzQ==}
@@ -5585,6 +6178,10 @@ snapshots:
 
   dotenv@17.4.2: {}
 
+  drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)):
+    optionalDependencies:
+      drizzle-orm: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+
   drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7):
     optionalDependencies:
       '@effect/sql-pg': 4.2.1(effect@4.2.1)
@@ -5765,6 +6362,8 @@ snapshots:
 
   human-signals@8.0.1: {}
 
+  ical.js@2.2.1: {}
+
   ignore@5.3.2: {}
 
   ip-address@10.7.7: {}
@@ -5844,6 +6443,8 @@ snapshots:
   kleur@3.0.3: {}
 
   kleur@4.1.5: {}
+
+  libavoid-js@0.5.0: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true
@@ -6188,6 +6789,8 @@ snapshots:
     dependencies:
       queue-microtask: 1.2.3
 
+  sax@1.6.1: {}
+
   scheduler@0.28.0: {}
 
   semver@6.3.2: {}
@@ -6338,6 +6941,13 @@ snapshots:
       json5: 2.2.3
       minimist: 1.2.8
       strip-bom: 3.0.0
+
+  tsdav@2.5.2:
+    dependencies:
+      debug: 4.4.3
+      xml-js: 1.6.11
+    transitivePeerDependencies:
+      - supports-color
 
   tslib@2.9.1: {}
 
@@ -6532,6 +7142,10 @@ snapshots:
     dependencies:
       is-wsl: 3.1.1
       powershell-utils: 0.2.1
+
+  xml-js@1.6.11:
+    dependencies:
+      sax: 1.6.1
 
   xmlbuilder2@4.1.0:
     dependencies:

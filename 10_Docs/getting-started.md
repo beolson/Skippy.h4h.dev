@@ -43,4 +43,6 @@ Then read [overview.md](overview.md), [system-taxonomy.md](system-taxonomy.md) a
 | `LOG_LEVEL` | `Info`        | Minimum Effect log level |
 | `DB_URI`    | set by Aspire | Postgres connection URI  |
 
+The calendar's secrets (the credentials key, which Aspire generates, and the optional Google OAuth client) and what each member provides to link iCloud are in [SystemSetup.md](../SystemSetup.md).
+
 Add a UI component from the repo root with the shadcn CLI: `cd 20_Apps/skippy-web && vpx shadcn@latest add <component>`. It lands in `40_Ifx/skippy-ui`.

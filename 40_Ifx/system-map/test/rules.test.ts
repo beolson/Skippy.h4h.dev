@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vite-plus/test";
 import { analyze } from "../src/analyze/index";
-import { exportsRule } from "../src/analyze/rules";
+import { exportsRule, schemaRule } from "../src/analyze/rules";
 
 const root = fileURLToPath(new URL("./__fixtures__/exports", import.meta.url));
 
@@ -18,5 +18,31 @@ test("a service package exports only contracts, their types and implementations"
     "fixture-greeting-engine exports limit",
     "fixture-greeting-engine exports shout",
     "fixture-greeting-engine exports whisper",
+  ]);
+});
+
+test("a ResourceAccess keeps its tables in one schema, named after it", () => {
+  const { diagnostics, schema } = analyze({
+    root: fileURLToPath(new URL("./__fixtures__/schema-rule", import.meta.url)),
+  });
+  // The reference to person.people is not a table of NoteAccess's package; its key leads to the
+  // real one.
+  expect(schema.tables.map((table) => `${table.schema}.${table.name}`)).toEqual([
+    "loose.strays",
+    "person.people",
+    "public.drafts",
+    "note.notes",
+    "other.tags",
+  ]);
+  const notes = schema.tables.find((table) => table.name === "notes");
+  expect(notes?.columns.find((column) => column.name === "author_id")?.references).toEqual({
+    table: "fixture-person-access/people",
+    column: "id",
+  });
+  const broken = diagnostics.filter((each) => each.rule === schemaRule);
+  expect(broken.map((each) => each.message)).toEqual([
+    "fixture-loose-tables: table strays is not in a ResourceAccess package. A table belongs to the ResourceAccess that owns it.",
+    'fixture-schema-rule: table drafts is in the public schema. NoteAccess keeps its tables in its own schema: pgSchema("note").table(…)',
+    'fixture-schema-rule: table tags is in schema "other", but NoteAccess keeps its tables in "note"',
   ]);
 });
