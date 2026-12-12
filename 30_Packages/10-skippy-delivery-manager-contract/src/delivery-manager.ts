@@ -1,10 +1,13 @@
 import { Job, Manager } from "@h4hkit/service-ifx";
 import { type Effect, Schema } from "effect";
 
-/** A message could not be delivered because something the manager relies on failed. */
+/**
+ * A message could not be delivered because something the manager relies on failed. `cause` is the
+ * underlying error, for logs and traces only.
+ */
 export class DeliveryUnavailable extends Schema.TaggedError<DeliveryUnavailable>()(
   "DeliveryUnavailable",
-  { message: Schema.String },
+  { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
 /** Delivers pending messages, later. Other managers reach it only through `DeliveryJob`. */

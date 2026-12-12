@@ -77,7 +77,7 @@ A utility encapsulates a **cross-cutting capability** that has nothing to do wit
 - Any layer may use utilities.
 - Utilities are the only services that may depend on services that aren't ours, such as a driver or an SDK client. 3rd-party code therefore enters the system through a utility.
 - A utility never calls a manager, an engine, a ResourceAccess or another utility.
-- Examples: `IdUtility` (wraps `nanoid`), `QueueUtility` (durable queues for jobs), `DatabaseUtility` (wraps Drizzle).
+- Examples: `IdUtility` (wraps `nanoid`), `QueueUtility` (durable queues for jobs), `DatabaseUtility` (the Postgres database, through Drizzle).
 
 ### Development tools
 
@@ -85,7 +85,7 @@ Tools in `40_Ifx` that only read the code, such as `system-map` (see [system-map
 
 ### The internal framework
 
-`40_Ifx/service-ifx` is not a layer. It defines the layers, enforces the rules and provides technology-neutral plumbing (runtime, logging, telemetry, jobs on `QueueUtility`). It contains **no technology**: anything tied to one is a utility in `30_Packages` (`QueueUtilityPostgres`) or app wiring (the Postgres connection, the workflow engine).
+`40_Ifx/service-ifx` is not a layer. It defines the layers, enforces the rules and provides technology-neutral plumbing (runtime, logging, telemetry, jobs on `QueueUtility`). It contains **no technology**: anything tied to one is a utility in `30_Packages` (`QueueUtilityPostgres`, `DatabaseUtilityPostgres`, which also opens the Postgres connection) or app wiring (the workflow engine).
 
 ## Contracts and packages
 
@@ -103,6 +103,7 @@ Each service is defined by a **contract**, which lives in its own package, separ
 ├── 20-skippy-formatting-engine-contract/  20-skippy-formatting-engine/
 ├── 20-skippy-punctuation-engine-contract/ 20-skippy-punctuation-engine/
 ├── 30-skippy-message-access-contract/     30-skippy-message-access-memory/  30-skippy-message-access-postgres/
+├── 40-skippy-database-utility-contract/   40-skippy-database-utility-postgres/
 ├── 40-skippy-id-utility-contract/         40-skippy-id-utility/
 └──                                        40-skippy-queue-utility-postgres/  (contract: QueueUtility in service-ifx)
 ```
@@ -114,7 +115,8 @@ Each service is defined by a **contract**, which lives in its own package, separ
 | `startup-manager-contract`             | `startup-manager`                                                               |
 | `formatting-engine-contract`           | `formatting-engine`                                                             |
 | `punctuation-engine-contract`          | `punctuation-engine`                                                            |
-| `message-access-contract`              | `message-access-memory`, `message-access-postgres` (with `DatabaseUtility`)     |
+| `message-access-contract`              | `message-access-memory`, `message-access-postgres` (through `DatabaseUtility`)  |
+| `database-utility-contract`            | `database-utility-postgres`                                                     |
 | `id-utility-contract`                  | `id-utility`                                                                    |
 | `QueueUtility` in `40_Ifx/service-ifx` | `queue-utility-postgres` (`QueueUtilityMemory`, for tests, is in `service-ifx`) |
 
@@ -205,7 +207,9 @@ export const DeliveryJob = Job.make("delivery", {
 
 - The calling manager depends on `DeliveryJob.Client` and calls `enqueue(payload)`.
 - A worker app runs the job with `Job.worker(DeliveryJob, (payload) => …)`. The handler is a **client**, so it may call only managers.
-- Jobs run on `QueueUtility`. Apps use `QueueUtilityPostgres` (`30_Packages/40-skippy-queue-utility-postgres`); tests use `QueueUtilityMemory`. Delivery is at least once, so handlers must be safe to repeat. A failed job is retried with backoff.
+- Jobs run on `QueueUtility`. Apps use `QueueUtilityPostgres` (`30_Packages/40-skippy-queue-utility-postgres`); tests use `QueueUtilityMemory`. Delivery is at least once, so handlers must be safe to repeat.
+- A failed run is logged as a warning and retried with backoff (from 1 second, up to 5 minutes). After `maxAttempts` failed runs (10 unless `Job.make` says otherwise) the job is **dead-lettered**: it is logged as an error, counted in the `job_dead_lettered` metric, and never run again. Whatever it was meant to do must then be handled by hand.
+- When the queue itself fails, such as when the database is unreachable, the worker logs it and backs off (200 ms, doubling, up to 30 seconds) rather than retrying at once.
 
 ### Managers as durable workflows
 
@@ -238,11 +242,11 @@ Where an entry point runs effects some other way, such as an `effect/cli` comman
 
 ### System startup
 
-Before the apps start, `20_Apps/skippy-cli` runs `skippy startup`. The command is a client of `StartupManager`, which runs the startup steps in order; today those are migrations, calling `migrate()` on each ResourceAccess. See [persistence.md](persistence.md).
+Before the apps start, `20_Apps/skippy-cli` runs `skippy startup`. The command is a client of `StartupManager`, which runs the startup steps in order; today those are migrations, calling `migrate()` on each ResourceAccess and on `QueueUtility`. Every schema change happens there, never in the apps. See [persistence.md](persistence.md).
 
 ### The sample, end to end
 
-1. `web`'s home page calls `WelcomeManager.welcome("world")`. The manager builds the text with `FormattingEngine`, then ends it with `PunctuationEngine`. It gets an id from `IdUtility` (which wraps `nanoid`) and stores the message through `MessageAccess`.
+1. `web`'s home page calls `WelcomeManager.greet("world")`, which builds the text with `FormattingEngine`, then ends it with `PunctuationEngine`, and stores nothing. `WelcomeManager.welcome` does the same, then gets an id from `IdUtility` (which wraps `nanoid`) and stores the message through `MessageAccess`.
 2. **Welcome slowly** calls `WelcomeManager.welcomeLater`. That stores a pending message and queues `DeliveryJob`.
 3. `worker` takes the job and calls `DeliveryManager.deliver`. That is a durable workflow: it waits 5 seconds, then marks the message delivered.
 4. The page polls `WelcomeManager.recent()` until the welcome shows as delivered.

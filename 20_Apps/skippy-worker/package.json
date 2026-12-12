@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
-    "@effect/sql-pg": "catalog:",
     "@h4hkit/service-ifx": "workspace:*",
+    "@h4hkit/skippy-database-utility-postgres": "workspace:*",
     "@h4hkit/skippy-delivery-manager": "workspace:*",
     "@h4hkit/skippy-delivery-manager-contract": "workspace:*",
     "@h4hkit/skippy-formatting-engine": "workspace:*",

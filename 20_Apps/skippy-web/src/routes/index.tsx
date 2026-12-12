@@ -37,7 +37,7 @@ function Home() {
 
   return (
     <main className="flex min-h-svh flex-col items-start gap-6 p-6">
-      <h1 className="text-2xl font-medium">{loaded.welcome.message}</h1>
+      <h1 className="text-2xl font-medium">{loaded.greeting}</h1>
 
       <form onSubmit={(event) => void onSubmit(event)} className="flex items-center gap-2">
         <Label htmlFor="name">Name</Label>

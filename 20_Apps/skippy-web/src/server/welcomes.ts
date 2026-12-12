@@ -1,15 +1,20 @@
 import { WelcomeManager } from "@h4hkit/skippy-welcome-manager-contract";
 import { createServerFn } from "@tanstack/react-start";
 import { Effect, Schema } from "effect";
-import { client } from "./runtime";
+import { run } from "./runtime";
 
-const NameInput = Schema.toStandardSchemaV1(Schema.Struct({ name: Schema.String }));
+/** Longer names are rejected here, before they reach the managers. */
+const maxNameLength = 200;
 
-/** The home page: a welcome for the world, and the most recent welcomes. */
+const NameInput = Schema.toStandardSchemaV1(
+  Schema.Struct({ name: Schema.String.check(Schema.isMaxLength(maxNameLength)) }),
+);
+
+/** The home page: a greeting for the world, and the most recent welcomes. It changes nothing. */
 export const getHome = createServerFn().handler(() =>
-  client.run(
+  run(
     WelcomeManager.use((manager) =>
-      Effect.all({ welcome: manager.welcome("world"), recent: manager.recent() }),
+      Effect.all({ greeting: manager.greet("world"), recent: manager.recent() }),
     ),
   ),
 );
@@ -18,7 +23,7 @@ export const getHome = createServerFn().handler(() =>
 export const welcomeLater = createServerFn({ method: "POST" })
   .validator(NameInput)
   .handler(({ data }) =>
-    client.run(
+    run(
       WelcomeManager.use((manager) => manager.welcomeLater(data.name)).pipe(
         Effect.map((welcome) => ({ ok: true as const, welcome })),
         Effect.catchTag("InvalidName", (error) =>
@@ -30,5 +35,5 @@ export const welcomeLater = createServerFn({ method: "POST" })
 
 /** The most recent welcomes, for polling while slow ones are delivered. */
 export const getRecent = createServerFn().handler(() =>
-  client.run(WelcomeManager.use((manager) => manager.recent())),
+  run(WelcomeManager.use((manager) => manager.recent())),
 );

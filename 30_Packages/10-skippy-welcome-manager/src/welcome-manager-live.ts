@@ -16,8 +16,9 @@ import {
 } from "@h4hkit/skippy-welcome-manager-contract";
 import { Effect } from "effect";
 
-const unavailable = (cause: { readonly message: string }) =>
-  new WelcomeUnavailable({ message: cause.message });
+// What failed below stays in `cause`; callers get a message that is safe to show.
+const unavailable = (cause: unknown) =>
+  new WelcomeUnavailable({ message: "Welcomes are unavailable right now.", cause });
 
 // The manager's contract has its own data types; map from the access contract's.
 const toWelcome = (message: MessageRecord): Welcome => ({
@@ -41,22 +42,27 @@ export const WelcomeManagerLive = Manager.layer(
     const messages = yield* MessageAccess;
     const deliveries = yield* DeliveryJob.Client;
 
-    const create = Effect.fn("WelcomeManager.create")(function* (
-      name: string,
-      status: MessageStatus,
-    ) {
+    const greet = Effect.fn("WelcomeManager.greet")(function* (name: string) {
       const greeting = yield* formatting
         .format(name)
         .pipe(
           Effect.mapError((error) => new InvalidName({ name: error.name, reason: error.reason })),
         );
-      const text = yield* punctuation.punctuate(greeting);
+      return yield* punctuation.punctuate(greeting);
+    });
+
+    const create = Effect.fn("WelcomeManager.create")(function* (
+      name: string,
+      status: MessageStatus,
+    ) {
+      const text = yield* greet(name);
       const record: MessageRecord = { id: yield* ids.next(), recipient: name.trim(), text, status };
       yield* messages.store(record).pipe(Effect.mapError(unavailable));
       return record;
     });
 
     return {
+      greet,
       welcome: Effect.fn("WelcomeManager.welcome")(function* (name: string) {
         return toWelcome(yield* create(name, "delivered"));
       }),

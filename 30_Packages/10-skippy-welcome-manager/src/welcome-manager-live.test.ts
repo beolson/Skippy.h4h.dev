@@ -1,7 +1,11 @@
 import { DeliveryJob } from "@h4hkit/skippy-delivery-manager-contract";
 import { FormattingEngine, FormattingError } from "@h4hkit/skippy-formatting-engine-contract";
 import { IdUtility } from "@h4hkit/skippy-id-utility-contract";
-import { MessageAccess, type MessageRecord } from "@h4hkit/skippy-message-access-contract";
+import {
+  MessageAccess,
+  MessageAccessError,
+  type MessageRecord,
+} from "@h4hkit/skippy-message-access-contract";
 import { PunctuationEngine } from "@h4hkit/skippy-punctuation-engine-contract";
 import { Engine, Job, QueueUtilityMemory, ResourceAccess, Utility } from "@h4hkit/service-ifx";
 import { WelcomeManager } from "@h4hkit/skippy-welcome-manager-contract";
@@ -78,6 +82,39 @@ test("welcomeLater stores a pending message and queues its delivery", async () =
   );
   expect(welcome.status).toBe("pending");
   expect(ids).toEqual([welcome.id]);
+});
+
+test("greet builds the greeting without storing a welcome", async () => {
+  await expect(run((m) => Effect.all([m.greet("world"), m.recent()]))).resolves.toEqual([
+    "Hello, world!",
+    [],
+  ]);
+});
+
+test("a storage failure is WelcomeUnavailable, with a safe message and the cause kept", async () => {
+  const failing = WelcomeManagerLive.pipe(
+    Layer.provide([
+      FormattingStub,
+      PunctuationStub,
+      IdStub,
+      ResourceAccess.succeed(MessageAccess, {
+        migrate: () => Effect.void,
+        store: () => Effect.void,
+        markDelivered: () => Effect.void,
+        listRecent: () =>
+          Effect.fail(
+            new MessageAccessError({ message: "Messages could not be read.", cause: "boom" }),
+          ),
+      }),
+      Job.client(DeliveryJob),
+    ]),
+    Layer.provide(QueueUtilityMemory),
+  );
+  const error = await Effect.runPromise(
+    WelcomeManager.use((m) => Effect.flip(m.recent())).pipe(Effect.provide(failing)),
+  );
+  expect(error.message).toBe("Welcomes are unavailable right now.");
+  expect(error.cause).toMatchObject({ _tag: "MessageAccessError", cause: "boom" });
 });
 
 test("a blank name is an InvalidName", async () => {

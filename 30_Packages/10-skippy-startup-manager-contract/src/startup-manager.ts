@@ -1,10 +1,11 @@
 import { Manager } from "@h4hkit/service-ifx";
 import { type Effect, Schema } from "effect";
 
-/** A startup step failed, so the system must not start. */
+/** A startup step failed, so the system must not start. `cause` is the step's own error. */
 export class StartupFailed extends Schema.TaggedError<StartupFailed>()("StartupFailed", {
   step: Schema.String,
   message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 /**

@@ -23,7 +23,7 @@ export const DeliveryManagerWorkflow = Manager.workflow(DeliveryManager, {
         name: "mark-delivered",
         error: DeliveryUnavailable,
         execute: MessageAccess.use((access) => access.markDelivered(messageId)).pipe(
-          Effect.mapError((cause) => new DeliveryUnavailable({ message: cause.message })),
+          Effect.mapError((cause) => new DeliveryUnavailable({ message: cause.message, cause })),
         ),
       });
     }),

@@ -44,7 +44,7 @@ withTelemetry(
     .addViteApp("web", "../../20_Apps/skippy-web")
     .withPnpm()
     .withExternalHttpEndpoints()
-    .withHttpHealthCheck({ path: "/" })
+    .withHttpHealthCheck({ path: "/health" })
     .withReference(db)
     .waitForCompletion(startup),
 );

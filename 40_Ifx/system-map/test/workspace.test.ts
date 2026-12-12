@@ -109,13 +109,13 @@ describe("this repository", () => {
     const contract = type(welcomeManager.type);
     expect(contract?.declarations[0]?.source).toContain("export class WelcomeManager");
     expect(contract?.references.map((each) => each.name)).toEqual([
-      "Welcome",
       "InvalidName",
+      "Welcome",
       "WelcomeUnavailable",
     ]);
   });
 
-  test("opens an implementation's code, a static `layer` included", () => {
+  test("opens an implementation's code", () => {
     const source = (serviceName: string, implementation: string) => {
       const found = service(serviceName).implementations.find(
         (each) => each.name === implementation,
@@ -127,8 +127,11 @@ describe("this repository", () => {
     expect(live?.declarations[0]?.source).toContain(
       "export const WelcomeManagerLive = Manager.layer(",
     );
-    const database = source("database-utility", "DatabaseUtility.layer");
-    expect(database?.declarations[0]?.source).toMatch(/static (readonly )?layer = /);
+    const database = source("database-utility", "DatabaseUtilityPostgres");
+    expect(database?.package).toBe("@h4hkit/skippy-database-utility-postgres");
+    expect(database?.declarations[0]?.source).toContain(
+      "export const DatabaseUtilityPostgres = Utility.layer(",
+    );
     expect(map.types.find((each) => each.id === service("welcome-manager").type)?.role).toBe(
       "contract",
     );
@@ -150,10 +153,11 @@ describe("this repository", () => {
     ]);
     const web = map.clients.find((each) => each.name === "skippy-web");
     expect(web?.calls.map(short).sort()).toEqual([
+      "welcome-manager.greet",
       "welcome-manager.recent",
-      "welcome-manager.welcome",
       "welcome-manager.welcomeLater",
     ]);
     expect(web?.bindings).toContain("MessageAccessPostgres");
+    expect(web?.bindings).toContain("DatabaseUtilityPostgres");
   });
 });

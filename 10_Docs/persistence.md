@@ -5,9 +5,8 @@ Data lives in PostgreSQL. Aspire runs it as the `postgres` container, with a per
 ## How apps connect
 
 - Aspire passes the connection to each app that references `db` as `DB_URI`.
-- Each app turns that into its connection pool: `PgClient.layerConfig({ url: Config.Redacted("DB_URI") })` from `@effect/sql-pg`. Choosing the database is app wiring, so nothing in `40_Ifx` knows about Postgres.
-- `MessageAccessPostgres` reaches Postgres through `DatabaseUtility`, a utility in the same package that wraps Drizzle's native Effect driver (`drizzle-orm/effect-postgres`).
-- The same connection also serves `QueueUtilityPostgres` (job queues) and, in the worker, the workflow engine. Each creates and maintains its own tables.
+- `DatabaseUtility` (`30_Packages/40-skippy-database-utility-contract`) is the database, through Drizzle's native Effect driver (`drizzle-orm/effect-postgres`). Every ResourceAccess that keeps data in Postgres depends on it, never on the driver.
+- `DatabaseUtilityPostgres` (`30_Packages/40-skippy-database-utility-postgres`) implements it. It opens the app's one connection pool from `DB_URI` (`PgClient` from `@effect/sql-pg`, the URL read as a redacted secret) and provides that pool as well, so `QueueUtilityPostgres` (job queues) and, in the worker, the workflow engine share it. An app provides `DatabaseUtilityPostgres` once, below everything that needs the database. Nothing in `40_Ifx` knows about Postgres.
 
 Drizzle 1.0 is a pre-release, pinned exactly in the catalog. Check its driver's documented column-type limits before you design a table. For example, it can't read `vector` or `enum[]` columns.
 
@@ -19,10 +18,14 @@ Migrations are applied through the layer taxonomy, as a step of system startup:
 
 ```text
 skippy startup  (20_Apps/skippy-cli: a client)
-  └─ StartupManager.start()       — runs the startup steps in order
-       └─ MessageAccess.migrate() — applies this resource's migrations
-            └─ DatabaseUtility    — Drizzle
+  ├─ workflow engine tables        — app wiring: SqlMessageStorage and SqlRunnerStorage migrations
+  └─ StartupManager.start()        — runs the startup steps in order
+       ├─ MessageAccess.migrate()  — applies this resource's migrations
+       │    └─ DatabaseUtility     — Drizzle
+       └─ QueueUtility.migrate()   — the job queue table
 ```
+
+**All schema changes happen at startup.** The apps only read and write: `QueueUtilityPostgres` and the worker's workflow storage are built without their migrations (`PersistedQueue.layerStorageSql`, `SqlMessageStorage.layerStorage`, `SqlRunnerStorage.layerStorage`). That is what will let the apps run as a database role without DDL rights. The workflow engine is app wiring, not a service, so its migrations are wired in the CLI rather than run as a `StartupManager` step.
 
 `StartupManager` owns everything that must happen before the apps start; migrations are its first steps, and other startup tasks can join them later. It is a plain manager, not a durable workflow: it runs before anything else, and the database it would keep workflow state in is the one being migrated. A ResourceAccess whose resource has storage exposes `migrate()`; the memory implementations make it a no-op. To add a resource, add a step calling its `migrate()` to `StartupManagerLive`, in the order it should run.
 

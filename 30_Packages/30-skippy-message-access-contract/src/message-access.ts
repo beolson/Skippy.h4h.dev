@@ -13,10 +13,13 @@ export const MessageRecord = Schema.Struct({
 });
 export type MessageRecord = typeof MessageRecord.Type;
 
-/** Messages could not be read or written. */
+/**
+ * Messages could not be read or written. `message` says what failed; `cause`, when there is one,
+ * is the underlying error, for logs and traces only.
+ */
 export class MessageAccessError extends Schema.TaggedError<MessageAccessError>()(
   "MessageAccessError",
-  { message: Schema.String },
+  { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
 /** Where messages are kept. Its operations are atomic business verbs over that resource. */
