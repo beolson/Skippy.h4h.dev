@@ -1,9 +1,9 @@
 /**
- * The service map: what `service-map` extracts from a workspace. `json` mode writes it as is, and
+ * The system map: what `system-map` extracts from a workspace. `json` mode writes it as is, and
  * the UI reads it from `/api/map`. Paths are relative to `root`, with forward slashes.
  */
 
-export const schemaVersion = 1;
+export const schemaVersion = 2;
 
 export type ServiceKind = "manager" | "engine" | "resource-access" | "utility";
 
@@ -34,6 +34,30 @@ export interface Operation extends Location {
   readonly name: string;
   /** The operation's declaration in the contract, as written. */
   readonly signature: string;
+  /** The workspace types the signature names, to open their source. */
+  readonly references: ReadonlyArray<TypeReference>;
+}
+
+/** A name in some source that refers to one of the workspace's own types. */
+export interface TypeReference {
+  readonly name: string;
+  /** The `TypeSource` id. */
+  readonly type: string;
+}
+
+/**
+ * A type declared in the workspace (a contract class, an interface, a type alias, a `Schema`) that
+ * a contract names, with its source code. Types from dependencies are not included.
+ */
+export interface TypeSource extends Location {
+  /** The declaration's key. */
+  readonly id: string;
+  readonly name: string;
+  readonly package: string;
+  /** Every declaration of the name, in file order, with its doc comment: `Welcome` has a `const` and a `type`. */
+  readonly declarations: ReadonlyArray<Location & { readonly source: string }>;
+  /** The workspace types its own source names. */
+  readonly references: ReadonlyArray<TypeReference>;
 }
 
 export interface ImplementationOperation {
@@ -58,6 +82,8 @@ export interface Service extends Location {
   readonly name: string;
   /** The contract's class, such as `WelcomeManager`. */
   readonly className: string;
+  /** The contract class's `TypeSource` id, to open its source. */
+  readonly type?: string;
   readonly kind: ServiceKind;
   readonly package: string;
   readonly operations: ReadonlyArray<Operation>;
@@ -130,7 +156,7 @@ export interface Diagnostic {
   readonly line?: number;
 }
 
-export interface ServiceMap {
+export interface SystemMap {
   readonly schemaVersion: typeof schemaVersion;
   readonly generatedAt: string;
   /** The analyzed folder, absolute. */
@@ -139,5 +165,7 @@ export interface ServiceMap {
   readonly services: ReadonlyArray<Service>;
   readonly jobs: ReadonlyArray<Job>;
   readonly schema: { readonly tables: ReadonlyArray<Table> };
+  /** The source of every workspace type the contracts name. */
+  readonly types: ReadonlyArray<TypeSource>;
   readonly diagnostics: ReadonlyArray<Diagnostic>;
 }

@@ -21,10 +21,10 @@ setup:
 dev:
     aspire run --apphost {{ apphost }}
 
-# Verify format, lint and types, and the service rules the compiler can't see (service-map check)
-check: _routes _service-map
+# Verify format, lint and types, and the service rules the compiler can't see (system-map check)
+check: _routes _system-map
     vp check
-    node 40_Ifx/service-map/dist/cli.mjs check --root .
+    node 40_Ifx/system-map/dist/cli.mjs check --root .
 
 # Auto-fix format and lint
 fix: _routes
@@ -59,15 +59,15 @@ startup:
     vp -C 20_Apps/skippy-cli run startup
 
 # Serve diagrams of the services, their call chains and the schema, on http://127.0.0.1:4310
-map: (_service-map)
-    node 40_Ifx/service-map/dist/cli.mjs serve --root .
+map: (_system-map)
+    node 40_Ifx/system-map/dist/cli.mjs serve --root .
 
-# Write the service map as JSON, e.g. `just map-json map.json`
-map-json out="service-map.json": (_service-map)
-    node 40_Ifx/service-map/dist/cli.mjs json --root . --out {{ out }}
+# Write the system map as JSON, e.g. `just map-json map.json`
+map-json out="system-map.json": (_system-map)
+    node 40_Ifx/system-map/dist/cli.mjs json --root . --out {{ out }}
 
-_service-map:
-    vp -C 40_Ifx/service-map run build > /dev/null
+_system-map:
+    vp -C 40_Ifx/system-map run build > /dev/null
 
 # Everything CI verifies: check, test and build
 ci: check test build

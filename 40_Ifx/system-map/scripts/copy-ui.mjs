@@ -2,7 +2,7 @@
 import { cpSync, existsSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const from = fileURLToPath(new URL("../../service-map-ui/dist", import.meta.url));
+const from = fileURLToPath(new URL("../../system-map-ui/dist", import.meta.url));
 const to = fileURLToPath(new URL("../dist/ui", import.meta.url));
 if (!existsSync(from)) throw new Error(`The UI is not built: ${from}`);
 rmSync(to, { recursive: true, force: true });

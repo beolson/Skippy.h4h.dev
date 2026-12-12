@@ -1,4 +1,4 @@
-import type { ServiceKind, ServiceMap, Step } from "@h4hkit/service-map/model";
+import type { ServiceKind, SystemMap, Step } from "@h4hkit/system-map/model";
 
 /** What a box in the diagram stands for. */
 export type BoxKind = "client" | ServiceKind | "resource";
@@ -84,7 +84,7 @@ class GraphBuilder {
   >();
 
   constructor(
-    private readonly map: ServiceMap,
+    private readonly map: SystemMap,
     private readonly options: ViewOptions,
   ) {}
 
@@ -177,7 +177,7 @@ class GraphBuilder {
 }
 
 /** Every client, service and table, and an edge for each pair that calls. */
-export const overview = (map: ServiceMap, options: ViewOptions): Graph => {
+export const overview = (map: SystemMap, options: ViewOptions): Graph => {
   const graph = new GraphBuilder(map, options);
   for (const service of map.services) graph.service(service.id);
   for (const client of map.clients) {
@@ -216,7 +216,7 @@ export const overview = (map: ServiceMap, options: ViewOptions): Graph => {
   return graph.build(options.hiddenManagers.size > 0);
 };
 
-const describe = (map: ServiceMap, step: Step): { text: string; edge: string } => {
+const describe = (map: SystemMap, step: Step): { text: string; edge: string } => {
   switch (step.type) {
     case "call": {
       const service = map.services.find((each) => each.id === step.service);
@@ -243,7 +243,7 @@ const sameStep = (a: Step, b: Step) =>
  * through the one in `chosen`.
  */
 export const useCase = (
-  map: ServiceMap,
+  map: SystemMap,
   managerId: string,
   operation: string,
   chosen: ReadonlyMap<string, string>,
@@ -361,7 +361,7 @@ export const useCase = (
 };
 
 /** The services in a use case that have more than one implementation, to choose between. */
-export const choices = (map: ServiceMap, nodes: ReadonlySet<string>) =>
+export const choices = (map: SystemMap, nodes: ReadonlySet<string>) =>
   map.services
     .filter((service) => nodes.has(service.id) && service.implementations.length > 1)
     .map((service) => ({

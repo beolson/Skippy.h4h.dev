@@ -6,7 +6,7 @@ import {
   useEdgesState,
   useNodesState,
 } from "@xyflow/react";
-import type { Service, ServiceMap, Step, Table } from "@h4hkit/service-map/model";
+import type { Service, SystemMap, Step, Table } from "@h4hkit/system-map/model";
 import { type ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   type ChainLine,
@@ -20,6 +20,7 @@ import {
   type ViewOptions,
 } from "./graph";
 import { layout } from "./layout";
+import { Linked, SourceModal } from "./source-modal";
 import { type BoxNode, type CallEdge, edgeTypes, nodeTypes, type TableNode } from "./nodes";
 
 type Tab = "services" | "schema";
@@ -135,7 +136,7 @@ const tableFlow = (tables: ReadonlyArray<Table>) => {
 
 const where = (item: { file: string; line: number }) => `${item.file}:${item.line}`;
 
-const stepText = (map: ServiceMap, step: Step) => {
+const stepText = (map: SystemMap, step: Step) => {
   switch (step.type) {
     case "call":
       return `${map.services.find((each) => each.id === step.service)?.className ?? step.service}.${step.operation}`;
@@ -149,7 +150,7 @@ const stepText = (map: ServiceMap, step: Step) => {
 };
 
 export const App = () => {
-  const [map, setMap] = useState<ServiceMap>();
+  const [map, setMap] = useState<SystemMap>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<Tab>("services");
@@ -159,17 +160,21 @@ export const App = () => {
   const [showUtilities, setShowUtilities] = useState(true);
   const [hiddenManagers, setHiddenManagers] = useState<ReadonlySet<string>>(new Set());
   const [showDiagnostics, setShowDiagnostics] = useState(false);
+  /** The types opened in the source window, the last one shown; empty when it is closed. */
+  const [trail, setTrail] = useState<ReadonlyArray<string>>([]);
+  const openType = useCallback((type: string) => setTrail([type]), []);
+  const closeSource = useCallback(() => setTrail([]), []);
 
   const load = useCallback(async (refresh: boolean) => {
     setLoading(true);
     try {
       const response = await fetch(refresh ? "/api/map?refresh=1" : "/api/map");
       if (!response.ok) throw new Error(await response.text());
-      setMap((await response.json()) as ServiceMap);
+      setMap((await response.json()) as SystemMap);
       setError(undefined);
     } catch (cause) {
       setError(
-        `Could not load the map from this server (${cause instanceof Error ? cause.message : String(cause)}). Open a JSON file written by \`service-map json\` instead.`,
+        `Could not load the map from this server (${cause instanceof Error ? cause.message : String(cause)}). Open a JSON file written by \`system-map json\` instead.`,
       );
     } finally {
       setLoading(false);
@@ -183,13 +188,13 @@ export const App = () => {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      setMap(JSON.parse(await file.text()) as ServiceMap);
+      setMap(JSON.parse(await file.text()) as SystemMap);
       setError(undefined);
       setTab("services");
       setSelected(undefined);
       setCurrent(undefined);
     } catch {
-      setError(`${file.name} is not a service map.`);
+      setError(`${file.name} is not a system map.`);
     }
   };
 
@@ -240,7 +245,7 @@ export const App = () => {
   return (
     <div className="app">
       <header>
-        <h1>Service map</h1>
+        <h1>System map</h1>
         <nav>
           <button
             type="button"
@@ -361,10 +366,11 @@ export const App = () => {
                 setChosen(next);
               }}
               onClear={() => setCurrent(undefined)}
+              onOpenType={openType}
             />
           )}
           {map && selected && tab === "services" && (
-            <Details map={map} id={selected} onUseCase={openUseCase} />
+            <Details map={map} id={selected} onUseCase={openUseCase} onOpenType={openType} />
           )}
           {map && !selected && !current && tab === "services" && (
             <div className="panel">
@@ -394,6 +400,15 @@ export const App = () => {
           )}
         </aside>
       </main>
+      {map && trail.length > 0 && (
+        <SourceModal
+          map={map}
+          trail={trail}
+          onOpen={(type) => setTrail([...trail, type])}
+          onBack={() => setTrail(trail.slice(0, -1))}
+          onClose={closeSource}
+        />
+      )}
     </div>
   );
 };
@@ -424,7 +439,7 @@ const OperationButtons = ({
   </div>
 );
 
-const Diagnostics = ({ map }: { map: ServiceMap }) => (
+const Diagnostics = ({ map }: { map: SystemMap }) => (
   <div className="panel">
     <h2>Diagnostics</h2>
     {map.diagnostics.length === 0 && <p className="muted">None: everything resolved.</p>}
@@ -449,16 +464,18 @@ const UseCasePanel = ({
   chosen,
   onChoose,
   onClear,
+  onOpenType,
 }: {
-  map: ServiceMap;
+  map: SystemMap;
   manager: Service;
   operation: string;
   highlight: Highlight;
   chosen: ReadonlyMap<string, string>;
   onChoose: (service: string, implementation: string | undefined) => void;
   onClear: () => void;
+  onOpenType: (type: string) => void;
 }) => {
-  const signature = manager.operations.find((each) => each.name === operation)?.signature;
+  const contract = manager.operations.find((each) => each.name === operation);
   const lines: ReadonlyArray<ChainLine> = highlight.lines;
   return (
     <div className="panel">
@@ -470,7 +487,11 @@ const UseCasePanel = ({
           Clear
         </button>
       </div>
-      {signature && <code className="signature">{signature}</code>}
+      {contract && (
+        <code className="signature">
+          <Linked text={contract.signature} references={contract.references} onOpen={onOpenType} />
+        </code>
+      )}
       {choices(map, highlight.nodes).map((choice) => (
         <label key={choice.id} className="choice">
           {choice.className}
@@ -506,19 +527,18 @@ const Details = ({
   map,
   id,
   onUseCase,
+  onOpenType,
 }: {
-  map: ServiceMap;
+  map: SystemMap;
   id: string;
   onUseCase: (manager: string, operation: string) => void;
+  onOpenType: (type: string) => void;
 }) => {
   const service = map.services.find((each) => each.id === id);
   const client = map.clients.find((each) => each.id === id);
   const table = map.schema.tables.find((each) => each.id === id);
 
   if (service) {
-    const users = map.clients.filter((each) =>
-      service.implementations.some((implementation) => each.bindings.includes(implementation.name)),
-    );
     return (
       <div className="panel">
         <span className={`chip ${service.kind}`}>«{stereotype[service.kind]}»</span>
@@ -532,11 +552,24 @@ const Details = ({
           </>
         )}
         {service.kind === "utility" && service.name === "queue-utility" && <Jobs map={map} />}
-        <h3>Operations</h3>
+        <div className="section-title">
+          <h3>Contract</h3>
+          {service.type && (
+            <button type="button" className="link" onClick={() => onOpenType(service.type ?? "")}>
+              View source
+            </button>
+          )}
+        </div>
         <ul className="plain">
           {service.operations.map((operation) => (
             <li key={operation.name}>
-              <code>{operation.signature}</code>
+              <code>
+                <Linked
+                  text={operation.signature}
+                  references={operation.references}
+                  onOpen={onOpenType}
+                />
+              </code>
             </li>
           ))}
         </ul>
@@ -551,16 +584,6 @@ const Details = ({
           ))}
           {service.implementations.length === 0 && <li className="muted">None found.</li>}
         </ul>
-        {users.length > 0 && (
-          <>
-            <h3>Wired by</h3>
-            <ul className="plain">
-              {users.map((each) => (
-                <li key={each.id}>{each.name}</li>
-              ))}
-            </ul>
-          </>
-        )}
       </div>
     );
   }
@@ -625,7 +648,7 @@ const Details = ({
   );
 };
 
-const Jobs = ({ map }: { map: ServiceMap }) => (
+const Jobs = ({ map }: { map: SystemMap }) => (
   <>
     <h3>Jobs</h3>
     <ul className="plain">

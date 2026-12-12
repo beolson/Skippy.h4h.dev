@@ -390,3 +390,88 @@ label.toggle {
 .react-flow__edgelabel-renderer {
   z-index: 10;
 }
+
+/* Type names that open their source. */
+.type-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #2457c5;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.type-link:hover {
+  text-decoration-style: solid;
+}
+.section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* The source window. */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(20 20 20 / 45%);
+}
+.modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(900px, 92vw);
+  max-height: 86vh;
+  padding: 18px 20px;
+  overflow: auto;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 30%);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.modal-title {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.modal-title h2 {
+  margin: 0;
+}
+.modal .close {
+  font-size: 20px;
+  line-height: 1;
+}
+.source pre {
+  margin: 4px 0 0;
+  padding: 10px 0;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  background: #f6f7f9;
+  border: 1px solid #e3e5e8;
+  border-radius: 6px;
+}
+.source-line {
+  display: flex;
+  white-space: pre;
+}
+.line-number {
+  flex: none;
+  width: 3.5em;
+  padding-right: 12px;
+  color: #9aa0a6;
+  text-align: right;
+  user-select: none;
+}

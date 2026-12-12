@@ -10,7 +10,7 @@ import {
   type NodeProps,
   Position,
 } from "@xyflow/react";
-import type { Table } from "@h4hkit/service-map/model";
+import type { Table } from "@h4hkit/system-map/model";
 import { type BoxKind, stereotype } from "./graph";
 import { boxHeight, boxWidth } from "./layout";
 

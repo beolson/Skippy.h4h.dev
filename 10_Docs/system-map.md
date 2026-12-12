@@ -1,6 +1,6 @@
-# service-map
+# system-map
 
-`40_Ifx/service-map` is a development tool that reads the code, without running it, and maps:
+`40_Ifx/system-map` is a development tool that reads the code, without running it, and maps:
 
 - every **client**, **manager**, **engine**, **ResourceAccess** and **utility**, with each contract's operations and implementations;
 - each operation's **call chain**: the operations it calls, the jobs it queues and the tables it touches, in source order;
@@ -10,13 +10,13 @@ It is exempt from the [service taxonomy](system-taxonomy.md#development-tools): 
 
 ## Commands
 
-| Command                                                                 | Does                                                             |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `just map`                                                              | Builds the tool and serves the diagrams on http://127.0.0.1:4310 |
-| `just map-json [out]`                                                   | Builds the tool and writes the map as JSON (`service-map.json`)  |
-| `service-map check [--root <dir>] [--ifx <pkg>]`                        | Fails if the code breaks [a rule](#rules); `just check` runs it  |
-| `service-map json --out <file> [--root <dir>] [--ifx <pkg>]`            | Writes the map as JSON                                           |
-| `service-map serve [--port 4310] [--root <dir>] [--ifx <pkg>] [--open]` | Serves the diagrams; **Refresh** in the page re-reads the code   |
+| Command                                                                | Does                                                             |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `just map`                                                             | Builds the tool and serves the diagrams on http://127.0.0.1:4310 |
+| `just map-json [out]`                                                  | Builds the tool and writes the map as JSON (`system-map.json`)   |
+| `system-map check [--root <dir>] [--ifx <pkg>]`                        | Fails if the code breaks [a rule](#rules); `just check` runs it  |
+| `system-map json --out <file> [--root <dir>] [--ifx <pkg>]`            | Writes the map as JSON                                           |
+| `system-map serve [--port 4310] [--root <dir>] [--ifx <pkg>] [--open]` | Serves the diagrams; **Refresh** in the page re-reads the code   |
 
 `--root` defaults to the current folder. `--ifx` names the package that defines the service framework (default `@h4hkit/service-ifx`).
 
@@ -24,16 +24,16 @@ It is exempt from the [service taxonomy](system-taxonomy.md#development-tools): 
 
 Diagrams follow IDesign conventions: «Client» green, «Manager» yellow, «Engine» orange, «Resource Access» grey, «Utility» magenta and «Resource» cyan cylinders. Solid arrows are calls; dashed arrows are queued calls through the queue utility.
 
-- **Services**: every client, service and table. Engines stand beside the managers, utilities in a column on the right. Click a box to highlight what it calls and what calls it, and to see its operations, implementations and the apps that wire them.
+- **Services**: every client, service and table. Engines stand beside the managers, utilities in a column on the right. Click a box to highlight what it calls and what calls it, and to see its contract and implementations. The types a contract names (`Welcome`, `InvalidName`…) are links: each opens its source in a window, where the types it names are links too. **View source** opens the whole contract.
 - **Use case**: pick one of a manager's operations. The diagram stays as it is: the boxes the use case involves light up, the rest fade, and each call it makes is numbered on its arrow in call order (`1 format`, `2 punctuate`, `5 enqueue delivery`, `5.1 deliver`…). The panel lists each step with its file and line. Where a contract has several implementations, the chain follows all of them; choose one to see just its path. **Clear** goes back to the plain diagram.
 - **View** options: untick **Show utilities** to leave utilities out; a call one manager queues for another is then drawn as a dashed arrow straight between them. Untick a manager to leave it out, with the clients that call only it.
 - **Schema**: each table with its columns, keys, defaults and enums, and foreign keys between tables.
 
-**Open JSON…** loads a file written by `service-map json`.
+**Open JSON…** loads a file written by `system-map json`.
 
 ## Rules
 
-`service-map check` reports the rules the compiler can't enforce, because they need every package at once. Today there is one:
+`system-map check` reports the rules the compiler can't enforce, because they need every package at once. Today there is one:
 
 - **`service-package-exports`**: a service package exports only its service. A contract package's entry exports the contract and the types, `Schema`s, errors and jobs in its signatures (plus an optional `./testing` export); an implementation package's entry exports its implementations. Functions, other constants, `export *` and default exports are reported. See [what a service package exports](system-taxonomy.md#what-a-service-package-exports).
 
@@ -53,6 +53,6 @@ What it can't see is reported under **diagnostics**. It does not follow calls ma
 
 ## Building and publishing
 
-`vp -C 40_Ifx/service-map run build` builds the UI (`40_Ifx/service-map-ui`) and the CLI, and copies the UI into `dist/ui`. The package's `bin` is `service-map` → `dist/cli.mjs`; everything except `typescript` (which ships its native compiler) is bundled. Both packages are `private` until we publish.
+`vp -C 40_Ifx/system-map run build` builds the UI (`40_Ifx/system-map-ui`) and the CLI, and copies the UI into `dist/ui`. The package's `bin` is `system-map` → `dist/cli.mjs`; everything except `typescript` (which ships its native compiler) is bundled. Both packages are `private` until we publish.
 
-The JSON format is defined in `src/model.ts` (`schemaVersion: 1`).
+The JSON format is defined in `src/model.ts` (`schemaVersion: 2`). `types` holds the source of every workspace type a contract names; types from dependencies, and the framework's own, are left out.

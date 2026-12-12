@@ -7,7 +7,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Console, Effect } from "effect";
 import { Command, Flag } from "effect/cli";
 import { analyze, defaultIfx } from "./analyze/index";
-import type { ServiceMap } from "./model";
+import type { SystemMap } from "./model";
 import { startServer } from "./server";
 
 const root = Flag.Directory("root", { mustExist: true }).pipe(
@@ -26,12 +26,12 @@ const run = (rootDir: string, ifxPackage: string) =>
       new Error(`Analysis failed: ${error instanceof Error ? error.message : String(error)}`),
   });
 
-const summary = (map: ServiceMap) => {
+const summary = (map: SystemMap) => {
   const operations = map.services.reduce((total, service) => total + service.operations.length, 0);
   return `${map.clients.length} clients, ${map.services.length} services, ${operations} operations, ${map.jobs.length} jobs, ${map.schema.tables.length} tables`;
 };
 
-const reportDiagnostics = (map: ServiceMap) =>
+const reportDiagnostics = (map: SystemMap) =>
   Effect.forEach(map.diagnostics, (each) =>
     Console.warn(
       `${each.rule ?? each.level}: ${each.message}${each.file ? ` (${each.file}:${each.line})` : ""}`,
@@ -55,7 +55,7 @@ const json = Command.make(
       yield* reportDiagnostics(map);
       yield* Console.log(`Wrote ${out}: ${summary(map)}.`);
     }),
-).pipe(Command.withDescription("Write the service map as JSON."));
+).pipe(Command.withDescription("Write the system map as JSON."));
 
 class RulesBroken extends Error {}
 
@@ -115,13 +115,13 @@ const serve = Command.make(
         (server) => Effect.sync(() => server.close()),
       );
       const url = `http://127.0.0.1:${port}`;
-      yield* Console.log(`${summary(map)}.\nService map: ${url} (Ctrl+C to stop)`);
+      yield* Console.log(`${summary(map)}.\nSystem map: ${url} (Ctrl+C to stop)`);
       if (open) openBrowser(url);
       return yield* Effect.never;
     }).pipe(Effect.scoped),
-).pipe(Command.withDescription("Serve the service map as diagrams."));
+).pipe(Command.withDescription("Serve the system map as diagrams."));
 
-const serviceMap = Command.make("service-map").pipe(
+const serviceMap = Command.make("system-map").pipe(
   Command.withDescription(
     "Map a service-ifx workspace: its services, call chains and database schema.",
   ),

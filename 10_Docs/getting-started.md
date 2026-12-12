@@ -15,21 +15,21 @@ just dev
 
 ## Commands
 
-| Command                   | Does                                                                             |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `just`                    | List recipes                                                                     |
-| `just setup`              | Install dependencies, the Git hook and Playwright browsers; restore the apphost  |
-| `just dev`                | Start the whole app through Aspire                                               |
-| `just check`              | Verify format, lint and types                                                    |
-| `just fix`                | Auto-fix format and lint                                                         |
-| `just test`               | Run Vitest in every package                                                      |
-| `just uat`                | Start Aspire, run Playwright, then stop Aspire                                   |
-| `just build`              | Production build                                                                 |
-| `just ci`                 | `check`, `test` and `build`                                                      |
-| `just db-generate <name>` | Write a Drizzle migration from schema changes                                    |
-| `just startup`            | Run the system startup tasks (such as migrations) against `DB_URI`               |
-| `just map`                | Serve diagrams of the services and schema (see [service-map.md](service-map.md)) |
-| `just map-json [out]`     | Write the service map as JSON                                                    |
+| Command                   | Does                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `just`                    | List recipes                                                                    |
+| `just setup`              | Install dependencies, the Git hook and Playwright browsers; restore the apphost |
+| `just dev`                | Start the whole app through Aspire                                              |
+| `just check`              | Verify format, lint and types                                                   |
+| `just fix`                | Auto-fix format and lint                                                        |
+| `just test`               | Run Vitest in every package                                                     |
+| `just uat`                | Start Aspire, run Playwright, then stop Aspire                                  |
+| `just build`              | Production build                                                                |
+| `just ci`                 | `check`, `test` and `build`                                                     |
+| `just db-generate <name>` | Write a Drizzle migration from schema changes                                   |
+| `just startup`            | Run the system startup tasks (such as migrations) against `DB_URI`              |
+| `just map`                | Serve diagrams of the services and schema (see [system-map.md](system-map.md))  |
+| `just map-json [out]`     | Write the system map as JSON                                                    |
 
 `just uat` stops the apphost when it finishes, so stop `just dev` before running it.
 
