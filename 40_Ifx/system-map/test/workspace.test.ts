@@ -138,6 +138,8 @@ describe("the sample system", () => {
   test("maps the schema", () => {
     const messages = map.schema.tables.find((each) => each.name === "messages");
     const columns = Object.fromEntries(messages?.columns.map((each) => [each.name, each]) ?? []);
+    // In MessageAccess's own schema, as the schema rule requires.
+    expect(messages?.schema).toBe("message");
     expect(columns.id).toMatchObject({ primaryKey: true });
     expect(columns.status?.enumValues).toEqual(["pending", "delivered"]);
     expect(columns.stored_at).toMatchObject({ type: "timestamp", hasDefault: true, notNull: true });

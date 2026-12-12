@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@xyflow/react": "catalog:",
+    "libavoid-js": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

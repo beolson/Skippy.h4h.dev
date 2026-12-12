@@ -14,6 +14,8 @@ Drizzle 1.0 is a pre-release, pinned exactly in the catalog. Check its driver's 
 
 There are no tables yet, apart from those of the job queues and the workflow engine. A table lives in the ResourceAccess implementation package that owns it, in `src/schema.ts` (for example `30_Packages/30-skippy-order-access-postgres/src/schema.ts`). Its migrations are committed next to it, in `drizzle/`, and bundled into the package's code at build time, so whatever runs them needs no files on disk. [A ResourceAccess on Postgres](building-services.md#a-resourceaccess-on-postgres) has the files to copy.
 
+Each ResourceAccess keeps its tables, and its migration journal, in a Postgres schema of its own, named after its prefix: `OrderAccess`'s tables are `order.*`. Nothing goes in `public`. `system-map check` (in `just check`) reports a table in the wrong schema, or in a package that implements no ResourceAccess.
+
 Migrations are applied through the layer taxonomy, as a step of system startup:
 
 ```text

@@ -3,6 +3,7 @@ import { type Workflow, WorkflowEngine } from "effect/workflow";
 import {
   type AnyContract,
   type CheckDependencies,
+  makeBase,
   makeContract,
   makeLayer,
   makeSucceed,
@@ -22,6 +23,14 @@ export const layer = makeLayer("manager");
 
 /** Implements a manager contract that has no dependencies. */
 export const succeed = makeSucceed("manager");
+
+/**
+ * An abstract base class for manager implementations that share code: `abstract class XBase extends
+ * Manager.Base(XContract) implements Context.Service.Shape<typeof XContract>`. Subclasses fill in what differs, and each is
+ * exported as a layer: `Manager.layer(XContract, Effect.map(deps, (d) => new X(d)))`. Dependencies
+ * reach the class through its constructor, so the layer rules are checked where the layer is built.
+ */
+export const Base = makeBase("manager");
 
 type WorkflowServices<Tag extends string> =
   | WorkflowEngine.WorkflowEngine

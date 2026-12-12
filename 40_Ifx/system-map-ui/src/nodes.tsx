@@ -13,6 +13,7 @@ import {
 import type { Change, Table } from "@h4hkit/system-map/model";
 import { type BoxKind, stereotype } from "./graph";
 import { boxHeight, boxWidth } from "./layout";
+import { pathOf, type Point, pointAlong } from "./routing";
 
 export type BoxData = {
   kind: BoxKind;
@@ -27,20 +28,46 @@ export type BoxNode = Node<BoxData, "box">;
 export type TableNodeData = {
   table: Table;
   dimmed: boolean;
+  selected?: boolean;
   change?: Change | undefined;
   proposed?: boolean | undefined;
   /** Column name → its change. */
   columns?: ReadonlyMap<string, Change>;
 };
 export type TableNode = Node<TableNodeData, "table">;
+/** A database schema: a frame around its tables, or a box that lists them. */
+export type SchemaNodeData = {
+  schema: string;
+  /** The ResourceAccess services that own it. */
+  owners: ReadonlyArray<string>;
+  /** Its tables, each with its change; drawn in the box, not in a frame. */
+  tables?: ReadonlyArray<{ name: string; change?: Change | undefined }>;
+  dimmed: boolean;
+  selected: boolean;
+  change?: Change | undefined;
+  proposed?: boolean | undefined;
+};
+export type FrameNode = Node<SchemaNodeData, "frame">;
+export type SchemaNode = Node<SchemaNodeData, "schema">;
 export type CallEdgeData = {
   queued: boolean;
   labels: ReadonlyArray<string>;
   dimmed: boolean;
   around: boolean;
   change?: Change | undefined;
+  /** Every side each end may use; the router picks among them. */
+  sides?: { source: ReadonlyArray<string>; target: ReadonlyArray<string> } | undefined;
+  /** The route libavoid found, once it has; until then the edge is drawn straight. */
+  route?: ReadonlyArray<Point> | undefined;
 };
 export type CallEdge = Edge<CallEdgeData, "call">;
+export type KeyEdgeData = {
+  dimmed?: boolean;
+  /** Lit up because a table at one of its ends is selected. */
+  lit?: boolean;
+  route?: ReadonlyArray<Point> | undefined;
+};
+export type KeyEdge = Edge<KeyEdgeData, "key">;
 
 const sides = [
   ["top", Position.Top],
@@ -175,6 +202,42 @@ export const BoxView = ({ data }: NodeProps<BoxNode>) => {
   );
 };
 
+const owned = (owners: ReadonlyArray<string>) =>
+  owners.length > 0 ? owners.join(", ") : "no ResourceAccess reaches it";
+
+/** A schema drawn around its tables, in the whole-database view. */
+export const FrameView = ({ data }: NodeProps<FrameNode>) => (
+  <div className={className("schema-frame", data)}>
+    <div className="frame-head">
+      <span className="stereotype">«Schema»</span> <span className="title">{data.schema}</span>
+      <span className="owner">{owned(data.owners)}</span>
+      <ChangeBadge change={data.change} corner />
+    </div>
+  </div>
+);
+
+/** A schema and the names of its tables, in the schemas-only view. */
+export const SchemaView = ({ data }: NodeProps<SchemaNode>) => (
+  <div className={className("table-node schema-node", data)}>
+    <div className="table-head">
+      <span className="stereotype">«Schema»</span>
+      <span className="title">{data.schema}</span>
+      <span className="owner">{owned(data.owners)}</span>
+      <ChangeBadge change={data.change} corner />
+    </div>
+    <ul>
+      {(data.tables ?? []).map((table) => (
+        <li key={table.name} className={table.change ? `change-${table.change}` : ""}>
+          <span className="column-name">
+            <ChangeBadge change={table.change} /> {table.name}
+          </span>
+        </li>
+      ))}
+    </ul>
+    <Handles />
+  </div>
+);
+
 /** A table and its columns. */
 export const TableView = ({ data }: NodeProps<TableNode>) => (
   <div className={className("table-node", data)}>
@@ -235,18 +298,21 @@ export const CallEdgeView = ({
   data,
   markerEnd,
 }: EdgeProps<CallEdge>) => {
-  const [path, labelX, labelY] = data?.around
-    ? getSmoothStepPath({
-        sourceX,
-        sourceY,
-        targetX,
-        targetY,
-        sourcePosition,
-        targetPosition,
-        offset: 36,
-        borderRadius: 10,
-      })
-    : straightPath(sourceX, sourceY, targetX, targetY);
+  const routed = data?.route;
+  const [path, labelX, labelY] = routed
+    ? ([pathOf(routed), pointAlong(routed, 0.38).x, pointAlong(routed, 0.38).y] as const)
+    : data?.around
+      ? getSmoothStepPath({
+          sourceX,
+          sourceY,
+          targetX,
+          targetY,
+          sourcePosition,
+          targetPosition,
+          offset: 36,
+          borderRadius: 10,
+        })
+      : straightPath(sourceX, sourceY, targetX, targetY);
   const labels = data?.labels ?? [];
   return (
     <>
@@ -287,22 +353,27 @@ export const KeyEdgeView = ({
   targetPosition,
   markerEnd,
   label,
-}: EdgeProps) => {
-  const [path, labelX, labelY] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    targetX,
-    targetY,
-    sourcePosition,
-    targetPosition,
-  });
+  data,
+}: EdgeProps<KeyEdge>) => {
+  const routed = data?.route;
+  const [path, labelX, labelY] = routed
+    ? ([pathOf(routed), pointAlong(routed, 0.5).x, pointAlong(routed, 0.5).y] as const)
+    : getSmoothStepPath({
+        sourceX,
+        sourceY,
+        targetX,
+        targetY,
+        sourcePosition,
+        targetPosition,
+      });
+  const state = data?.dimmed ? " dimmed" : data?.lit ? " lit" : "";
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} className="direct" />
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={`direct${state}`} />
       {label && (
         <EdgeLabelRenderer>
           <div
-            className="edge-label"
+            className={`edge-label${state}`}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
           >
             {label}
@@ -313,5 +384,5 @@ export const KeyEdgeView = ({
   );
 };
 
-export const nodeTypes = { box: BoxView, table: TableView };
+export const nodeTypes = { box: BoxView, table: TableView, frame: FrameView, schema: SchemaView };
 export const edgeTypes = { call: CallEdgeView, key: KeyEdgeView };

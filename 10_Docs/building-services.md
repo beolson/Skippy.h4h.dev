@@ -200,6 +200,67 @@ export const WelcomeManagerLive = Manager.layer(
 - Map each dependency's errors and data to your own contract's. Callers never see a lower layer's types.
 - Name it [after the contract](system-taxonomy.md#implementations): `WelcomeManagerLive` when there is one implementation, otherwise by what makes it distinct (`MessageAccessPostgres`).
 
+### A base class
+
+When implementations share most of their code, put it in an abstract base class in a `<service>-base` package (see [base classes](system-taxonomy.md#base-classes)). Declare it with `<Kind>.Base(contract)`, and make it implement the contract's shape, so a subclass that leaves an operation out doesn't compile:
+
+```ts
+import { ResourceAccess } from "@h4hkit/service-ifx";
+import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
+import type { EffectPgDatabase } from "drizzle-orm/effect-postgres";
+import { type Context, Effect } from "effect";
+
+export abstract class CalendarAccessBase
+  extends ResourceAccess.Base(CalendarAccess)
+  implements Context.Service.Shape<typeof CalendarAccess>
+{
+  constructor(protected readonly db: EffectPgDatabase) {
+    super();
+  }
+
+  /** What each provider does differently. */
+  protected abstract fetchChanges(
+    request: PullRequest,
+  ): Effect.Effect<Changes, CalendarAccessError>;
+
+  pull(request: PullRequest) {
+    return Effect.gen({ self: this }, function* () {
+      const changes = yield* this.fetchChanges(request);
+      // … store them with this.db
+    });
+  }
+}
+```
+
+Each subclass, in its own package, takes its extra dependencies through its constructor, and is exported as a layer that builds it:
+
+```ts
+class GoogleCalendar extends CalendarAccessBase {
+  constructor(
+    db: EffectPgDatabase,
+    private readonly http: Context.Service.Shape<typeof HttpUtility>,
+  ) {
+    super(db);
+  }
+  protected fetchChanges(request: PullRequest) {
+    /* … this.http … */
+  }
+}
+
+export const CalendarAccessGoogle = ResourceAccess.layer(
+  CalendarAccess,
+  Effect.gen(function* () {
+    const { drizzle: db } = yield* DatabaseUtility;
+    const http = yield* HttpUtility;
+    return new GoogleCalendar(db, http);
+  }),
+);
+```
+
+- Dependencies reach the class only through its constructor, from the layer. The compiler checks the layer's build effect, so the layer rules hold: a contract method can't require a service, so a class can't take one any other way.
+- `Base` binds every method to the instance, so `const { pull } = yield* CalendarAccess` keeps working.
+- `system-map` follows `this.x` to the subclass's member and `super.x` to the base's, and a constructor parameter to the argument the layer passes, so each subclass's call chains include the base's code.
+
 ## Tests
 
 Each implementation package tests its implementation against stubs of the contracts it calls. Build a stub with the same `<Kind>.succeed` or `<Kind>.layer`:
@@ -288,7 +349,7 @@ A route's `loader` calls a server function, so the page is rendered with its dat
 
 ## A ResourceAccess on Postgres
 
-A ResourceAccess whose data lives in Postgres owns its tables, their migrations and its `migrate()`.
+A ResourceAccess whose data lives in Postgres owns its tables, their migrations and its `migrate()`. All of them are in one Postgres schema named after its prefix (`MessageAccess` → `message`); `system-map check` reports a table anywhere else.
 
 ```text
 30_Packages/30-skippy-message-access-postgres/
@@ -311,15 +372,25 @@ Its `package.json` depends on `drizzle-orm` and `@h4hkit/skippy-database-utility
 ```ts
 import { defineConfig } from "drizzle-kit";
 
-export default defineConfig({ dialect: "postgresql", schema: "./src/schema.ts", out: "./drizzle" });
+export default defineConfig({
+  dialect: "postgresql",
+  schema: "./src/schema.ts",
+  out: "./drizzle",
+  // Only this access's schema, with its migration journal in it.
+  schemaFilter: ["message"],
+  migrations: { schema: "message" },
+});
 ```
 
 `src/schema.ts`. Check [the driver's limits](persistence.md) before you pick column types:
 
 ```ts
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { pgSchema, text, timestamp } from "drizzle-orm/pg-core";
 
-export const messages = pgTable("messages", {
+/** Every table MessageAccess owns is in this schema. */
+export const message = pgSchema("message");
+
+export const messages = message.table("messages", {
   id: text().primaryKey(),
   recipient: text().notNull(),
   text: text().notNull(),
@@ -384,9 +455,10 @@ export const MessageAccessPostgres = ResourceAccess.layer(
     const { drizzle: db } = yield* DatabaseUtility;
     return {
       migrate: Effect.fn("MessageAccess.migrate")(function* () {
-        yield* withMigrationsFolder((migrationsFolder) => migrate(db, { migrationsFolder })).pipe(
-          Effect.mapError(accessError("migrated")),
-        );
+        // The journal goes in this access's schema, apart from every other access's.
+        yield* withMigrationsFolder((migrationsFolder) =>
+          migrate(db, { migrationsFolder, migrationsSchema: "message" }),
+        ).pipe(Effect.mapError(accessError("migrated")));
       }),
       markDelivered: Effect.fn("MessageAccess.markDelivered")(function* (id: string) {
         yield* db

@@ -1,7 +1,9 @@
 import {
   Background,
   Controls,
+  type Edge,
   MarkerType,
+  type Node,
   ReactFlow,
   useEdgesState,
   useNodesState,
@@ -14,21 +16,27 @@ import type {
   Step,
   SystemDiff,
   SystemMap,
-  Table,
 } from "@h4hkit/system-map/model";
-import { type ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type ChainLine,
   choices,
   type Graph,
   type Highlight,
   overview,
+  schemaChanges,
+  schemaName,
+  schemaNodeId,
+  schemaOfNode,
+  schemaOwners,
   spaced,
   stereotype,
+  tablesIn,
   useCase,
   type ViewOptions,
   withChanges,
 } from "./graph";
+import { databaseFlow, type DatabaseView, type Sizes, withRemovedColumns } from "./database";
 import {
   ChangedFiles,
   ChangesPanel,
@@ -44,12 +52,15 @@ import {
 import { DiffModal } from "./diff-modal";
 import { layout } from "./layout";
 import { Linked, SourceModal } from "./source-modal";
+import { type Connection, loadRouter, type Obstacle, route, type Side } from "./routing";
 import {
   type BoxNode,
   type CallEdge,
   ChangeBadge,
   edgeTypes,
+  type FrameNode,
   nodeTypes,
+  type SchemaNode,
   type TableNode,
 } from "./nodes";
 
@@ -141,6 +152,7 @@ const toFlow = (
           labels: highlight ? (chainLabels ?? []) : edge.labels,
           dimmed,
           around: side?.around ?? false,
+          sides: side && { source: side.sourceSides, target: side.targetSides },
           change: edge.change,
         },
       };
@@ -148,49 +160,72 @@ const toFlow = (
   };
 };
 
-/** A table with the columns the base had and it no longer does, after its own. */
-const withRemovedColumns = (table: Table, diff: SystemDiff | undefined): Table => {
-  const before = diff?.baseMap.schema.tables.find((each) => each.id === table.id);
-  const gone = before?.columns.filter(
-    (column) => !table.columns.some((each) => each.name === column.name),
-  );
-  return gone && gone.length > 0 ? { ...table, columns: [...table.columns, ...gone] } : table;
+/**
+ * The boxes the routes go around, in absolute coordinates, once React Flow has measured them all;
+ * undefined before. Schema frames aren't obstacles: routes go into them, to their tables.
+ */
+const obstaclesOf = (nodes: ReadonlyArray<Node>): Array<Obstacle> | undefined => {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const obstacles: Array<Obstacle> = [];
+  for (const node of nodes) {
+    if (node.type === "frame") continue;
+    const width = node.measured?.width;
+    const height = node.measured?.height;
+    if (!width || !height) return undefined;
+    const parent = node.parentId ? byId.get(node.parentId) : undefined;
+    obstacles.push({
+      id: node.id,
+      x: node.position.x + (parent?.position.x ?? 0),
+      y: node.position.y + (parent?.position.y ?? 0),
+      width,
+      height,
+    });
+  }
+  return obstacles;
 };
 
-const tableFlow = (tables: ReadonlyArray<Table>, diff: SystemDiff | undefined) => {
-  const perRow = 3;
-  const nodes: Array<TableNode> = tables.map((each, index) => ({
-    id: each.id,
-    type: "table",
-    position: { x: (index % perRow) * 400, y: Math.floor(index / perRow) * 340 },
-    data: {
-      table: withRemovedColumns(each, diff),
-      proposed: diff?.base.kind === "design",
-      dimmed: false,
-      change: diff?.changes[each.id],
-      columns: new Map(
-        withRemovedColumns(each, diff).columns.flatMap((column): Array<[string, Change]> => {
-          const change = diff?.changes[`${each.id}.${column.name}`];
-          return change ? [[column.name, change]] : [];
-        }),
-      ),
-    },
-  }));
-  const edges = tables.flatMap((table) =>
-    table.columns
-      .filter((column) => column.references)
-      .map((column) => ({
-        id: `${table.id}.${column.name}`,
-        type: "key",
-        source: table.id,
-        target: column.references?.table ?? "",
-        sourceHandle: "s-right",
-        targetHandle: "t-left",
-        label: `${column.name} → ${column.references?.column}`,
-        markerEnd: arrow(false),
-      })),
-  );
-  return { nodes, edges };
+const handleSide = (handle: string | null | undefined): Side | undefined => {
+  const side = handle?.split("-")[1];
+  return side === "top" || side === "bottom" || side === "left" || side === "right"
+    ? side
+    : undefined;
+};
+
+/**
+ * Where each edge may attach. A call keeps the sides the layout chose, so calls still run down
+ * the layers; a foreign key leaves and enters a table at either side, whichever is shorter.
+ */
+const connectionOf = (edge: Edge): Connection => {
+  const either: Array<Side> = ["left", "right"];
+  const source = handleSide(edge.sourceHandle);
+  const target = handleSide(edge.targetHandle);
+  const sides = (
+    edge.data as
+      | { sides?: { source: ReadonlyArray<string>; target: ReadonlyArray<string> } }
+      | undefined
+  )?.sides;
+  const known = (list: ReadonlyArray<string> | undefined) =>
+    list?.map((each) => handleSide(`x-${each}`)).filter((each) => each !== undefined);
+  const sourceSides = known(sides?.source);
+  const targetSides = known(sides?.target);
+  if (edge.type !== "key" && sourceSides?.length && targetSides?.length) {
+    return { id: edge.id, source: edge.source, target: edge.target, sourceSides, targetSides };
+  }
+  return edge.type === "key"
+    ? {
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        sourceSides: either,
+        targetSides: either,
+      }
+    : {
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        sourceSides: source ? [source] : ["bottom"],
+        targetSides: target ? [target] : ["top"],
+      };
 };
 
 const where = (item: { file: string; line: number }) => `${item.file}:${item.line}`;
@@ -217,6 +252,7 @@ export const App = () => {
   const [current, setCurrent] = useState<UseCase>();
   const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
   const [showUtilities, setShowUtilities] = useState(true);
+  const [databaseView, setDatabaseView] = useState<DatabaseView>("tables");
   const [hiddenManagers, setHiddenManagers] = useState<ReadonlySet<string>>(new Set());
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   /** The types opened in the source window, the last one shown; empty when it is closed. */
@@ -353,8 +389,20 @@ export const App = () => {
   const graph = useMemo(() => {
     if (!shown) return undefined;
     const now = overview(shown, options);
-    return diff ? withChanges(now, overview(diff.baseMap, options), diff.changes) : now;
-  }, [shown, diff, options]);
+    if (!diff) return now;
+    const changes = {
+      ...diff.changes,
+      ...schemaChanges((all ?? shown).schema.tables, diff.changes),
+    };
+    return withChanges(now, overview(diff.baseMap, options), changes);
+  }, [shown, all, diff, options]);
+  /** The box to light up: a selected table lights up its schema's. */
+  const selectedBox = useMemo(() => {
+    const table = selected
+      ? (all ?? shown)?.schema.tables.find((each) => each.id === selected)
+      : undefined;
+    return table ? schemaNodeId(schemaName(table)) : selected;
+  }, [selected, all, shown]);
   const highlight = useMemo(
     () =>
       shown && current
@@ -362,18 +410,99 @@ export const App = () => {
         : undefined,
     [shown, current, chosen, options],
   );
+  // Re-fit when the set of boxes changes, but not for a use case or a selection.
+  const flowKey = `${tab}|${databaseView}|${showUtilities}|${[...hiddenManagers].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
+  /** The tables' measured sizes, for the diagram they were measured in. */
+  const [measured, setMeasured] = useState<{ key: string; sizes: Sizes }>();
+  const sizes = measured?.key === flowKey ? measured.sizes : undefined;
+  /** Changes when the boxes are laid out afresh: once on the estimates, again on measured sizes. */
+  const layoutKey = `${flowKey}|${sizes ? "measured" : "estimated"}`;
   const flow = useMemo(() => {
     if (!shown || !graph) return { nodes: [], edges: [] };
-    if (tab === "schema") return tableFlow((all ?? shown).schema.tables, diff);
-    return toFlow(graph, highlight, selected, proposed);
-  }, [shown, all, diff, graph, tab, highlight, selected, proposed]);
+    if (tab === "schema") return databaseFlow(all ?? shown, diff, databaseView, selected, sizes);
+    return toFlow(graph, highlight, selectedBox, proposed);
+  }, [
+    shown,
+    all,
+    diff,
+    graph,
+    tab,
+    highlight,
+    selected,
+    selectedBox,
+    proposed,
+    databaseView,
+    sizes,
+  ]);
 
-  const [nodes, setNodes, onNodesChange] = useNodesState<BoxNode | TableNode>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<CallEdge>([]);
+  type AnyNode = BoxNode | TableNode | FrameNode | SchemaNode;
+  const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  /** The diagram the boxes were laid out for: within it, boxes stay where they were dragged. */
+  const laidOut = useRef<string>(undefined);
   useEffect(() => {
-    setNodes(flow.nodes as Array<BoxNode | TableNode>);
-    setEdges(flow.edges as Array<CallEdge>);
-  }, [flow, setNodes, setEdges]);
+    const keep = laidOut.current === layoutKey;
+    laidOut.current = layoutKey;
+    setNodes((now) => {
+      const fresh = flow.nodes as Array<AnyNode>;
+      if (!keep) return fresh;
+      // A selection or a use case changes what is lit, not where anything is.
+      const before = new Map(now.map((node) => [node.id, node]));
+      return fresh.map((node) => {
+        const old = before.get(node.id);
+        return old
+          ? ({
+              ...node,
+              position: old.position,
+              width: old.width ?? node.width,
+              height: old.height ?? node.height,
+              measured: old.measured,
+            } as AnyNode)
+          : node;
+      });
+    });
+    setEdges(flow.edges as Array<Edge>);
+  }, [flow, layoutKey, setNodes, setEdges]);
+
+  // The whole-database view is laid out on estimated table sizes first; once every table has been
+  // measured, it is laid out again on the real ones, so no two tables overlap.
+  useEffect(() => {
+    if (sizes || tab !== "schema" || databaseView !== "tables") return;
+    const tables = nodes.filter((node) => node.type === "table");
+    if (tables.length === 0 || tables.some((node) => !node.measured?.width)) return;
+    setMeasured({
+      key: flowKey,
+      sizes: new Map(
+        tables.map((node) => [
+          node.id,
+          { width: node.measured?.width ?? 0, height: node.measured?.height ?? 0 },
+        ]),
+      ),
+    });
+  }, [nodes, sizes, tab, databaseView, flowKey]);
+
+  // Routes, from libavoid once it has loaded, made again whenever a box moves or is measured.
+  const [avoid, setAvoid] = useState<Awaited<ReturnType<typeof loadRouter>>>();
+  useEffect(() => {
+    loadRouter().then(setAvoid, (cause: unknown) =>
+      console.warn("Edge routing is unavailable; edges are drawn straight.", cause),
+    );
+  }, []);
+  const obstacles = useMemo(() => obstaclesOf(nodes), [nodes]);
+  const routes = useMemo(
+    () => (avoid && obstacles ? route(avoid, obstacles, edges.map(connectionOf)) : undefined),
+    [avoid, obstacles, edges],
+  );
+  const routedEdges = useMemo(
+    () =>
+      routes
+        ? edges.map((edge) => {
+            const points = routes.get(edge.id);
+            return points ? { ...edge, data: { ...edge.data, route: points } } : edge;
+          })
+        : edges,
+    [edges, routes],
+  );
 
   const openUseCase = (manager: string, operation: string) => {
     setCurrent({ manager, operation });
@@ -391,8 +520,6 @@ export const App = () => {
 
   const managers = shown?.services.filter((service) => service.kind === "manager") ?? [];
   const currentManager = current ? managers.find((each) => each.id === current.manager) : undefined;
-  // Re-fit when the set of boxes changes, but not for a use case or a selection.
-  const flowKey = `${tab}|${showUtilities}|${[...hiddenManagers].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
 
   return (
     <div className="app">
@@ -481,9 +608,9 @@ export const App = () => {
           {compareError && <div className="notice">{compareError}</div>}
           {map && (
             <ReactFlow
-              key={flowKey}
+              key={layoutKey}
               nodes={nodes}
-              edges={edges}
+              edges={routedEdges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               nodeTypes={nodeTypes}
@@ -557,7 +684,7 @@ export const App = () => {
               changedFiles={diff && !proposed ? changedFileSet : undefined}
             />
           )}
-          {map && selected && tab === "services" && (
+          {map && selected && (
             <Details
               map={all ?? map}
               id={selected}
@@ -565,6 +692,11 @@ export const App = () => {
               onUseCase={openUseCase}
               onOpenType={openType}
               onOpenFile={setDiffFile}
+              onShowTable={(table) => {
+                setTab("schema");
+                setDatabaseView("tables");
+                setSelected(table);
+              }}
             />
           )}
           {map && !selected && !current && tab === "services" && (
@@ -589,12 +721,32 @@ export const App = () => {
                 ))}
             </div>
           )}
-          {map && tab === "schema" && (
+          {map && tab === "schema" && !selected && (
             <div className="panel">
-              <h2>Schema</h2>
+              <h2>View</h2>
+              <label className="toggle">
+                <input
+                  type="radio"
+                  name="database-view"
+                  checked={databaseView === "tables"}
+                  onChange={() => setDatabaseView("tables")}
+                />
+                Whole database
+              </label>
+              <label className="toggle">
+                <input
+                  type="radio"
+                  name="database-view"
+                  checked={databaseView === "schemas"}
+                  onChange={() => setDatabaseView("schemas")}
+                />
+                Schemas only
+              </label>
               <p className="muted">
-                {(shown ?? map).schema.tables.length} tables, from Drizzle table definitions. Each
-                is owned by the package that defines it.
+                {(shown ?? map).schema.tables.length} tables in{" "}
+                {new Set((shown ?? map).schema.tables.map((table) => schemaName(table))).size}{" "}
+                schemas, from Drizzle table definitions. Each ResourceAccess keeps its tables in a
+                schema of its own. Click a schema or a table for its details.
               </p>
             </div>
           )}
@@ -781,6 +933,7 @@ const Details = ({
   onUseCase,
   onOpenType,
   onOpenFile,
+  onShowTable,
 }: {
   /** With what was removed, when comparing. */
   map: SystemMap;
@@ -789,6 +942,8 @@ const Details = ({
   onUseCase: (manager: string, operation: string) => void;
   onOpenType: (type: string) => void;
   onOpenFile: (path: string) => void;
+  /** Shows a table in the Schema tab. */
+  onShowTable: (table: string) => void;
 }) => {
   const change = (key: string) => diff?.changes[key];
   const designed = diff?.base.kind === "design" ? diff.base.design : undefined;
@@ -810,6 +965,65 @@ const Details = ({
   const service = map.services.find((each) => each.id === id);
   const client = map.clients.find((each) => each.id === id);
   const table = map.schema.tables.find((each) => each.id === id);
+  const schema = schemaOfNode(id);
+
+  if (schema !== undefined) {
+    const tables = tablesIn(map, schema).sort((a, b) => a.name.localeCompare(b.name));
+    const owners = schemaOwners(map, schema);
+    // Foreign keys between this schema and another, either way.
+    const schemaOfTable = new Map(map.schema.tables.map((each) => [each.id, schemaName(each)]));
+    const nameOf = (tableId: string) =>
+      map.schema.tables.find((each) => each.id === tableId)?.name ?? tableId;
+    const crossing = map.schema.tables.flatMap((each) =>
+      each.columns.flatMap((column) => {
+        const target = column.references && schemaOfTable.get(column.references.table);
+        if (!column.references || !target || target === schemaName(each)) return [];
+        if (schemaName(each) !== schema && target !== schema) return [];
+        return [
+          `${schemaName(each)}.${each.name}.${column.name} → ${target}.${nameOf(column.references.table)}.${column.references.column}`,
+        ];
+      }),
+    );
+    const schemaChange = diff ? schemaChanges(map.schema.tables, diff.changes)[id] : undefined;
+    return (
+      <div className="panel">
+        <span className="chip resource">«{stereotype.resource}»</span>
+        <h2>
+          {schema} <ChangeBadge change={schemaChange} />
+        </h2>
+        <h3>Owned by</h3>
+        <p>{owners.length > 0 ? owners.map(spaced).join(", ") : "No ResourceAccess reaches it."}</p>
+        <h3>Tables</h3>
+        <ul className="plain">
+          {tables.map((each) => (
+            <li key={each.id} className={change(each.id) === "removed" ? "removed" : ""}>
+              <ChangeBadge change={change(each.id)} />{" "}
+              <button type="button" className="link" onClick={() => onShowTable(each.id)}>
+                {each.name}
+              </button>{" "}
+              <span className="muted">
+                {each.columns.length} {each.columns.length === 1 ? "column" : "columns"}
+              </span>
+              {note(each.id)}
+            </li>
+          ))}
+        </ul>
+        {crossing.length > 0 && (
+          <>
+            <h3>Foreign keys to other schemas</h3>
+            <ul className="plain">
+              {crossing.map((key) => (
+                <li key={key}>
+                  <code>{key}</code>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {files(new Set(tables.map((each) => each.file)))}
+      </div>
+    );
+  }
 
   if (service) {
     return (
@@ -954,10 +1168,20 @@ const Details = ({
   if (table) {
     return (
       <div className="panel">
-        <span className="chip resource">«Resource»</span>
+        <span className="chip resource">«Table»</span>
         <h2>
           {table.name} <ChangeBadge change={change(table.id)} />
         </h2>
+        <div className="where">
+          in schema{" "}
+          <button
+            type="button"
+            className="link"
+            onClick={() => onShowTable(schemaNodeId(schemaName(table)))}
+          >
+            {schemaName(table)}
+          </button>
+        </div>
         {tableSource(map, table) && (
           <button
             type="button"

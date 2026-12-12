@@ -152,6 +152,74 @@ describe("forbidden edges do not compile", () => {
   });
 });
 
+describe("base classes share an implementation's code", () => {
+  // The shared half: everything but the hook each subclass fills in.
+  abstract class StockAccessBase
+    extends ResourceAccess.Base(StockAccess)
+    implements Context.Service.Shape<typeof StockAccess>
+  {
+    constructor(protected readonly text: TextUtility["Service"]) {
+      super();
+    }
+    protected abstract source(): string;
+    read() {
+      return this.text.upper(this.source());
+    }
+  }
+  class WarehouseStock extends StockAccessBase {
+    protected source() {
+      return "warehouse";
+    }
+  }
+  const textLive = Utility.succeed(TextUtility, { upper: (s) => Effect.succeed(s.toUpperCase()) });
+
+  test("a subclass becomes a layer, and its dependencies are checked there", async () => {
+    const live = ResourceAccess.layer(
+      StockAccess,
+      Effect.map(TextUtility, (text) => new WarehouseStock(text)),
+    );
+    const value = await Effect.runPromise(
+      StockAccess.use((stock) => stock.read()).pipe(Effect.provide(live), Effect.provide(textLive)),
+    );
+    expect(value).toBe("WAREHOUSE");
+    expect(StockAccessBase.contract).toBe(StockAccess);
+    ResourceAccess.layer(
+      StockAccess,
+      // @ts-expect-error ResourceAccess may not depend on Engine, even when the class takes it
+      Effect.map(Effect.zip(TextUtility, PricingEngine), ([text]) => new WarehouseStock(text)),
+    );
+  });
+
+  test("methods keep `this` when taken off the service", async () => {
+    const live = ResourceAccess.layer(
+      StockAccess,
+      Effect.map(TextUtility, (text) => new WarehouseStock(text)),
+    );
+    const value = await Effect.runPromise(
+      Effect.gen(function* () {
+        // Base binds every method, so taking one off the service is safe.
+        // oxlint-disable-next-line typescript/unbound-method
+        const { read } = yield* StockAccess;
+        return yield* read();
+      }).pipe(Effect.provide(live), Effect.provide(textLive)),
+    );
+    expect(value).toBe("WAREHOUSE");
+  });
+
+  test("a base class is for its own kind of contract", () => {
+    // @ts-expect-error StockAccess is a ResourceAccess contract
+    expect(() => Engine.Base(StockAccess)).toThrow();
+  });
+
+  test("a subclass that leaves an operation out does not compile", () => {
+    // @ts-expect-error read is missing
+    abstract class Incomplete
+      extends ResourceAccess.Base(StockAccess)
+      implements Context.Service.Shape<typeof StockAccess> {}
+    expect(Incomplete.contract).toBe(StockAccess);
+  });
+});
+
 describe("names follow the naming rules", () => {
   test("valid names", () => {
     Manager.Contract<unknown, object>()("test/welcome-manager");

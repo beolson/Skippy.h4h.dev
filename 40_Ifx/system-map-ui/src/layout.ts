@@ -12,11 +12,17 @@ export interface Placed {
 }
 
 /** Which side of each box an edge leaves from and arrives at. */
+type Side = "top" | "bottom" | "left" | "right";
+
 export interface Sides {
-  readonly source: "top" | "bottom" | "left" | "right";
-  readonly target: "top" | "bottom" | "left" | "right";
+  /** The side drawn before routing, and the one React Flow's handles use. */
+  readonly source: Side;
+  readonly target: Side;
   /** Drawn as a step path under the row, because a straight line would cross a box. */
   readonly around?: boolean;
+  /** Every side each end may use: the router picks among them. */
+  readonly sourceSides: ReadonlyArray<Side>;
+  readonly targetSides: ReadonlyArray<Side>;
 }
 
 /**
@@ -84,20 +90,13 @@ export const layout = (
     cells.set(key, [...(cells.get(key) ?? []), node]);
   }
 
-  // Utilities stack downwards in their column, one per row, below the queue.
-  const rightNodes = graph.nodes
-    .filter((node) => node.kind === "utility" && !node.queue)
-    .sort((a, b) => a.title.localeCompare(b.title));
-  rightNodes.forEach((node, index) =>
-    cellOf.set(node.id, { band: "right", row: managerRow + index }),
-  );
-
-  // Order the centre and left bands by where each node's neighbors are, a few sweeps each way.
   const neighbors = new Map<string, Array<string>>();
   for (const edge of graph.edges) {
     neighbors.set(edge.source, [...(neighbors.get(edge.source) ?? []), edge.target]);
     neighbors.set(edge.target, [...(neighbors.get(edge.target) ?? []), edge.source]);
   }
+
+  // Order the centre and left bands by where each node's neighbors are, a few sweeps each way.
   const order = new Map<string, number>();
   for (const nodes of cells.values()) nodes.forEach((node, index) => order.set(node.id, index));
   const rows = [...new Set([...cellOf.values()].map((cell) => cell.row))].sort((a, b) => a - b);
@@ -137,6 +136,43 @@ export const layout = (
     }
   }
 
+  // Utilities stack downwards in their column, one per row, below the queue: those called from
+  // higher rows first, then those whose callers sit furthest right (nearest the column), so their
+  // calls cross as few others as they can.
+  const callerSpot = (id: string) => {
+    const callers = graph.edges
+      .filter((edge) => edge.target === id && graph.nodes.some((node) => node.id === edge.source))
+      .map((edge) => cellOf.get(edge.source))
+      .filter(
+        (cell): cell is { band: Band; row: number } => cell !== undefined && cell.band !== "right",
+      );
+    if (callers.length === 0) return { row: Number.POSITIVE_INFINITY, across: 0 };
+    const across = (cell: { band: Band; row: number }, source: string) =>
+      (cell.band === "left" ? -100 : 0) + (order.get(source) ?? 0);
+    const sources = graph.edges.filter((edge) => edge.target === id).map((edge) => edge.source);
+    return {
+      row: Math.max(...callers.map((cell) => cell.row)),
+      across:
+        sources.reduce((sum, source) => {
+          const cell = cellOf.get(source);
+          return cell && cell.band !== "right" ? sum + across(cell, source) : sum;
+        }, 0) / callers.length,
+    };
+  };
+  const rightNodes = graph.nodes
+    .filter((node) => node.kind === "utility" && !node.queue)
+    .map((node) => ({ node, spot: callerSpot(node.id) }))
+    .sort(
+      (a, b) =>
+        a.spot.row - b.spot.row ||
+        b.spot.across - a.spot.across ||
+        a.node.title.localeCompare(b.node.title),
+    )
+    .map(({ node }) => node);
+  rightNodes.forEach((node, index) =>
+    cellOf.set(node.id, { band: "right", row: managerRow + index }),
+  );
+
   const widthOf = (count: number) => (count > 0 ? count * boxWidth + (count - 1) * columnGap : 0);
   const bandWidth = (band: Band) =>
     Math.max(
@@ -168,6 +204,7 @@ export const layout = (
     positions.set(node.id, { x: rightX, y: y(cellOf.get(node.id)?.row ?? managerRow) });
   }
 
+  const kindOf = new Map(graph.nodes.map((node) => [node.id, node]));
   const sides = new Map<string, Sides>();
   for (const edge of graph.edges) {
     const from = positions.get(edge.source);
@@ -175,11 +212,11 @@ export const layout = (
     if (!from || !to) continue;
     const dx = to.x - from.x;
     const dy = to.y - from.y;
-    const horizontal =
-      Math.abs(dx) > boxWidth &&
-      Math.abs(dx) * (boxHeight + rowGap) > Math.abs(dy) * (boxWidth + columnGap);
+    const sameRow = Math.abs(dy) < boxHeight / 2;
+    const toUtility = kindOf.get(edge.target)?.kind === "utility";
+    const fromUtility = kindOf.get(edge.source)?.kind === "utility";
     const blocked =
-      Math.abs(dy) < boxHeight / 2 &&
+      sameRow &&
       [...positions.entries()].some(
         ([id, other]) =>
           id !== edge.source &&
@@ -188,21 +225,42 @@ export const layout = (
           other.x > Math.min(from.x, to.x) &&
           other.x < Math.max(from.x, to.x),
       );
-    if (Math.abs(dy) < boxHeight / 2 && edge.queued) {
+    if (sameRow && edge.queued) {
       // A queued call between managers in the same row arcs over the row, with room for its label.
-      sides.set(edge.id, { source: "top", target: "top", around: true });
-    } else if (blocked) {
-      sides.set(edge.id, { source: "bottom", target: "bottom", around: true });
-    } else if (Math.abs(dy) < boxHeight / 2 || horizontal) {
-      sides.set(
-        edge.id,
-        dx > 0 ? { source: "right", target: "left" } : { source: "left", target: "right" },
-      );
+      sides.set(edge.id, {
+        source: "top",
+        target: "top",
+        around: true,
+        sourceSides: ["top"],
+        targetSides: ["top"],
+      });
+    } else if (toUtility && !fromUtility && dx > 0) {
+      // Into the utility column from its left; a call may leave its box sideways or downwards.
+      const leave: Array<Side> = sameRow
+        ? ["right"]
+        : dy < 0
+          ? ["right", "top"]
+          : ["right", "bottom"];
+      sides.set(edge.id, {
+        source: "right",
+        target: "left",
+        sourceSides: leave,
+        targetSides: dy < 0 ? ["left", "bottom"] : ["left", "top"],
+      });
+    } else if (sameRow) {
+      const side = blocked
+        ? ({ source: "bottom", target: "bottom", around: true } as const)
+        : dx > 0
+          ? ({ source: "right", target: "left" } as const)
+          : ({ source: "left", target: "right" } as const);
+      sides.set(edge.id, { ...side, sourceSides: [side.source], targetSides: [side.target] });
     } else {
-      sides.set(
-        edge.id,
-        dy > 0 ? { source: "bottom", target: "top" } : { source: "top", target: "bottom" },
-      );
+      // Between layers, calls run down the page (or up, for the rare call upwards).
+      const side =
+        dy > 0
+          ? ({ source: "bottom", target: "top" } as const)
+          : ({ source: "top", target: "bottom" } as const);
+      sides.set(edge.id, { ...side, sourceSides: [side.source], targetSides: [side.target] });
     }
   }
   return { positions, sides };

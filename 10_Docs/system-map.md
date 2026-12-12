@@ -4,7 +4,7 @@
 
 - every **client**, **manager**, **engine**, **ResourceAccess** and **utility**, with each contract's operations and implementations;
 - each operation's **call chain**: the operations it calls, the jobs it queues and the tables it touches, in source order;
-- the **database schema**, from Drizzle table definitions.
+- the **database schema**, from Drizzle table definitions, with the Postgres schema each table is in.
 
 It is exempt from the [service taxonomy](system-taxonomy.md#development-tools): it is a tool, not a service. It is self-contained, so it can be published to npm and run against any workspace built on `service-ifx`.
 
@@ -23,12 +23,12 @@ It is exempt from the [service taxonomy](system-taxonomy.md#development-tools): 
 
 ## The diagrams
 
-Diagrams follow IDesign conventions: «Client» green, «Manager» yellow, «Engine» orange, «Resource Access» grey, «Utility» magenta and «Resource» cyan cylinders. Solid arrows are calls; dashed arrows are queued calls through the queue utility.
+Diagrams follow IDesign conventions: «Client» green, «Manager» yellow, «Engine» orange, «Resource Access» grey, «Utility» magenta and «Schema» cyan cylinders, one for each database schema. Solid arrows are calls; dashed arrows are queued calls through the queue utility. Arrows are routed by [libavoid](https://www.adaptagrams.org/documentation/libavoid.html) (through `libavoid-js`, compiled to WebAssembly): they run at right angles around every box, are spread apart where they would share a line, and detour to avoid crossing where that is cheap. Calls run down the layers, bottom to top; calls to a utility enter its left side. Drag a box and its arrows are routed again. Utilities are stacked in the order of their callers, so their calls cross as few others as possible.
 
-- **Services**: every client, service and table. Engines stand beside the managers, utilities in a column on the right. Click a box to highlight what it calls and what calls it, and to see its contract and implementations; an implementation's name opens its code. The types a contract names (`Welcome`, `InvalidName`…) are links: each opens its source in a window, where the types it names are links too. **View source** opens the whole contract.
+- **Services**: every client, service and database schema. A schema stands for the tables in it; a use case's arrows still name the table each call touches, and clicking a schema lists its tables, each a link to it in the Schema tab. Engines stand beside the managers, utilities in a column on the right. Click a box to highlight what it calls and what calls it, and to see its contract and implementations; an implementation's name opens its code. The types a contract names (`Welcome`, `InvalidName`…) are links: each opens its source in a window, where the types it names are links too. **View source** opens the whole contract.
 - **Use case**: pick one of a manager's operations. The diagram stays as it is: the boxes the use case involves light up, the rest fade, and each call it makes is numbered on its arrow in call order (`1 format`, `2 punctuate`, `5 enqueue delivery`, `5.1 deliver`…). The panel lists each step with its file and line. Where a contract has several implementations, the chain follows all of them; choose one to see just its path. **Clear** goes back to the plain diagram.
 - **View** options: untick **Show utilities** to leave utilities out; a call one manager queues for another is then drawn as a dashed arrow straight between them. Untick a manager to leave it out, with the clients that call only it.
-- **Schema**: each table with its columns, keys, defaults and enums, and foreign keys between tables.
+- **Schema**: the database. Its **View** has two options. **Whole database** draws each schema as a frame around its tables, each with its columns, keys, defaults and enums, and the foreign keys between them. A table dragged past its frame's edge takes the edge with it: the frame grows. Click a table to see its direct relationships: its foreign keys, both ways, light up with the tables at their other ends, and everything else fades. **Schemas only** draws one box per schema, with the ResourceAccess that owns it and its tables' names, and an arrow for each foreign key that crosses schemas; clicking a schema lights up the schemas it shares keys with.
 
 **Open JSON…** loads a file written by `system-map json`.
 
@@ -38,7 +38,7 @@ In a git repository, **Compare with** in the header lists the commits to compare
 
 Picking a commit marks what changed since then: **+** added, **•** changed, **−** removed.
 
-- **Boxes**: services, clients and tables. Removed boxes are drawn faded and struck through, from the old version.
+- **Boxes**: services, clients, schemas and tables. A schema is added when every table in it was, removed when every one was, and changed when any table or column in it changed. Removed boxes are drawn faded and struck through, from the old version.
 - **Calls**: new calls are green; calls that are gone are dashed red.
 - **Code**: every code window shows what changed in place, as a diff. That covers a contract (**View source**), an implementation (click its name), a table (**View code**) and a type. Removed lines are red, numbered as they were; added lines are green. **Whole file's diff** shows the file's full diff.
 - **Details**: each contract operation, implementation and column has its own marker, and **Changed files** lists the files behind the item. A file opens as a unified diff, as `git diff` shows it. The use-case panel marks steps in changed files.
@@ -97,6 +97,7 @@ The comparison is always with the code as it is now. A part already built matche
     {
       "name": "receipts",
       "package": "@h4hkit/skippy-message-access-postgres", // id: <package>/<name>
+      "schema": "message", // optional: the Postgres schema; "public" if left out
       "columns": [
         {
           "name": "message_id",
@@ -134,11 +135,12 @@ How a design is applied to the code:
 
 ## Rules
 
-`system-map check` reports the rules the compiler can't enforce, because they need every package at once. Today there is one:
+`system-map check` reports the rules the compiler can't enforce, because they need every package at once:
 
-- **`service-package-exports`**: a service package exports only its service. A contract package's entry exports the contract and the types, `Schema`s, errors and jobs in its signatures (plus an optional `./testing` export); an implementation package's entry exports its implementations. Functions, other constants, `export *` and default exports are reported. See [what a service package exports](system-taxonomy.md#what-a-service-package-exports).
+- **`service-package-exports`**: a service package exports only its service. A contract package's entry exports the contract and the types, `Schema`s, errors and jobs in its signatures (plus an optional `./testing` export); an implementation package's entry exports its implementations; a base package's entry exports its base class. Functions, other constants, `export *` and default exports are reported. See [what a service package exports](system-taxonomy.md#what-a-service-package-exports).
+- **`resource-access-schema`**: a ResourceAccess keeps its Postgres tables in one schema, named after its prefix (`CalendarAccess` → `calendar`). A table in `public` (a plain `pgTable`), in another schema, or in a package that implements no ResourceAccess (through a layer or a `<Kind>.Base` class) is reported. A design's proposed tables aren't checked until they are built.
 
-It isn't an oxlint rule because oxlint looks at one file at a time and can't tell what a re-exported name is; `check` resolves each one through the compiler.
+They aren't oxlint rules because oxlint looks at one file at a time and can't tell what a re-exported name is; `check` resolves each one through the compiler.
 
 ## How it works
 
@@ -146,7 +148,9 @@ It uses the TypeScript 7 compiler API (`typescript/unstable/sync`) to open every
 
 - A **contract** is a class declared with `Manager.Contract`, `Engine.Contract`, `ResourceAccess.Contract` or `Utility.Contract`; its operations are the members of its shape.
 - An **implementation** is a `<Kind>.layer`, `.succeed` or `Manager.workflow` call. Each operation's code is the matching property of the object it builds; for a workflow, that plus the workflow body. Calls made inside an `Activity.make` are labelled with the activity's name.
-- A **step** is a reference to a contract operation (`formatting.format(…)`, `{ drizzle } = yield* DatabaseUtility`), a `yield* SomeJob.Client` used to enqueue, or a Drizzle table. Helpers declared in the same package are followed.
+- When the layer builds a class instance (`new GoogleCalendar(…)`), each operation's code is the class's member of that name, or the nearest one up the classes it extends. In that code, `this.x` means the most derived `x` and `super.x` the one above; a constructor parameter property means the argument the layer passes for it, through any `super(…)` calls. A class declared with `<Kind>.Base(contract)` is a **base class**, which its package may export.
+- A **table** is a Drizzle `pgTable`/`mysqlTable`/`sqliteTable` call, or a `table` call on a `pgSchema("…")` (assigned to a variable or inline), which puts it in that schema.
+- A **step** is a reference to a contract operation (`formatting.format(…)`, `{ drizzle } = yield* DatabaseUtility`), a `yield* SomeJob.Client` used to enqueue, or a Drizzle table. Helpers declared in the same package are followed, and, for a class-based implementation, those in the packages of the classes it extends.
 - A **client** is a package that calls `Client.runtime`, `Client.call` or `Job.worker`. A `Job.worker` handler is where a job's chain continues.
 - Test files (`*.test.ts`, `*.spec.ts`) and folders named `node_modules`, `dist` or `__fixtures__` are skipped.
 
@@ -156,6 +160,6 @@ What it can't see is reported under **diagnostics**. It does not follow calls ma
 
 ## Building and publishing
 
-`vp -C 40_Ifx/system-map run build` builds the UI (`40_Ifx/system-map-ui`) and the CLI, and copies the UI into `dist/ui`. The package's `bin` is `system-map` → `dist/cli.mjs`; everything except `typescript` (which ships its native compiler) is bundled. Both packages are `private` until we publish.
+`vp -C 40_Ifx/system-map run build` builds the UI (`40_Ifx/system-map-ui`) and the CLI, and copies the UI into `dist/ui`. The package's `bin` is `system-map` → `dist/cli.mjs`; everything except `typescript` (which ships its native compiler) is bundled. Both packages are `private` until we publish. Before publishing, note that `libavoid-js` is LGPL-2.1: the build ships its WebAssembly unmodified as a separate file (`dist/ui/assets/libavoid-*.wasm`), which keeps that simple, but its license and notice must ship with it.
 
-The JSON format is defined in `src/model.ts` (`schemaVersion: 4`); the design format in `src/design/format.ts`. `types` holds the source of every workspace type a contract names; types from dependencies, and the framework's own, are left out.
+The JSON format is defined in `src/model.ts` (`schemaVersion: 5`); the design format in `src/design/format.ts`. `types` holds the source of every workspace type a contract names; types from dependencies, and the framework's own, are left out.

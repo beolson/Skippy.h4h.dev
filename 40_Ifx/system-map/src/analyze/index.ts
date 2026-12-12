@@ -2,8 +2,14 @@ import { basename } from "node:path";
 import type * as M from "../model";
 import { schemaVersion } from "../model";
 import { type PendingReference, parseTable } from "./drizzle";
-import { checkServicePackages, type ServicePackage, servicePackageOf } from "./rules";
-import { is, type Node, Workspace } from "./ts";
+import {
+  checkServicePackages,
+  checkTableSchemas,
+  type SchemaOwner,
+  type ServicePackage,
+  servicePackageOf,
+} from "./rules";
+import { is, type Node, SyntaxKind, Workspace } from "./ts";
 import { fingerprint } from "./fingerprint";
 import { TypeSources } from "./types";
 
@@ -42,6 +48,16 @@ const kindOrder: Record<M.ServiceKind, number> = {
 interface ServiceBuilder {
   readonly service: Omit<M.Service, "implementations">;
   readonly implementations: Array<M.Implementation>;
+}
+
+/**
+ * A class-based implementation: the layer builds `new <chain[0]>(…)`, whose class extends the rest
+ * of `chain`, up to a `<Kind>.Base(contract)` class. `this.x` in any of them means the most derived
+ * `x`, and a constructor parameter property means the argument passed for it.
+ */
+interface ClassContext {
+  readonly chain: ReadonlyArray<Node>;
+  readonly construction: Node;
 }
 
 interface OperationRef {
@@ -116,6 +132,10 @@ class Analyzer {
   private readonly tables = new Map<string, M.Table>();
   /** An implementation variable's declaration key → its name. */
   private readonly implementations = new Map<string, string>();
+  /** A base class's declaration key (`extends <Kind>.Base(contract)`) → its contract's key. */
+  private readonly bases = new Map<string, string>();
+  /** A package → the contracts (declaration keys) it implements, directly or by a base class. */
+  private readonly implementedIn = new Map<string, Set<string>>();
   private readonly diagnostics: Array<M.Diagnostic> = [];
   private readonly typeSources: TypeSources;
   /** Packages that declare a contract or an implementation, outside the framework itself. */
@@ -141,8 +161,10 @@ class Analyzer {
           contracts: new Set(this.contracts.keys()),
           implementations: new Set(this.implementations.keys()),
           jobs: new Set(this.jobs.keys()),
+          bases: new Set(this.bases.keys()),
         },
       ),
+      ...checkTableSchemas(tableResult, this.schemaOwners()),
     );
 
     const services = [...this.services.values()]
@@ -168,6 +190,25 @@ class Analyzer {
       types: this.typeSources.all(),
       diagnostics: this.diagnostics,
     };
+  }
+
+  /** Each package → the ResourceAccess contracts it implements, for the schema rule. */
+  private schemaOwners(): Map<string, Array<SchemaOwner>> {
+    const owners = new Map<string, Array<SchemaOwner>>();
+    for (const [packageName, keys] of this.implementedIn) {
+      const services = [...keys]
+        .map((key) => this.contracts.get(key)?.service)
+        .filter((service) => service?.kind === "resource-access")
+        .map((service) => ({ className: service?.className ?? "", name: service?.name ?? "" }));
+      if (services.length > 0) owners.set(packageName, services);
+    }
+    return owners;
+  }
+
+  private implements(packageName: string, contractKey: string) {
+    const keys = this.implementedIn.get(packageName) ?? new Set<string>();
+    keys.add(contractKey);
+    this.implementedIn.set(packageName, keys);
   }
 
   private walk(node: Node, visit: (node: Node) => void) {
@@ -210,7 +251,10 @@ class Analyzer {
   // ---------------------------------------------------------------- contracts, jobs and tables
 
   private declarations(node: Node) {
-    if (is.isClassDeclaration(node)) this.contract(node);
+    if (is.isClassDeclaration(node)) {
+      this.contract(node);
+      this.base(node);
+    }
     if (is.isVariableDeclaration(node) && node.initializer) {
       const initializer = unwrap(node.initializer);
       const member = this.ifxCall(initializer);
@@ -269,6 +313,44 @@ class Analyzer {
         if (key) this.contracts.set(key, builder);
       }
     }
+  }
+
+  /** `abstract class XBase extends <Kind>.Base(contract)`: shared code for implementations. */
+  private base(node: Node) {
+    if (!is.isClassDeclaration(node) || !node.name) return;
+    const call = this.baseCall(node);
+    if (!call || !is.isCallExpression(call)) return;
+    const argument = call.arguments[0];
+    const contractKey = argument && this.workspace.resolve(unwrap(argument))?.keys[0];
+    const key = this.workspace.keyOf(node.name);
+    if (!contractKey || !key) return;
+    this.bases.set(key, contractKey);
+    this.implements(this.packageName(node), contractKey);
+    servicePackageOf(
+      this.servicePackages,
+      this.workspace,
+      node.getSourceFile().fileName,
+      "implementation",
+    );
+  }
+
+  /** The `<Kind>.Base(contract)` call a class extends, if it does. */
+  private baseCall(node: Node): Node | undefined {
+    const parent = this.extendsExpression(node);
+    if (!parent || !is.isCallExpression(parent)) return undefined;
+    const member = this.ifxCall(parent);
+    return member?.name === "Base" && serviceKinds[member.module] ? parent : undefined;
+  }
+
+  /** What a class declaration extends, unwrapped. */
+  private extendsExpression(node: Node): Node | undefined {
+    if (!is.isClassDeclaration(node)) return undefined;
+    for (const clause of node.heritageClauses ?? []) {
+      if (clause.token !== SyntaxKind.ExtendsKeyword) continue;
+      const type = clause.types[0];
+      return type ? unwrap(type.expression) : undefined;
+    }
+    return undefined;
   }
 
   private contractType(name: Node): { type?: string } {
@@ -393,15 +475,18 @@ class Analyzer {
     }
     const { service } = builder;
     const packageName = this.packageName(node);
+    if (contractKey) this.implements(packageName, contractKey);
     const operationNames = service.operations.map((operation) => operation.name);
 
     let scopes = new Map<string, Array<Node>>();
+    let context: ClassContext | undefined;
     let style: M.Implementation["style"] = member.name === "workflow" ? "workflow" : "layer";
-    if (member.name === "succeed") {
-      style = "succeed";
+    if (member.name === "succeed" || member.name === "layer") {
+      if (member.name === "succeed") style = "succeed";
       scopes = this.operationScopes(definition, operationNames);
-    } else if (member.name === "layer") {
-      scopes = this.operationScopes(definition, operationNames);
+      // A class instance, such as a subclass of a base class, when it covers more operations.
+      const fromClass = this.classScopes(definition, operationNames);
+      if (fromClass && fromClass.scopes.size >= scopes.size) ({ scopes, context } = fromClass);
     } else {
       const options = unwrap(definition);
       const make = is.isObjectLiteralExpression(options)
@@ -417,9 +502,14 @@ class Analyzer {
       }
     }
 
+    // Code in the classes an implementation extends is part of it, like a same-package helper.
+    const packages = new Set([
+      packageName,
+      ...(context?.chain ?? []).map((each) => this.packageName(each)),
+    ]);
     const operations = operationNames.map((operation) => {
       const code: Array<string> = [];
-      const steps = this.steps(scopes.get(operation) ?? [], packageName, code);
+      const steps = this.steps(scopes.get(operation) ?? [], packages, code, context);
       return { name: operation, steps, fingerprint: fingerprint(...code) };
     });
     if (scopes.size === 0 && operationNames.length > 0) {
@@ -430,7 +520,7 @@ class Analyzer {
       );
     }
     const dependencies = new Set<string>();
-    for (const step of this.steps([definition], packageName)) {
+    for (const step of this.steps([definition], new Set([packageName]))) {
       if ((step.type === "call" || step.type === "use") && step.service !== service.id) {
         dependencies.add(step.service);
       }
@@ -543,17 +633,148 @@ class Analyzer {
     return scopes;
   }
 
+  /**
+   * Where each operation is implemented when the layer builds a class instance: the members of the
+   * class constructed in `definition`, or of a class it extends, that match the contract's
+   * operations. The most derived member wins, as it does at run time.
+   */
+  private classScopes(
+    definition: Node,
+    operations: ReadonlyArray<string>,
+  ): { scopes: Map<string, Array<Node>>; context: ClassContext } | undefined {
+    const constructions: Array<Node> = [];
+    const search = (node: Node, depth: number) => {
+      const target = unwrap(node);
+      if (is.isIdentifier(target) && depth < 3) {
+        const declaration = this.workspace.resolve(target)?.declarations[0];
+        const resolved = declaration && this.workspace.nodeOf(declaration);
+        if (resolved && !is.isClassDeclaration(resolved)) search(resolved, depth + 1);
+        return;
+      }
+      if (is.isNewExpression(target)) constructions.push(target);
+      this.walk(target, (child) => {
+        if (is.isNewExpression(child)) constructions.push(child);
+      });
+    };
+    search(definition, 0);
+
+    let best: { scopes: Map<string, Array<Node>>; context: ClassContext } | undefined;
+    for (const construction of constructions) {
+      if (!is.isNewExpression(construction)) continue;
+      const chain = this.classChain(construction.expression);
+      if (chain.length === 0) continue;
+      const context: ClassContext = { chain, construction };
+      const scopes = new Map<string, Array<Node>>();
+      for (const operation of operations) {
+        const found = this.classMember(context, 0, operation);
+        if (found?.code) scopes.set(operation, [found.code]);
+      }
+      if (scopes.size > 0 && scopes.size >= (best?.scopes.size ?? 0)) best = { scopes, context };
+    }
+    return best;
+  }
+
+  /** The class `expression` names, then each class it extends, while they are workspace classes. */
+  private classChain(expression: Node): Array<Node> {
+    const chain: Array<Node> = [];
+    let current: Node | undefined = unwrap(expression);
+    while (current && is.isIdentifier(current) && chain.length < 10) {
+      const declaration = this.workspace.resolve(current)?.declarations[0];
+      const target = declaration && this.workspace.nodeOf(declaration);
+      if (!target || !is.isClassDeclaration(target) || chain.includes(target)) break;
+      chain.push(target);
+      current = this.extendsExpression(target);
+    }
+    return chain;
+  }
+
+  /**
+   * The member `name` of the context's classes, looking from `chain[from]` up: its code (a method's
+   * body, a property's initializer or a getter), or, for a constructor parameter property, the
+   * argument that sets it.
+   */
+  private classMember(
+    context: ClassContext,
+    from: number,
+    name: string,
+  ): { code?: Node; argument?: Node } | undefined {
+    for (const owner of context.chain.slice(from)) {
+      if (!is.isClassDeclaration(owner)) continue;
+      for (const member of owner.members) {
+        if (is.isConstructorDeclaration(member)) {
+          for (const parameter of member.parameters) {
+            if (parameter.name.getText() !== name || !parameter.modifiers?.length) continue;
+            const argument = this.constructorArgument(context, parameter);
+            return argument ? { argument } : {};
+          }
+          continue;
+        }
+        if (
+          !(
+            is.isMethodDeclaration(member) ||
+            is.isPropertyDeclaration(member) ||
+            is.isGetAccessorDeclaration(member)
+          ) ||
+          member.name.getText() !== name
+        ) {
+          continue;
+        }
+        const code = is.isPropertyDeclaration(member) ? member.initializer : member.body;
+        if (code) return { code };
+        // Abstract, or declared without a value here: look further up.
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * The expression a constructor parameter receives: an argument of the `new` expression, passed
+   * up through each `super(…)` call between the constructed class and the one declaring it.
+   */
+  private constructorArgument(context: ClassContext, parameter: Node): Node | undefined {
+    if (!is.isNewExpression(context.construction)) return undefined;
+    let args: ReadonlyArray<Node> = context.construction.arguments ?? [];
+    for (const owner of context.chain) {
+      if (!is.isClassDeclaration(owner)) continue;
+      const constructor = owner.members.find(
+        (member) => is.isConstructorDeclaration(member) && member.body,
+      );
+      if (!constructor || !is.isConstructorDeclaration(constructor) || !constructor.body) continue;
+      const parameters = [...constructor.parameters];
+      const index = parameters.indexOf(parameter as (typeof parameters)[number]);
+      if (index >= 0) return args[index];
+      let superCall: Node | undefined;
+      this.walk(constructor.body, (node) => {
+        if (!superCall && is.isCallExpression(node) && is.isSuperExpression(node.expression)) {
+          superCall = node;
+        }
+      });
+      if (!superCall || !is.isCallExpression(superCall)) return undefined;
+      const keys = parameters.map((each) => this.workspace.keyOf(each.name));
+      const outer = args;
+      args = superCall.arguments.map((argument) => {
+        const value = unwrap(argument);
+        const key = is.isIdentifier(value) ? this.workspace.resolve(value)?.keys[0] : undefined;
+        const at = key ? keys.indexOf(key) : -1;
+        return at >= 0 ? (outer[at] ?? argument) : argument;
+      });
+    }
+    return undefined;
+  }
+
   // --------------------------------------------------------------------------- call steps
 
   /**
    * What the code in `scopes` does, in source order: operations it calls, jobs it queues and
-   * tables it touches. Follows helpers declared in the same package. When `code` is given, the
-   * text of each scope and helper followed is added to it, for a fingerprint.
+   * tables it touches. Follows helpers declared in `packages`. When `code` is given, the text of
+   * each scope and helper followed is added to it, for a fingerprint. With a class `context`,
+   * `this.x` and `super.x` follow the member they mean.
    */
   private steps(
     scopes: ReadonlyArray<Node>,
-    packageName: string,
+    packages: ReadonlySet<string>,
     code?: Array<string>,
+    context?: ClassContext,
   ): Array<M.Step> {
     const steps: Array<M.Step> = [];
     const seen = new Set<string>();
@@ -580,8 +801,11 @@ class Analyzer {
           if (name) current = name;
         }
       }
+      if (context && is.isPropertyAccessExpression(node)) {
+        this.memberStep(node, context, current, visited, follow);
+      }
       if (is.isIdentifier(node))
-        this.identifierStep(node, current, packageName, push, visited, follow);
+        this.identifierStep(node, current, packages, push, visited, follow);
       node.forEachChild((child) => visit(child, current));
       return undefined;
     };
@@ -599,10 +823,39 @@ class Analyzer {
     return steps.filter((step) => step.type !== "use" || !called.has(step.service));
   }
 
+  /** `this.x` or `super.x` in a class-based implementation: follows the member it means. */
+  private memberStep(
+    node: Node,
+    context: ClassContext,
+    label: string | undefined,
+    visited: Set<string>,
+    visit: (node: Node, label: string | undefined) => undefined,
+  ) {
+    if (!is.isPropertyAccessExpression(node)) return;
+    const target = unwrap(node.expression);
+    const isThis = is.isThisExpression(target);
+    if (!isThis && !is.isSuperExpression(target)) return;
+    let from = 0;
+    if (!isThis) {
+      // `super.x`: the class above the one this code is in.
+      let owner: Node | undefined = node.parent;
+      while (owner && !is.isClassDeclaration(owner)) owner = owner.parent;
+      from = owner ? context.chain.indexOf(owner) + 1 : 0;
+      if (from === 0) return;
+    }
+    const name = node.name.getText();
+    const key = `member ${from} ${name}`;
+    if (visited.has(key)) return;
+    visited.add(key);
+    const found = this.classMember(context, from, name);
+    const next = found?.code ?? found?.argument;
+    if (next) visit(next, label);
+  }
+
   private identifierStep(
     node: Node,
     label: string | undefined,
-    packageName: string,
+    packages: ReadonlySet<string>,
     push: (step: M.Step) => void,
     visited: Set<string>,
     visit: (node: Node, label: string | undefined) => undefined,
@@ -643,7 +896,7 @@ class Analyzer {
 
     const declaration = resolved.declarations[0];
     if (!declaration || !this.workspace.isWorkspaceFile(declaration.path)) return;
-    if (this.workspace.packageOf(declaration.path)?.name !== packageName) return;
+    if (!packages.has(this.workspace.packageOf(declaration.path)?.name ?? "")) return;
     const key = resolved.keys[0];
     if (!key || visited.has(key)) return;
     visited.add(key);
@@ -711,7 +964,7 @@ class Analyzer {
       const files = this.workspace.files.filter(
         (file) => this.workspace.packageOf(file.fileName)?.name === name,
       );
-      const calls = this.steps(files, name).filter(
+      const calls = this.steps(files, new Set([name])).filter(
         (step) => step.type === "call" || step.type === "enqueue",
       );
       const bindings = new Set<string>();
@@ -749,7 +1002,7 @@ class Analyzer {
       this.diagnose("warning", "Job.worker: could not resolve the job it runs", node);
       return { kind: "job-worker", ...this.workspace.locate(node) };
     }
-    if (handler) entry.handler = { client, steps: this.steps([handler], client) };
+    if (handler) entry.handler = { client, steps: this.steps([handler], new Set([client])) };
     return { kind: "job-worker", job: entry.job.id, ...this.workspace.locate(node) };
   }
 }

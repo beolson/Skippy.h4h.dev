@@ -10,6 +10,7 @@ export { RuntimeLayer } from "./runtime";
 export type {
   AllowedDependencies,
   AnyContract,
+  BaseClass,
   Branded,
   CallerKind,
   CheckDependencies,

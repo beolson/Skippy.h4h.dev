@@ -4,6 +4,8 @@ packages:
   - 40_Ifx/*
   # A sample system that system-map's integration test analyzes. It is never run.
   - 40_Ifx/system-map/test/__fixtures__/sample/*
+  # Base classes shared by implementations, for system-map's test. Also never run.
+  - 40_Ifx/system-map/test/__fixtures__/bases/*
   - 50_Infrastructure/apphost
   - 60_UAT
 
@@ -50,6 +52,8 @@ catalog:
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
   effect: ^4.2.1
+  # Edge routing for system-map's diagrams. LGPL-2.1: its WASM is loaded at runtime, unmodified.
+  libavoid-js: ^0.5.0
   lucide-react: ^1.89.0
   nanoid: ^6.0.2
   # Nitro 3 publishes only release candidates.

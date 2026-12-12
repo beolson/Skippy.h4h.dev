@@ -3,7 +3,7 @@
  * the UI reads it from `/api/map`. Paths are relative to `root`, with forward slashes.
  */
 
-export const schemaVersion = 4;
+export const schemaVersion = 5;
 
 /**
  * A short hash of an item's code, whitespace aside. Comparing two versions of the map, an item
@@ -165,6 +165,11 @@ export interface Table extends Location {
   /** The variable that holds it. */
   readonly variable: string;
   readonly dialect: "pg" | "mysql" | "sqlite";
+  /**
+   * The database schema it is in: from `pgSchema("…").table(…)`, or `public` for a plain
+   * `pgTable`. Empty for dialects without schemas.
+   */
+  readonly schema: string;
   readonly package: string;
   readonly columns: ReadonlyArray<Column>;
   readonly fingerprint: Fingerprint;

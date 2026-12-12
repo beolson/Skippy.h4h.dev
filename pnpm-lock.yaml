@@ -294,6 +294,9 @@ catalogs:
     effect:
       specifier: ^4.2.1
       version: 4.2.1
+    libavoid-js:
+      specifier: ^0.5.0
+      version: 0.5.0
     lucide-react:
       specifier: ^1.89.0
       version: 1.89.0
@@ -752,6 +755,9 @@ importers:
       '@xyflow/react':
         specifier: 'catalog:'
         version: 13.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      libavoid-js:
+        specifier: 'catalog:'
+        version: 0.5.0
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -780,6 +786,138 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
+
+  40_Ifx/system-map/test/__fixtures__/bases/database-utility-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/feed-access-atom:
+    dependencies:
+      '@bases/database-utility-contract':
+        specifier: workspace:*
+        version: link:../database-utility-contract
+      '@bases/feed-access-base':
+        specifier: workspace:*
+        version: link:../feed-access-base
+      '@bases/feed-access-contract':
+        specifier: workspace:*
+        version: link:../feed-access-contract
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/feed-access-base:
+    dependencies:
+      '@bases/feed-access-contract':
+        specifier: workspace:*
+        version: link:../feed-access-contract
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/feed-access-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/feed-access-rss:
+    dependencies:
+      '@bases/database-utility-contract':
+        specifier: workspace:*
+        version: link:../database-utility-contract
+      '@bases/feed-access-base':
+        specifier: workspace:*
+        version: link:../feed-access-base
+      '@bases/feed-access-contract':
+        specifier: workspace:*
+        version: link:../feed-access-contract
+      '@bases/http-utility-contract':
+        specifier: workspace:*
+        version: link:../http-utility-contract
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@opentelemetry/api@1.9.1)(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  40_Ifx/system-map/test/__fixtures__/bases/http-utility-contract:
+    dependencies:
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../../../../../service-ifx
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   40_Ifx/system-map/test/__fixtures__/sample/database-utility-contract:
     dependencies:
@@ -3351,6 +3489,9 @@ packages:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
 
+  libavoid-js@0.5.0:
+    resolution: {integrity: sha512-YCVSiaL8N05nIadQvjlDuS3l0yHX5DoCk4PZTATd4J4J2GbGfmvKTghdHE4qtNKmnDpB6vr9Z0EYCmK9uI2yfg==}
+
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
@@ -5844,6 +5985,8 @@ snapshots:
   kleur@3.0.3: {}
 
   kleur@4.1.5: {}
+
+  libavoid-js@0.5.0: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true

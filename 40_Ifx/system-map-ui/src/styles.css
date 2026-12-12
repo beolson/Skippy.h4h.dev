@@ -749,3 +749,64 @@ button.link.strong {
 .panel .was code {
   text-decoration: line-through;
 }
+
+/* A schema drawn around its tables, in the whole-database view. */
+.schema-frame {
+  width: 100%;
+  height: 100%;
+  border: 2px solid #2b8ea3;
+  border-radius: 10px;
+  background: rgb(179 240 250 / 18%);
+  cursor: pointer;
+}
+.frame-head {
+  position: relative;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgb(43 142 163 / 35%);
+  background: linear-gradient(135deg, rgb(179 240 250 / 70%), rgb(71 205 232 / 45%));
+  border-radius: 8px 8px 0 0;
+}
+.frame-head .title {
+  font-weight: 700;
+  font-size: 15px;
+}
+.frame-head .owner {
+  display: block;
+  font-size: 11px;
+  color: #285c68;
+}
+.schema-frame.selected {
+  outline: 3px solid #2457c5;
+  outline-offset: 2px;
+}
+.schema-frame.change-added {
+  border-color: #1f9d55;
+}
+.schema-frame.change-added.proposed {
+  border-style: dashed;
+}
+.schema-frame.change-changed {
+  border-color: #e08a00;
+}
+.schema-frame.change-removed {
+  border: 2px dashed #d64545;
+  opacity: 0.6;
+}
+.schema-node {
+  min-width: 240px;
+  cursor: pointer;
+}
+.table-node.schema-node li {
+  grid-template-columns: 1fr;
+}
+
+/* A foreign key at the selected table. */
+.react-flow__edge-path.lit {
+  stroke: #2457c5;
+  stroke-width: 2.4;
+}
+.edge-label.lit {
+  border-color: #2457c5;
+  color: #2457c5;
+  font-weight: 600;
+}
