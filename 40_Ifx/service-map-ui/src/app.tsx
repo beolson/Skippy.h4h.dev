@@ -12,18 +12,21 @@ import {
   type ChainLine,
   choices,
   type Graph,
+  type Highlight,
   overview,
   spaced,
   stereotype,
   useCase,
+  type ViewOptions,
 } from "./graph";
 import { layout } from "./layout";
 import { type BoxNode, type CallEdge, edgeTypes, nodeTypes, type TableNode } from "./nodes";
 
-type View =
-  | { readonly tab: "services" }
-  | { readonly tab: "use-case"; readonly manager: string; readonly operation: string }
-  | { readonly tab: "schema" };
+type Tab = "services" | "schema";
+interface UseCase {
+  readonly manager: string;
+  readonly operation: string;
+}
 
 const arrow = (queued: boolean) => ({
   type: MarkerType.ArrowClosed,
@@ -32,21 +35,40 @@ const arrow = (queued: boolean) => ({
   color: queued ? "#8a8a8a" : "#111",
 });
 
-/** Turns a graph into positioned React Flow nodes and edges. */
+/**
+ * Positions the diagram's boxes and edges. A use case only changes emphasis and labels, never
+ * positions, so the diagram stays put while you move between use cases.
+ */
 const toFlow = (
   graph: Graph,
+  highlight: Highlight | undefined,
   selected: string | undefined,
 ): { nodes: Array<BoxNode>; edges: Array<CallEdge> } => {
   const { positions, sides } = layout(graph);
+  const shownIds = new Set(graph.nodes.map((node) => node.id));
+  const edges = [
+    ...graph.edges,
+    // A chain can use an edge the overview merges differently; draw it anyway.
+    ...(highlight?.extraEdges.filter(
+      (edge) =>
+        !graph.edges.some((each) => each.id === edge.id) &&
+        shownIds.has(edge.source) &&
+        shownIds.has(edge.target),
+    ) ?? []),
+  ];
+
+  // Without a use case, a selected box lights up with its neighbors.
   const near = new Set<string>();
-  if (selected) {
+  if (!highlight && selected) {
     near.add(selected);
-    for (const edge of graph.edges) {
+    for (const edge of edges) {
       if (edge.source === selected) near.add(edge.target);
       if (edge.target === selected) near.add(edge.source);
     }
   }
-  const dim = (id: string) => selected !== undefined && !near.has(id);
+  const nodeDimmed = (id: string) =>
+    highlight ? !highlight.nodes.has(id) : selected !== undefined && !near.has(id);
+
   return {
     nodes: graph.nodes.map((node) => ({
       id: node.id,
@@ -55,13 +77,16 @@ const toFlow = (
       data: {
         kind: node.kind,
         title: node.title,
-        dimmed: dim(node.id),
+        dimmed: nodeDimmed(node.id),
         selected: node.id === selected,
       },
     })),
-    edges: graph.edges.map((edge) => {
+    edges: edges.map((edge) => {
       const side = sides.get(edge.id);
-      const dimmed = selected !== undefined && edge.source !== selected && edge.target !== selected;
+      const chainLabels = highlight?.edges.get(edge.id);
+      const dimmed = highlight
+        ? chainLabels === undefined
+        : selected !== undefined && edge.source !== selected && edge.target !== selected;
       return {
         id: edge.id,
         type: "call",
@@ -70,7 +95,14 @@ const toFlow = (
         sourceHandle: `s-${side?.source ?? "bottom"}`,
         targetHandle: `t-${side?.target ?? "top"}`,
         markerEnd: arrow(edge.queued),
-        data: { queued: edge.queued, labels: edge.labels, dimmed, around: side?.around ?? false },
+        zIndex: chainLabels ? 1 : 0,
+        data: {
+          queued: edge.queued,
+          // In a use case, its numbered calls replace the overview's labels.
+          labels: highlight ? (chainLabels ?? []) : edge.labels,
+          dimmed,
+          around: side?.around ?? false,
+        },
       };
     }),
   };
@@ -120,9 +152,12 @@ export const App = () => {
   const [map, setMap] = useState<ServiceMap>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
-  const [view, setView] = useState<View>({ tab: "services" });
+  const [tab, setTab] = useState<Tab>("services");
   const [selected, setSelected] = useState<string>();
+  const [current, setCurrent] = useState<UseCase>();
   const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
+  const [showUtilities, setShowUtilities] = useState(true);
+  const [hiddenManagers, setHiddenManagers] = useState<ReadonlySet<string>>(new Set());
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
   const load = useCallback(async (refresh: boolean) => {
@@ -150,26 +185,31 @@ export const App = () => {
     try {
       setMap(JSON.parse(await file.text()) as ServiceMap);
       setError(undefined);
-      setView({ tab: "services" });
+      setTab("services");
       setSelected(undefined);
+      setCurrent(undefined);
     } catch {
       setError(`${file.name} is not a service map.`);
     }
   };
 
-  const chain = useMemo(
+  const options = useMemo<ViewOptions>(
+    () => ({ showUtilities, hiddenManagers }),
+    [showUtilities, hiddenManagers],
+  );
+  const graph = useMemo(() => (map ? overview(map, options) : undefined), [map, options]);
+  const highlight = useMemo(
     () =>
-      map && view.tab === "use-case"
-        ? useCase(map, view.manager, view.operation, chosen)
+      map && current
+        ? useCase(map, current.manager, current.operation, chosen, options)
         : undefined,
-    [map, view, chosen],
+    [map, current, chosen, options],
   );
   const flow = useMemo(() => {
-    if (!map) return { nodes: [], edges: [] };
-    if (view.tab === "schema") return tableFlow(map.schema.tables);
-    if (chain) return toFlow(chain.graph, selected);
-    return toFlow(overview(map), selected);
-  }, [map, view, chain, selected]);
+    if (!map || !graph) return { nodes: [], edges: [] };
+    if (tab === "schema") return tableFlow(map.schema.tables);
+    return toFlow(graph, highlight, selected);
+  }, [map, graph, tab, highlight, selected]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<BoxNode | TableNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<CallEdge>([]);
@@ -179,14 +219,23 @@ export const App = () => {
   }, [flow, setNodes, setEdges]);
 
   const openUseCase = (manager: string, operation: string) => {
-    setView({ tab: "use-case", manager, operation });
-    setSelected(undefined);
+    setCurrent({ manager, operation });
     setChosen(new Map());
+    setSelected(undefined);
+  };
+  const toggleManager = (id: string) => {
+    const next = new Set(hiddenManagers);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setHiddenManagers(next);
+    if (current?.manager === id) setCurrent(undefined);
+    if (selected === id) setSelected(undefined);
   };
 
-  const manager =
-    view.tab === "use-case" ? map?.services.find((each) => each.id === view.manager) : undefined;
-  const flowKey = view.tab === "use-case" ? `${view.manager}#${view.operation}` : view.tab;
+  const managers = map?.services.filter((service) => service.kind === "manager") ?? [];
+  const currentManager = current ? managers.find((each) => each.id === current.manager) : undefined;
+  // Re-fit when the set of boxes changes, but not for a use case or a selection.
+  const flowKey = `${tab}|${showUtilities}|${[...hiddenManagers].sort().join(",")}`;
 
   return (
     <div className="app">
@@ -195,18 +244,15 @@ export const App = () => {
         <nav>
           <button
             type="button"
-            className={view.tab !== "schema" ? "active" : ""}
-            onClick={() => {
-              setView({ tab: "services" });
-              setSelected(undefined);
-            }}
+            className={tab === "services" ? "active" : ""}
+            onClick={() => setTab("services")}
           >
             Services
           </button>
           <button
             type="button"
-            className={view.tab === "schema" ? "active" : ""}
-            onClick={() => setView({ tab: "schema" })}
+            className={tab === "schema" ? "active" : ""}
+            onClick={() => setTab("schema")}
           >
             Schema
           </button>
@@ -238,22 +284,15 @@ export const App = () => {
         </label>
       </header>
 
-      {view.tab === "use-case" && manager && (
+      {tab === "services" && current && currentManager && (
         <div className="breadcrumb">
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              setView({ tab: "services" });
-              setSelected(manager.id);
-            }}
-          >
-            All services
+          <span className="muted">Use case</span>
+          <span>{spaced(currentManager.className)}</span>
+          <span>›</span>
+          <strong>{current.operation}</strong>
+          <button type="button" className="link" onClick={() => setCurrent(undefined)}>
+            Clear
           </button>
-          <span>›</span>
-          <span>{spaced(manager.className)}</span>
-          <span>›</span>
-          <strong>{view.operation}</strong>
         </div>
       )}
 
@@ -284,13 +323,36 @@ export const App = () => {
         </section>
         <aside>
           {map && showDiagnostics && <Diagnostics map={map} />}
-          {map && chain && manager && view.tab === "use-case" && (
+          {map && tab === "services" && (
+            <div className="panel">
+              <h2>View</h2>
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={showUtilities}
+                  onChange={(event) => setShowUtilities(event.target.checked)}
+                />
+                Show utilities
+              </label>
+              <h3>Managers</h3>
+              {managers.map((service) => (
+                <label key={service.id} className="toggle">
+                  <input
+                    type="checkbox"
+                    checked={!hiddenManagers.has(service.id)}
+                    onChange={() => toggleManager(service.id)}
+                  />
+                  {spaced(service.className)}
+                </label>
+              ))}
+            </div>
+          )}
+          {map && tab === "services" && highlight && current && currentManager && (
             <UseCasePanel
               map={map}
-              manager={manager}
-              operation={view.operation}
-              lines={chain.lines}
-              graph={chain.graph}
+              manager={currentManager}
+              operation={current.operation}
+              highlight={highlight}
               chosen={chosen}
               onChoose={(service, implementation) => {
                 const next = new Map(chosen);
@@ -298,28 +360,30 @@ export const App = () => {
                 else next.delete(service);
                 setChosen(next);
               }}
+              onClear={() => setCurrent(undefined)}
             />
           )}
-          {map && selected && view.tab !== "schema" && (
+          {map && selected && tab === "services" && (
             <Details map={map} id={selected} onUseCase={openUseCase} />
           )}
-          {map && !selected && view.tab === "services" && (
+          {map && !selected && !current && tab === "services" && (
             <div className="panel">
               <h2>Use cases</h2>
               <p className="muted">
-                Click a manager, or pick one of its operations here, to see its call chain.
+                Pick a manager's operation to highlight its call chain on the diagram, or click a
+                box for its details.
               </p>
-              {map.services
-                .filter((service) => service.kind === "manager")
+              {managers
+                .filter((service) => !hiddenManagers.has(service.id))
                 .map((service) => (
                   <div key={service.id} className="group">
                     <h3>{spaced(service.className)}</h3>
-                    <OperationButtons service={service} onUseCase={openUseCase} />
+                    <OperationButtons service={service} current={current} onUseCase={openUseCase} />
                   </div>
                 ))}
             </div>
           )}
-          {map && view.tab === "schema" && (
+          {map && tab === "schema" && (
             <div className="panel">
               <h2>Schema</h2>
               <p className="muted">
@@ -336,9 +400,11 @@ export const App = () => {
 
 const OperationButtons = ({
   service,
+  current,
   onUseCase,
 }: {
   service: Service;
+  current?: UseCase | undefined;
   onUseCase: (manager: string, operation: string) => void;
 }) => (
   <div className="operations">
@@ -346,6 +412,9 @@ const OperationButtons = ({
       <button
         key={operation.name}
         type="button"
+        className={
+          current?.manager === service.id && current.operation === operation.name ? "active" : ""
+        }
         onClick={() => onUseCase(service.id, operation.name)}
         title={operation.signature}
       >
@@ -376,27 +445,33 @@ const UseCasePanel = ({
   map,
   manager,
   operation,
-  lines,
-  graph,
+  highlight,
   chosen,
   onChoose,
+  onClear,
 }: {
   map: ServiceMap;
   manager: Service;
   operation: string;
-  lines: ReadonlyArray<ChainLine>;
-  graph: Graph;
+  highlight: Highlight;
   chosen: ReadonlyMap<string, string>;
   onChoose: (service: string, implementation: string | undefined) => void;
+  onClear: () => void;
 }) => {
   const signature = manager.operations.find((each) => each.name === operation)?.signature;
+  const lines: ReadonlyArray<ChainLine> = highlight.lines;
   return (
     <div className="panel">
-      <h2>
-        {spaced(manager.className)}: {operation}
-      </h2>
+      <div className="panel-title">
+        <h2>
+          {spaced(manager.className)}: {operation}
+        </h2>
+        <button type="button" onClick={onClear}>
+          Clear
+        </button>
+      </div>
       {signature && <code className="signature">{signature}</code>}
-      {choices(map, graph).map((choice) => (
+      {choices(map, highlight.nodes).map((choice) => (
         <label key={choice.id} className="choice">
           {choice.className}
           <select

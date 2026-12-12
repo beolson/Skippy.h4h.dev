@@ -681,6 +681,9 @@ importers:
       '@h4hkit/skippy-message-access-contract':
         specifier: workspace:*
         version: link:../30-skippy-message-access-contract
+      '@h4hkit/skippy-punctuation-engine-contract':
+        specifier: workspace:*
+        version: link:../20-skippy-punctuation-engine-contract
       '@h4hkit/skippy-welcome-manager-contract':
         specifier: workspace:*
         version: link:../10-skippy-welcome-manager-contract
@@ -722,9 +725,6 @@ importers:
       '@h4hkit/skippy-formatting-engine-contract':
         specifier: workspace:*
         version: link:../20-skippy-formatting-engine-contract
-      '@h4hkit/skippy-punctuation-engine-contract':
-        specifier: workspace:*
-        version: link:../20-skippy-punctuation-engine-contract
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -950,6 +950,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))
+      '@h4hkit/service-ifx':
+        specifier: workspace:*
+        version: link:../service-ifx
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

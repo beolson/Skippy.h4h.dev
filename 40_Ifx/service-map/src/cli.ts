@@ -34,7 +34,7 @@ const summary = (map: ServiceMap) => {
 const reportDiagnostics = (map: ServiceMap) =>
   Effect.forEach(map.diagnostics, (each) =>
     Console.warn(
-      `${each.level}: ${each.message}${each.file ? ` (${each.file}:${each.line})` : ""}`,
+      `${each.rule ?? each.level}: ${each.message}${each.file ? ` (${each.file}:${each.line})` : ""}`,
     ),
   );
 
@@ -56,6 +56,22 @@ const json = Command.make(
       yield* Console.log(`Wrote ${out}: ${summary(map)}.`);
     }),
 ).pipe(Command.withDescription("Write the service map as JSON."));
+
+class RulesBroken extends Error {}
+
+const check = Command.make("check", { root, ifx }, ({ root, ifx }) =>
+  Effect.gen(function* () {
+    const map = yield* run(root, ifx);
+    yield* reportDiagnostics(map);
+    const broken = map.diagnostics.filter((each) => each.rule !== undefined);
+    if (broken.length > 0) {
+      return yield* Effect.fail(new RulesBroken(`${broken.length} rule violation(s).`));
+    }
+    yield* Console.log(`No rule violations: ${summary(map)}.`);
+  }),
+).pipe(
+  Command.withDescription("Check the service packages against the rules; fails on any violation."),
+);
 
 const openBrowser = (url: string) => {
   const command =
@@ -109,7 +125,7 @@ const serviceMap = Command.make("service-map").pipe(
   Command.withDescription(
     "Map a service-ifx workspace: its services, call chains and database schema.",
   ),
-  Command.withSubcommands([json, serve]),
+  Command.withSubcommands([check, json, serve]),
 );
 
 NodeRuntime.runMain(

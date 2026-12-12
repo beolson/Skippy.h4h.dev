@@ -15,7 +15,8 @@ const Postgres = PgClient.layerConfig({ url: Config.Redacted("DB_URI") });
 
 /** The implementations this app chooses for each contract the managers need. */
 const Implementations = Layer.mergeAll(
-  FormattingEngineLive.pipe(Layer.provide(PunctuationEngineLive)),
+  FormattingEngineLive,
+  PunctuationEngineLive,
   IdUtilityNanoid,
   MessageAccessPostgres.pipe(Layer.provide(DatabaseUtility.layer)),
   Job.client(DeliveryJob).pipe(Layer.provide(QueueUtilityPostgres)),

@@ -26,7 +26,7 @@ Calls go **down** the layers, never up. Sideways calls are allowed only where th
 | ------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | **Client**         | Who uses the system and how: web pages, server functions, job workers, a CLI         | Managers only                                                                |
 | **Manager**        | The sequence of a use case: the order and timing of its steps                        | Engines, ResourceAccess, utilities; another manager **only by a queued job** |
-| **Engine**         | How a business activity is carried out: rules, calculations, algorithms              | Engines, utilities                                                           |
+| **Engine**         | How a business activity is carried out: rules, calculations, algorithms              | Utilities                                                                    |
 | **ResourceAccess** | How a resource is reached: where data is kept, which backend, the resource's own API | Utilities                                                                    |
 | **Utility**        | A cross-cutting capability any layer may need: ids, queues, a 3rd-party library      | Services that aren't ours, never managers, engines or ResourceAccess         |
 
@@ -52,9 +52,9 @@ A manager encapsulates the **sequence** of a family of use cases: which steps ha
 An engine encapsulates **how** a business activity is done: a rule set, a calculation, an algorithm. When the business changes _how we do something_, the change belongs in an engine. An engine is often what a manager splits out once it grows too complex.
 
 - Engines are reused by several managers or use cases.
-- An engine may call other engines and utilities.
+- An engine may call utilities, and **never another engine**. When a use case needs two engines, the manager calls both: sequencing them is the manager's job.
 - An engine **never touches a resource**: it gets the data it needs from its caller.
-- Examples: `FormattingEngine` (turning a name into a greeting), which calls `PunctuationEngine` (how a sentence ends).
+- Examples: `FormattingEngine` (turning a name into a greeting) and `PunctuationEngine` (how a sentence ends). `WelcomeManager` calls one, then the other.
 
 ### ResourceAccess
 
@@ -242,10 +242,19 @@ Before the apps start, `20_Apps/skippy-cli` runs `skippy startup`. The command i
 
 ### The sample, end to end
 
-1. `web`'s home page calls `WelcomeManager.welcome("world")`. The manager builds the text with `FormattingEngine`, which calls `PunctuationEngine` (engine → engine). It gets an id from `IdUtility` (which wraps `nanoid`) and stores the message through `MessageAccess`.
+1. `web`'s home page calls `WelcomeManager.welcome("world")`. The manager builds the text with `FormattingEngine`, then ends it with `PunctuationEngine`. It gets an id from `IdUtility` (which wraps `nanoid`) and stores the message through `MessageAccess`.
 2. **Welcome slowly** calls `WelcomeManager.welcomeLater`. That stores a pending message and queues `DeliveryJob`.
 3. `worker` takes the job and calls `DeliveryManager.deliver`. That is a durable workflow: it waits 5 seconds, then marks the message delivered.
 4. The page polls `WelcomeManager.recent()` until the welcome shows as delivered.
+
+## What a service package exports
+
+A service package exports its service and nothing else. From its entry (`"."`, the only path in `exports`):
+
+- a **contract package** exports the contract class, and the data and errors in its signatures: interfaces, type aliases, `Schema` classes and values (including `Schema.TaggedError`s) and `Job.make` jobs. It may add `"./testing"` for a conformance suite every implementation runs;
+- an **implementation package** exports its implementations (`WelcomeManagerLive`, `MessageAccessPostgres`) and the types they need.
+
+No helper functions, constants or tables. Logic another package needs is a service of its own (an engine for a business rule, a utility for a technical one), so it shows up in the call chains and obeys the layer rules. Something only tests need stays inside the package. A file a tool reads by path, such as the Drizzle schema `drizzle-kit` loads, may export what the tool needs, as long as the package entry doesn't re-export it.
 
 ## What the compiler checks, and what review checks
 
@@ -258,7 +267,9 @@ The compiler (through `40_Ifx/service-ifx`) rejects:
 - a contract method that requires a service, which would hide a dependency from those checks;
 - a service name that breaks naming rules 1, 2 or 4, with errors such as `"\"greeting-manager\": only engines may use a gerund as the prefix"`. The gerund check flags any prefix ending in "-ing".
 
-Code review covers what the compiler can't judge:
+`service-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service**. See [what a service package exports](#what-a-service-package-exports).
+
+Code review covers what neither can judge:
 
 - whether code is in the right layer for the volatility it encapsulates;
 - naming rules 3 and 5, and whether a class name matches its key;

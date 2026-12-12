@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import type * as M from "../model";
 import { schemaVersion } from "../model";
 import { type PendingReference, parseTable } from "./drizzle";
+import { checkServicePackages, type ServicePackage, servicePackageOf } from "./rules";
 import { is, type Node, Workspace } from "./ts";
 
 export interface AnalyzeOptions {
@@ -114,6 +115,8 @@ class Analyzer {
   /** An implementation variable's declaration key → its name. */
   private readonly implementations = new Map<string, string>();
   private readonly diagnostics: Array<M.Diagnostic> = [];
+  /** Packages that declare a contract or an implementation, outside the framework itself. */
+  private readonly servicePackages = new Map<string, ServicePackage>();
 
   constructor(
     private readonly workspace: Workspace,
@@ -125,6 +128,17 @@ class Analyzer {
     const tableResult = this.resolveForeignKeys();
     for (const file of this.workspace.files) this.walk(file, (node) => this.implementation(node));
     const clients = this.clients();
+    this.diagnostics.push(
+      ...checkServicePackages(
+        this.workspace,
+        [...this.servicePackages.values()].filter((each) => each.name !== this.ifx),
+        {
+          contracts: new Set(this.contracts.keys()),
+          implementations: new Set(this.implementations.keys()),
+          jobs: new Set(this.jobs.keys()),
+        },
+      ),
+    );
 
     const services = [...this.services.values()]
       .map(({ service, implementations }) => ({
@@ -237,6 +251,12 @@ class Analyzer {
         };
         const builder: ServiceBuilder = { service, implementations: [] };
         this.services.set(id, builder);
+        servicePackageOf(
+          this.servicePackages,
+          this.workspace,
+          node.getSourceFile().fileName,
+          "contract",
+        );
         const key = this.workspace.keyOf(node.name);
         if (key) this.contracts.set(key, builder);
       }
@@ -388,6 +408,12 @@ class Analyzer {
       }
     }
 
+    servicePackageOf(
+      this.servicePackages,
+      this.workspace,
+      node.getSourceFile().fileName,
+      "implementation",
+    );
     const implementationKey = this.implementationKey(node);
     if (implementationKey) this.implementations.set(implementationKey, name);
     builder.implementations.push({

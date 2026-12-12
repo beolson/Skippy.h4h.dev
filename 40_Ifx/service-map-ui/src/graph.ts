@@ -25,6 +25,17 @@ export interface Graph {
   readonly edges: ReadonlyArray<GraphEdge>;
 }
 
+/** What the diagram leaves out. */
+export interface ViewOptions {
+  /**
+   * Hidden utilities take their calls with them; a queued call between managers is then drawn
+   * straight from one manager to the other.
+   */
+  readonly showUtilities: boolean;
+  /** Managers to leave out, by contract id, with the clients that call only them. */
+  readonly hiddenManagers: ReadonlySet<string>;
+}
+
 /** A numbered line of a use case's call chain, for the side panel. */
 export interface ChainLine {
   readonly number: string;
@@ -33,6 +44,15 @@ export interface ChainLine {
   readonly detail?: string;
   readonly file: string;
   readonly line: number;
+}
+
+/** A use case drawn over the diagram: the boxes it involves and the numbered calls on each edge. */
+export interface Highlight {
+  readonly nodes: ReadonlySet<string>;
+  readonly edges: ReadonlyMap<string, ReadonlyArray<string>>;
+  /** Edges the chain needs that the diagram does not have yet. */
+  readonly extraEdges: ReadonlyArray<GraphEdge>;
+  readonly lines: ReadonlyArray<ChainLine>;
 }
 
 export const stereotype: Record<BoxKind, string> = {
@@ -50,8 +70,12 @@ export const spaced = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, "$1 $
 const capitalized = (name: string) =>
   name.replace(/[_-]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
+export const edgeId = (source: string, target: string, queued: boolean) =>
+  `${source}→${target}${queued ? " queued" : ""}`;
+
 const queueNodeId = "queue";
 
+/** Builds nodes and edges, leaving out what the view options hide. */
 class GraphBuilder {
   private readonly nodes = new Map<string, GraphNode>();
   private readonly edges = new Map<
@@ -59,10 +83,14 @@ class GraphBuilder {
     { source: string; target: string; queued: boolean; labels: Array<string> }
   >();
 
-  constructor(private readonly map: ServiceMap) {}
+  constructor(
+    private readonly map: ServiceMap,
+    private readonly options: ViewOptions,
+  ) {}
 
-  /** The utility that carries jobs: `queue-utility` when the map has one. */
-  queueId(): string {
+  /** The utility that carries jobs, or undefined when utilities are hidden. */
+  queueId(): string | undefined {
+    if (!this.options.showUtilities) return undefined;
     const queue = this.map.services.find((service) => service.name === "queue-utility");
     const id = queue?.id ?? queueNodeId;
     if (!this.nodes.has(id)) {
@@ -76,13 +104,16 @@ class GraphBuilder {
     return id;
   }
 
-  service(id: string): string {
+  service(id: string): string | undefined {
+    const service = this.map.services.find((each) => each.id === id);
+    if (service?.name === "queue-utility") return this.queueId();
+    const kind = service?.kind ?? "utility";
+    if (kind === "utility" && !this.options.showUtilities) return undefined;
+    if (kind === "manager" && this.options.hiddenManagers.has(id)) return undefined;
     if (!this.nodes.has(id)) {
-      const service = this.map.services.find((each) => each.id === id);
-      if (service?.name === "queue-utility") return this.queueId();
       this.nodes.set(id, {
         id,
-        kind: service?.kind ?? "utility",
+        kind,
         title: service ? spaced(service.className) : (id.split("/").pop() ?? id),
       });
     }
@@ -109,16 +140,16 @@ class GraphBuilder {
     return id;
   }
 
-  edge(source: string, target: string, queued: boolean, label?: string) {
-    if (source === target) return;
-    const key = `${source}→${target}${queued ? " queued" : ""}`;
+  edge(source: string | undefined, target: string | undefined, queued: boolean, label?: string) {
+    if (!source || !target || source === target) return;
+    const key = edgeId(source, target, queued);
     const edge = this.edges.get(key) ?? { source, target, queued, labels: [] };
     if (label && !edge.labels.includes(label)) edge.labels.push(label);
     this.edges.set(key, edge);
   }
 
-  /** The node a step points at, adding it if needed. */
-  stepTarget(step: Step): { id: string; queued: boolean } {
+  /** The box a step points at, if it is shown; an enqueue points at the queue. */
+  stepTarget(step: Step): { id: string | undefined; queued: boolean } {
     switch (step.type) {
       case "call":
       case "use":
@@ -130,17 +161,25 @@ class GraphBuilder {
     }
   }
 
-  build(): Graph {
-    return {
-      nodes: [...this.nodes.values()],
-      edges: [...this.edges.entries()].map(([id, edge]) => ({ id, ...edge })),
-    };
+  /** The steps a job's worker runs. */
+  handlerSteps(job: string): ReadonlyArray<Step> {
+    return this.map.jobs.find((each) => each.id === job)?.handler?.steps ?? [];
+  }
+
+  build(dropIdleClients: boolean): Graph {
+    const edges = [...this.edges.entries()].map(([id, edge]) => ({ id, ...edge }));
+    const connected = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
+    const nodes = [...this.nodes.values()].filter(
+      (node) => !dropIdleClients || node.kind !== "client" || connected.has(node.id),
+    );
+    return { nodes, edges };
   }
 }
 
 /** Every client, service and table, and an edge for each pair that calls. */
-export const overview = (map: ServiceMap): Graph => {
-  const graph = new GraphBuilder(map);
+export const overview = (map: ServiceMap, options: ViewOptions): Graph => {
+  const graph = new GraphBuilder(map, options);
+  for (const service of map.services) graph.service(service.id);
   for (const client of map.clients) {
     const id = graph.client(client.id);
     for (const step of client.calls) {
@@ -151,10 +190,18 @@ export const overview = (map: ServiceMap): Graph => {
   for (const service of map.services) {
     const id = graph.service(service.id);
     for (const implementation of service.implementations) {
-      for (const dependency of implementation.dependencies)
+      for (const dependency of implementation.dependencies) {
         graph.edge(id, graph.service(dependency), false);
+      }
       for (const operation of implementation.operations) {
         for (const step of operation.steps) {
+          if (step.type === "enqueue" && !options.showUtilities) {
+            // No queue box: the queued call goes straight to the manager that runs the job.
+            for (const handled of graph.handlerSteps(step.job)) {
+              graph.edge(id, graph.stepTarget(handled).id, true, step.job);
+            }
+            continue;
+          }
           const target = graph.stepTarget(step);
           graph.edge(id, target.id, target.queued);
         }
@@ -163,11 +210,10 @@ export const overview = (map: ServiceMap): Graph => {
   }
   for (const job of map.jobs) {
     for (const step of job.handler?.steps ?? []) {
-      const target = graph.stepTarget(step);
-      graph.edge(graph.queueId(), target.id, true, `${job.id}`);
+      graph.edge(graph.queueId(), graph.stepTarget(step).id, true, job.id);
     }
   }
-  return graph.build();
+  return graph.build(options.hiddenManagers.size > 0);
 };
 
 const describe = (map: ServiceMap, step: Step): { text: string; edge: string } => {
@@ -188,20 +234,39 @@ const describe = (map: ServiceMap, step: Step): { text: string; edge: string } =
   }
 };
 
+const sameStep = (a: Step, b: Step) =>
+  JSON.stringify({ ...a, file: 0, line: 0 }) === JSON.stringify({ ...b, file: 0, line: 0 });
+
 /**
- * One use case: a manager's operation, and every call it leads to, numbered in call order. A
- * contract with several implementations is expanded through each one in `implementations`
- * (all of them when the set is empty for that service).
+ * One use case: a manager's operation and every call it leads to, numbered in call order, to draw
+ * over the diagram. A contract with several implementations is followed through each one, or only
+ * through the one in `chosen`.
  */
 export const useCase = (
   map: ServiceMap,
   managerId: string,
   operation: string,
   chosen: ReadonlyMap<string, string>,
-): { graph: Graph; lines: Array<ChainLine> } => {
-  const graph = new GraphBuilder(map);
+  options: ViewOptions,
+): Highlight => {
+  const graph = new GraphBuilder(map, options);
   const lines: Array<ChainLine> = [];
+  const nodes = new Set<string>();
   const root = graph.service(managerId);
+  if (root) nodes.add(root);
+
+  const draw = (
+    source: string | undefined,
+    target: string | undefined,
+    queued: boolean,
+    label: string,
+  ) => {
+    graph.edge(source, target, queued, label);
+    if (source && target) {
+      nodes.add(source);
+      nodes.add(target);
+    }
+  };
 
   const expand = (
     serviceId: string,
@@ -219,18 +284,15 @@ export const useCase = (
     const implementations = service.implementations.filter(
       (each) => !choice || each.name === choice,
     );
+    const from = graph.service(serviceId);
 
-    // The steps of every implementation in play, merged in order, remembering which ones take each.
+    // The steps of every implementation in play, merged in order, remembering which take each.
     const merged: Array<{ step: Step; implementations: Array<string> }> = [];
     for (const implementation of implementations) {
       const steps =
         implementation.operations.find((each) => each.name === operationName)?.steps ?? [];
       for (const step of steps) {
-        const same = merged.find(
-          (each) =>
-            JSON.stringify({ ...each.step, file: 0, line: 0 }) ===
-            JSON.stringify({ ...step, file: 0, line: 0 }),
-        );
+        const same = merged.find((each) => sameStep(each.step, step));
         if (same) same.implementations.push(implementation.name);
         else merged.push({ step, implementations: [implementation.name] });
       }
@@ -254,44 +316,56 @@ export const useCase = (
         file: step.file,
         line: step.line,
       });
-      const target = graph.stepTarget(step);
-      graph.edge(serviceId, target.id, target.queued, `${number} ${edge}`);
 
-      if (step.type === "call") expand(step.service, step.operation, number, depth + 1, nextStack);
-      if (step.type === "enqueue") {
-        const job = map.jobs.find((each) => each.id === step.job);
-        (job?.handler?.steps ?? []).forEach((handlerStep, handlerIndex) => {
-          const handlerNumber = `${number}.${handlerIndex + 1}`;
-          const described = describe(map, handlerStep);
-          const handlerTarget = graph.stepTarget(handlerStep);
-          lines.push({
-            number: handlerNumber,
-            depth: depth + 1,
-            text: described.text,
-            detail: `queued; runs in ${job?.handler?.client.split("/").pop() ?? "a worker"}`,
-            file: handlerStep.file,
-            line: handlerStep.line,
-          });
-          graph.edge(target.id, handlerTarget.id, true, `${handlerNumber} ${described.edge}`);
-          if (handlerStep.type === "call") {
-            expand(handlerStep.service, handlerStep.operation, handlerNumber, depth + 2, nextStack);
-          }
-        });
+      if (step.type !== "enqueue") {
+        const target = graph.stepTarget(step);
+        draw(from, target.id, target.queued, `${number} ${edge}`);
+        if (step.type === "call")
+          expand(step.service, step.operation, number, depth + 1, nextStack);
+        return;
       }
+
+      const queue = graph.queueId();
+      if (queue) draw(from, queue, true, `${number} ${edge}`);
+      const job = map.jobs.find((each) => each.id === step.job);
+      (job?.handler?.steps ?? []).forEach((handled, handledIndex) => {
+        const handledNumber = `${number}.${handledIndex + 1}`;
+        const described = describe(map, handled);
+        const target = graph.stepTarget(handled).id;
+        lines.push({
+          number: handledNumber,
+          depth: depth + 1,
+          text: described.text,
+          detail: `queued; runs in ${job?.handler?.client.split("/").pop() ?? "a worker"}`,
+          file: handled.file,
+          line: handled.line,
+        });
+        if (queue) draw(queue, target, true, `${handledNumber} ${described.edge}`);
+        // No queue box: one dashed arrow from manager to manager carries both numbers.
+        else draw(from, target, true, `${number} ${step.job} → ${handledNumber} ${described.edge}`);
+        if (handled.type === "call") {
+          expand(handled.service, handled.operation, handledNumber, depth + 2, nextStack);
+        }
+      });
     });
   };
 
-  expand(root, operation, "", 0, new Set());
-  return { graph: graph.build(), lines };
+  expand(managerId, operation, "", 0, new Set());
+  const built = graph.build(false);
+  return {
+    nodes,
+    edges: new Map(built.edges.map((edge) => [edge.id, edge.labels])),
+    extraEdges: built.edges,
+    lines,
+  };
 };
 
 /** The services in a use case that have more than one implementation, to choose between. */
-export const choices = (map: ServiceMap, graph: Graph) =>
-  graph.nodes
-    .map((node) => map.services.find((service) => service.id === node.id))
-    .filter((service) => service !== undefined && service.implementations.length > 1)
+export const choices = (map: ServiceMap, nodes: ReadonlySet<string>) =>
+  map.services
+    .filter((service) => nodes.has(service.id) && service.implementations.length > 1)
     .map((service) => ({
-      id: service!.id,
-      className: service!.className,
-      implementations: service!.implementations.map((each) => each.name),
+      id: service.id,
+      className: service.className,
+      implementations: service.implementations.map((each) => each.name),
     }));

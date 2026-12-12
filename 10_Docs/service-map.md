@@ -14,6 +14,7 @@ It is exempt from the [service taxonomy](system-taxonomy.md#development-tools): 
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `just map`                                                              | Builds the tool and serves the diagrams on http://127.0.0.1:4310 |
 | `just map-json [out]`                                                   | Builds the tool and writes the map as JSON (`service-map.json`)  |
+| `service-map check [--root <dir>] [--ifx <pkg>]`                        | Fails if the code breaks [a rule](#rules); `just check` runs it  |
 | `service-map json --out <file> [--root <dir>] [--ifx <pkg>]`            | Writes the map as JSON                                           |
 | `service-map serve [--port 4310] [--root <dir>] [--ifx <pkg>] [--open]` | Serves the diagrams; **Refresh** in the page re-reads the code   |
 
@@ -24,10 +25,19 @@ It is exempt from the [service taxonomy](system-taxonomy.md#development-tools): 
 Diagrams follow IDesign conventions: «Client» green, «Manager» yellow, «Engine» orange, «Resource Access» grey, «Utility» magenta and «Resource» cyan cylinders. Solid arrows are calls; dashed arrows are queued calls through the queue utility.
 
 - **Services**: every client, service and table. Engines stand beside the managers, utilities in a column on the right. Click a box to highlight what it calls and what calls it, and to see its operations, implementations and the apps that wire them.
-- **Use case**: click a manager and pick one of its operations. The diagram shows only that operation's call chain, numbered in call order (`1 format`, `1.1 punctuate`, `4 enqueue delivery`, `4.1 deliver`…), and the panel lists each step with its file and line. Where a contract has several implementations, the chain follows all of them; choose one to see just its path.
+- **Use case**: pick one of a manager's operations. The diagram stays as it is: the boxes the use case involves light up, the rest fade, and each call it makes is numbered on its arrow in call order (`1 format`, `2 punctuate`, `5 enqueue delivery`, `5.1 deliver`…). The panel lists each step with its file and line. Where a contract has several implementations, the chain follows all of them; choose one to see just its path. **Clear** goes back to the plain diagram.
+- **View** options: untick **Show utilities** to leave utilities out; a call one manager queues for another is then drawn as a dashed arrow straight between them. Untick a manager to leave it out, with the clients that call only it.
 - **Schema**: each table with its columns, keys, defaults and enums, and foreign keys between tables.
 
 **Open JSON…** loads a file written by `service-map json`.
+
+## Rules
+
+`service-map check` reports the rules the compiler can't enforce, because they need every package at once. Today there is one:
+
+- **`service-package-exports`**: a service package exports only its service. A contract package's entry exports the contract and the types, `Schema`s, errors and jobs in its signatures (plus an optional `./testing` export); an implementation package's entry exports its implementations. Functions, other constants, `export *` and default exports are reported. See [what a service package exports](system-taxonomy.md#what-a-service-package-exports).
+
+It isn't an oxlint rule because oxlint looks at one file at a time and can't tell what a re-exported name is; `check` resolves each one through the compiler.
 
 ## How it works
 

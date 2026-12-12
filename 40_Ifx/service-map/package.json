@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
+    "@h4hkit/service-ifx": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",

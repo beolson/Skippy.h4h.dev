@@ -20,7 +20,8 @@ import { Workers } from "./worker";
 
 const Shared = Layer.mergeAll(
   MessageAccessMemory,
-  FormattingEngineLive.pipe(Layer.provide(PunctuationEngineLive)),
+  FormattingEngineLive,
+  PunctuationEngineLive,
   IdUtilityNanoid,
   Job.client(DeliveryJob),
 );

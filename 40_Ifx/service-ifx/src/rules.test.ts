@@ -52,7 +52,6 @@ describe("allowed edges compile", () => {
   test("every allowed edge", () => {
     Utility.layer(TextUtility, Effect.as(use(ThirdParty), upper));
     ResourceAccess.layer(StockAccess, Effect.as(use(TextUtility), read));
-    Engine.layer(PricingEngine, Effect.as(use(RoundingEngine), apply));
     Engine.layer(PricingEngine, Effect.as(use(TextUtility), apply));
     Manager.layer(
       OrderManager,
@@ -77,7 +76,9 @@ describe("forbidden edges do not compile", () => {
     ResourceAccess.layer(StockAccess, Effect.as(use(ThirdParty), read));
   });
 
-  test("engine → ResourceAccess or manager", () => {
+  test("engine → engine, ResourceAccess or manager", () => {
+    // @ts-expect-error Engine may not depend on Engine
+    Engine.layer(PricingEngine, Effect.as(use(RoundingEngine), apply));
     // @ts-expect-error Engine may not depend on ResourceAccess
     Engine.layer(PricingEngine, Effect.as(use(StockAccess), apply));
     // @ts-expect-error Engine may not depend on Manager

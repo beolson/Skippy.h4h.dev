@@ -2,6 +2,7 @@ import { DeliveryJob } from "@h4hkit/skippy-delivery-manager-contract";
 import { FormattingEngine, FormattingError } from "@h4hkit/skippy-formatting-engine-contract";
 import { IdUtility } from "@h4hkit/skippy-id-utility-contract";
 import { MessageAccess, type MessageRecord } from "@h4hkit/skippy-message-access-contract";
+import { PunctuationEngine } from "@h4hkit/skippy-punctuation-engine-contract";
 import { Engine, Job, QueueUtilityMemory, ResourceAccess, Utility } from "@h4hkit/service-ifx";
 import { WelcomeManager } from "@h4hkit/skippy-welcome-manager-contract";
 import { Effect, Layer, Ref } from "effect";
@@ -13,7 +14,10 @@ const FormattingStub = Engine.succeed(FormattingEngine, {
   format: (name) =>
     name.trim() === ""
       ? Effect.fail(new FormattingError({ name, reason: "The name is blank." }))
-      : Effect.succeed(`Hello, ${name}!`),
+      : Effect.succeed(`Hello, ${name}`),
+});
+const PunctuationStub = Engine.succeed(PunctuationEngine, {
+  punctuate: (sentence) => Effect.succeed(`${sentence}!`),
 });
 const IdStub = Utility.layer(
   IdUtility,
@@ -42,7 +46,13 @@ const RecordingWorker = Job.worker(DeliveryJob, ({ messageId }) =>
 );
 
 const layer = Layer.mergeAll(WelcomeManagerLive, RecordingWorker).pipe(
-  Layer.provide([FormattingStub, IdStub, MessageAccessStub, Job.client(DeliveryJob)]),
+  Layer.provide([
+    FormattingStub,
+    PunctuationStub,
+    IdStub,
+    MessageAccessStub,
+    Job.client(DeliveryJob),
+  ]),
   Layer.provide(QueueUtilityMemory),
 );
 const run = <A, E>(f: (manager: WelcomeManager["Service"]) => Effect.Effect<A, E>) =>

@@ -1,0 +1,9 @@
+{
+  "name": "fixture-greeting-engine",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./helpers": "./src/helpers.ts"
+  }
+}

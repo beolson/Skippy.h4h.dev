@@ -124,6 +124,8 @@ export interface Table extends Location {
 export interface Diagnostic {
   readonly level: "error" | "warning";
   readonly message: string;
+  /** Set when the code breaks one of our rules, rather than when the analysis missed something. */
+  readonly rule?: string;
   readonly file?: string;
   readonly line?: number;
 }

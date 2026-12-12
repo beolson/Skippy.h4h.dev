@@ -50,19 +50,20 @@ describe("this repository", () => {
       QueueUtility: "utility",
     });
     expect(service("welcome-manager").id).toBe(key("welcome-manager"));
-    expect(map.diagnostics.filter((each) => each.level === "error")).toEqual([]);
+    // No analysis gaps and no rule violations.
+    expect(map.diagnostics).toEqual([]);
   });
 
   test("follows a use case's calls in order, through helpers", () => {
     expect(steps("welcome-manager", "WelcomeManagerLive", "welcomeLater")).toEqual([
       "formatting-engine.format",
+      "punctuation-engine.punctuate",
       "id-utility.next",
       "message-access.store",
       "enqueue delivery",
     ]);
-    expect(steps("formatting-engine", "FormattingEngineLive", "format")).toEqual([
-      "punctuation-engine.punctuate",
-    ]);
+    // Engines don't call engines: the manager orchestrates them.
+    expect(steps("formatting-engine", "FormattingEngineLive", "format")).toEqual([]);
   });
 
   test("runs a queued job through its worker, into a workflow's activities", () => {

@@ -188,7 +188,10 @@ export const layout = (
           other.x > Math.min(from.x, to.x) &&
           other.x < Math.max(from.x, to.x),
       );
-    if (blocked) {
+    if (Math.abs(dy) < boxHeight / 2 && edge.queued) {
+      // A queued call between managers in the same row arcs over the row, with room for its label.
+      sides.set(edge.id, { source: "top", target: "top", around: true });
+    } else if (blocked) {
       sides.set(edge.id, { source: "bottom", target: "bottom", around: true });
     } else if (Math.abs(dy) < boxHeight / 2 || horizontal) {
       sides.set(

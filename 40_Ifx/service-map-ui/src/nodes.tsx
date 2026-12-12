@@ -151,6 +151,16 @@ export const TableView = ({ data }: NodeProps<TableNode>) => (
   </div>
 );
 
+/**
+ * A straight edge whose label sits nearer its source than its middle, so labels on edges that
+ * meet at one box don't pile up there.
+ */
+const straightPath = (sourceX: number, sourceY: number, targetX: number, targetY: number) => {
+  const [path] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  const at = 0.38;
+  return [path, sourceX + (targetX - sourceX) * at, sourceY + (targetY - sourceY) * at] as const;
+};
+
 /** A call: a solid black arrow, or dashed grey when queued, with its numbered operations. */
 export const CallEdgeView = ({
   id,
@@ -174,7 +184,7 @@ export const CallEdgeView = ({
         offset: 36,
         borderRadius: 10,
       })
-    : getStraightPath({ sourceX, sourceY, targetX, targetY });
+    : straightPath(sourceX, sourceY, targetX, targetY);
   const labels = data?.labels ?? [];
   return (
     <>
