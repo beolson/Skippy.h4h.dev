@@ -1,0 +1,842 @@
+{
+  "designVersion": 1,
+  "title": "Shared household calendar",
+  "summary": "A basic first pass. It links Google and Apple calendars and pulls their events into one shared calendar on a schedule, alongside native events with an edit log. It has few, deep services: one CalendarManager contract with Google and Apple implementations, one CalendarAccess contract with Google and Apple implementations, one UserAccess, and IntegrationManager, a durable workflow under the worker that sweeps for due syncs. Implementations are chosen per call with a proposed service-ifx Strategy, built on Effect's LayerMap. Recurrence handling, privacy rules and duplicate merging are left for later. Spec: 10_Docs/designs/calendar/FunctionalRequirements.md.",
+  "services": [
+    {
+      "className": "CalendarManager",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "notes": "Strategy: one contract, two implementations, keyed by provider: CalendarManagerGoogle and CalendarManagerApple. Callers pick one per call with the proposed service-ifx `Strategy` (a kind-checked wrapper over Effect's `LayerMap`): `CalendarManager.use((m) => m.sync(id)).pipe(Effect.provide(Strategy.select(CalendarManager, provider)))`. The app assembles the map: `Strategy.layer(CalendarManager, { google: CalendarManagerGoogle.pipe(Layer.provide(CalendarAccessGoogle)), apple: CalendarManagerApple.pipe(Layer.provide(CalendarAccessApple)) })`, so each manager implementation gets the matching CalendarAccess implementation and depends only on the CalendarAccess contract. The system map shows one proposed implementation; the calls listed are the union of both. The provider-neutral operations (events, native events, tags, history) behave the same in both implementations, because CalendarAccess does the work; a caller can run them on either.",
+      "operations": [
+        {
+          "name": "beginLink",
+          "signature": "beginLink(memberId: string): Effect.Effect<LinkStart, LinkRejected>",
+          "calls": ["calendar-access#authorize"],
+          "notes": "Google: returns the OAuth consent URL (state = encrypted member id and expiry). Apple: returns the instructions and link for creating an app-specific password."
+        },
+        {
+          "name": "completeLink",
+          "signature": "completeLink(memberId: string, proof: LinkProof): Effect.Effect<Account, LinkRejected>",
+          "calls": ["calendar-access#link", "user-access#saveAccount", "job:sync"],
+          "notes": "Google: redeems the OAuth code. Apple: verifies the Apple ID and app-specific password against iCloud's CalDAV server. Then stores the credential (encrypted by UserAccess) and queues the first sync. Linking the same provider again replaces the credential, which is how a member reconnects."
+        },
+        {
+          "name": "accounts",
+          "signature": "accounts(memberId: string): Effect.Effect<ReadonlyArray<Account>>",
+          "calls": ["user-access#accounts"],
+          "notes": "Status per linked account: connected or failed, last sync time, last error."
+        },
+        {
+          "name": "configure",
+          "signature": "configure(accountId: string, settings: SyncSettings): Effect.Effect<Account, AccountNotFound>",
+          "calls": ["user-access#configure"],
+          "notes": "SyncSettings' schema enforces the ranges: interval 5 min\u201324 h, look-back 0\u2013365 days, look-ahead 1\u2013365 days."
+        },
+        {
+          "name": "syncNow",
+          "signature": "syncNow(accountId: string): Effect.Effect<void, AccountNotFound>",
+          "calls": ["user-access#account", "job:sync"]
+        },
+        {
+          "name": "sync",
+          "signature": "sync(request: SyncRequest): Effect.Effect<SyncOutcome, SyncFailed>",
+          "calls": [
+            "user-access#open",
+            "calendar-access#pull",
+            "user-access#recordSync",
+            "user-access#recordFailure"
+          ],
+          "notes": "Runs from the `sync` job. Opens the account (decrypted credential, cursor, window), has CalendarAccess pull the provider's changes into the shared calendar, then records the new cursor and next due time. Revoked credentials stop the account (recordFailure) and leave the last-synced events in place."
+        },
+        {
+          "name": "unlink",
+          "signature": "unlink(accountId: string): Effect.Effect<void, AccountNotFound>",
+          "calls": ["user-access#removeAccount", "calendar-access#removeAccount"]
+        },
+        {
+          "name": "events",
+          "signature": "events(householdId: string, range: DateRange): Effect.Effect<ReadonlyArray<CalendarEvent>>",
+          "calls": ["calendar-access#events"]
+        },
+        {
+          "name": "createEvent",
+          "signature": "createEvent(actorId: string, draft: EventDraft): Effect.Effect<CalendarEvent, EventRejected>",
+          "calls": ["calendar-access#createEvent"]
+        },
+        {
+          "name": "updateEvent",
+          "signature": "updateEvent(actorId: string, eventId: string, draft: EventDraft): Effect.Effect<CalendarEvent, EventNotFound | EventRejected>",
+          "calls": ["calendar-access#updateEvent"],
+          "notes": "Native events only; synced events are read-only (EventRejected)."
+        },
+        {
+          "name": "deleteEvent",
+          "signature": "deleteEvent(actorId: string, eventId: string): Effect.Effect<void, EventNotFound | EventRejected>",
+          "calls": ["calendar-access#deleteEvent"]
+        },
+        {
+          "name": "restoreEvent",
+          "signature": "restoreEvent(actorId: string, eventId: string): Effect.Effect<CalendarEvent, EventNotFound>",
+          "calls": ["calendar-access#restoreEvent"]
+        },
+        {
+          "name": "tagEvent",
+          "signature": "tagEvent(actorId: string, eventId: string, memberIds: ReadonlyArray<string>): Effect.Effect<CalendarEvent, EventNotFound>",
+          "calls": ["calendar-access#tagEvent"],
+          "notes": "On a synced event, sets only the extra tags, which survive later syncs."
+        },
+        {
+          "name": "history",
+          "signature": "history(eventId: string): Effect.Effect<ReadonlyArray<HistoryEntry>, EventNotFound>",
+          "calls": ["calendar-access#history"]
+        }
+      ]
+    },
+    {
+      "className": "IntegrationManager",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-integration-manager-contract",
+      "notes": "Orchestrates our integration scenarios. It is a durable `effect/workflow` workflow, kept in Postgres by the cluster workflow engine, and runs only in the worker. The worker client calls `sweep` every minute. Each sweep is one workflow execution, keyed by its tick, so a repeated tick runs once. Its activities claim the accounts that are due and queue a `sync` job for each, carrying the provider, so the worker runs it on the matching CalendarManager implementation. A new kind of integration is another step of the sweep.",
+      "operations": [
+        {
+          "name": "sweep",
+          "signature": "sweep(tick: DateTime.Utc): Effect.Effect<SweepOutcome, IntegrationFailed>",
+          "calls": ["user-access#claimDue", "job:sync"],
+          "notes": "claimDue moves each due account's next-sync time forward atomically, so overlapping sweeps or several workers never queue the same sync twice."
+        }
+      ]
+    },
+    {
+      "className": "UserAccess",
+      "kind": "resource-access",
+      "package": "@h4hkit/skippy-user-access-contract",
+      "notes": "Users: households, members, and each member's linked accounts with their encrypted credentials, sync settings, schedule, cursor and status. Credentials are encrypted with CryptoUtility on the way in and decrypted only by `open`, so callers never handle ciphertext. Managing households and members (create, invite, remove) is left for a later pass; the tables are here so accounts have an owner.",
+      "operations": [
+        {
+          "name": "migrate",
+          "signature": "migrate(): Effect.Effect<void, UserAccessError>",
+          "calls": [
+            "database-utility#drizzle",
+            "table:households",
+            "table:members",
+            "table:accounts"
+          ]
+        },
+        {
+          "name": "saveAccount",
+          "signature": "saveAccount(account: NewAccount): Effect.Effect<AccountRecord, UserAccessError>",
+          "calls": [
+            "crypto-utility#encrypt",
+            "database-utility#drizzle",
+            "table:members",
+            "table:accounts"
+          ],
+          "notes": "Unique per member and provider. Saving again replaces the credential, clears the error and cursor, and makes the account due now."
+        },
+        {
+          "name": "account",
+          "signature": "account(accountId: string): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>",
+          "calls": ["database-utility#drizzle", "table:accounts"]
+        },
+        {
+          "name": "accounts",
+          "signature": "accounts(memberId: string): Effect.Effect<ReadonlyArray<AccountRecord>, UserAccessError>",
+          "calls": ["database-utility#drizzle", "table:accounts"]
+        },
+        {
+          "name": "configure",
+          "signature": "configure(accountId: string, settings: SettingsRecord): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>",
+          "calls": ["database-utility#drizzle", "table:accounts"],
+          "notes": "A changed window clears the cursor, so the next sync is a full pull."
+        },
+        {
+          "name": "open",
+          "signature": "open(accountId: string): Effect.Effect<Option.Option<OpenAccount>, UserAccessError>",
+          "calls": [
+            "crypto-utility#decrypt",
+            "database-utility#drizzle",
+            "table:accounts",
+            "table:members"
+          ]
+        },
+        {
+          "name": "claimDue",
+          "signature": "claimDue(now: DateTime.Utc, limit: number): Effect.Effect<ReadonlyArray<DueAccount>, UserAccessError>",
+          "calls": ["database-utility#drizzle", "table:accounts"],
+          "notes": "UPDATE \u2026 FOR UPDATE SKIP LOCKED on connected accounts with next_sync_at <= now."
+        },
+        {
+          "name": "recordSync",
+          "signature": "recordSync(accountId: string, cursor: string, at: DateTime.Utc): Effect.Effect<void, UserAccessError>",
+          "calls": ["database-utility#drizzle", "table:accounts"],
+          "notes": "Sets last_synced_at, and next_sync_at = at + interval."
+        },
+        {
+          "name": "recordFailure",
+          "signature": "recordFailure(accountId: string, reason: string, at: DateTime.Utc): Effect.Effect<void, UserAccessError>",
+          "calls": ["database-utility#drizzle", "table:accounts"],
+          "notes": "Status failed and next_sync_at null, until the member relinks."
+        },
+        {
+          "name": "removeAccount",
+          "signature": "removeAccount(accountId: string): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>",
+          "calls": ["database-utility#drizzle", "table:accounts"]
+        }
+      ]
+    },
+    {
+      "className": "CalendarAccess",
+      "kind": "resource-access",
+      "package": "@h4hkit/skippy-calendar-access-contract",
+      "notes": "The calendar: it reaches the provider and keeps the shared calendar in Postgres. The contract has two implementations, CalendarAccessGoogle (Google Calendar REST and OAuth, through HttpUtility) and CalendarAccessApple (iCloud CalDAV, through CaldavUtility). Both live in one package, calendar-access-postgres, and share its storage code, because both write the same tables. The edit log is kept here: every native-event change and every tag change writes its history entry in the same transaction, from the actor id it's given. For now, recurring events are expanded by the provider: Google with singleEvents, iCloud with a CalDAV expand query. Privacy rules and duplicate merging are left out, so an event on two members' calendars shows twice.",
+      "operations": [
+        {
+          "name": "migrate",
+          "signature": "migrate(): Effect.Effect<void, CalendarAccessError>",
+          "calls": [
+            "database-utility#drizzle",
+            "table:calendar_events",
+            "table:event_tags",
+            "table:event_history"
+          ]
+        },
+        {
+          "name": "authorize",
+          "signature": "authorize(memberId: string): Effect.Effect<AuthorizationRecord, CalendarAccessError>",
+          "calls": ["crypto-utility#encrypt"],
+          "notes": "Google: the consent URL (read-only calendar scope). Apple: no network call."
+        },
+        {
+          "name": "link",
+          "signature": "link(memberId: string, proof: ProofRecord): Effect.Effect<CredentialRecord, CalendarAccessError | CredentialsRejected>",
+          "calls": ["crypto-utility#decrypt", "http-utility#request", "caldav-utility#discover"],
+          "notes": "Google: checks the state and redeems the code for a refresh token. Apple: verifies the login by discovering the account's calendars."
+        },
+        {
+          "name": "pull",
+          "signature": "pull(request: PullRequest): Effect.Effect<PullResult, CalendarAccessError | CredentialsRevoked>",
+          "calls": [
+            "http-utility#request",
+            "caldav-utility#discover",
+            "caldav-utility#syncCollection",
+            "caldav-utility#fetch",
+            "database-utility#drizzle",
+            "table:calendar_events",
+            "table:event_tags"
+          ],
+          "notes": "The sync's whole pull, in one call. It fetches changes since the cursor from every calendar in the account (Google sync tokens; CalDAV sync-collection), with a full pull when there is no cursor or the provider rejects it. It upserts new and changed events, deletes the ones removed upstream, gives each synced event its owner's tag (keeping extra tags), and returns the new cursor. Sync changes aren't written to the edit log."
+        },
+        {
+          "name": "removeAccount",
+          "signature": "removeAccount(accountId: string): Effect.Effect<void, CalendarAccessError>",
+          "calls": ["database-utility#drizzle", "table:calendar_events", "table:event_tags"]
+        },
+        {
+          "name": "events",
+          "signature": "events(householdId: string, range: RangeRecord): Effect.Effect<ReadonlyArray<EventRecord>, CalendarAccessError>",
+          "calls": ["database-utility#drizzle", "table:calendar_events", "table:event_tags"]
+        },
+        {
+          "name": "createEvent",
+          "signature": "createEvent(actorId: string, event: NativeRecord): Effect.Effect<EventRecord, CalendarAccessError>",
+          "calls": [
+            "database-utility#drizzle",
+            "table:calendar_events",
+            "table:event_tags",
+            "table:event_history"
+          ]
+        },
+        {
+          "name": "updateEvent",
+          "signature": "updateEvent(actorId: string, eventId: string, event: NativeRecord): Effect.Effect<Option.Option<EventRecord>, CalendarAccessError | EventReadOnly>",
+          "calls": [
+            "database-utility#drizzle",
+            "table:calendar_events",
+            "table:event_tags",
+            "table:event_history"
+          ],
+          "notes": "Works out which fields changed and logs them with their old and new values."
+        },
+        {
+          "name": "deleteEvent",
+          "signature": "deleteEvent(actorId: string, eventId: string): Effect.Effect<boolean, CalendarAccessError | EventReadOnly>",
+          "calls": ["database-utility#drizzle", "table:calendar_events", "table:event_history"],
+          "notes": "Soft delete, so the event can be restored from its log."
+        },
+        {
+          "name": "restoreEvent",
+          "signature": "restoreEvent(actorId: string, eventId: string): Effect.Effect<Option.Option<EventRecord>, CalendarAccessError>",
+          "calls": ["database-utility#drizzle", "table:calendar_events", "table:event_history"]
+        },
+        {
+          "name": "tagEvent",
+          "signature": "tagEvent(actorId: string, eventId: string, memberIds: ReadonlyArray<string>): Effect.Effect<Option.Option<EventRecord>, CalendarAccessError>",
+          "calls": ["database-utility#drizzle", "table:event_tags", "table:event_history"]
+        },
+        {
+          "name": "history",
+          "signature": "history(eventId: string): Effect.Effect<ReadonlyArray<HistoryRecord>, CalendarAccessError>",
+          "calls": ["database-utility#drizzle", "table:event_history"]
+        }
+      ]
+    },
+    {
+      "className": "CryptoUtility",
+      "kind": "utility",
+      "package": "@h4hkit/skippy-crypto-utility-contract",
+      "notes": "Authenticated encryption (AES-256-GCM, node:crypto) with an application key from configuration. Ciphertext carries a key id, so the key can be rotated, or moved to a KMS, without touching callers.",
+      "operations": [
+        {
+          "name": "encrypt",
+          "signature": "encrypt(plaintext: string): Effect.Effect<string, CryptoError>",
+          "calls": []
+        },
+        {
+          "name": "decrypt",
+          "signature": "decrypt(ciphertext: string): Effect.Effect<string, CryptoError>",
+          "calls": []
+        }
+      ]
+    },
+    {
+      "className": "HttpUtility",
+      "kind": "utility",
+      "package": "@h4hkit/skippy-http-utility-contract",
+      "notes": "Outbound HTTP through Effect's HttpClient, with timeouts, retries on 5xx and 429 with backoff, and tracing.",
+      "operations": [
+        {
+          "name": "request",
+          "signature": "request(request: HttpRequest): Effect.Effect<HttpResponse, HttpError>",
+          "calls": []
+        }
+      ]
+    },
+    {
+      "className": "CaldavUtility",
+      "kind": "utility",
+      "package": "@h4hkit/skippy-caldav-utility-contract",
+      "notes": "A CalDAV client (wraps `tsdav`, with `ical.js` to parse what it returns): discovery, sync-collection reports and fetching calendar objects, expanded into occurrences in a time range. Knows nothing about iCloud in particular.",
+      "operations": [
+        {
+          "name": "discover",
+          "signature": "discover(login: DavLogin): Effect.Effect<ReadonlyArray<DavCalendar>, DavError>",
+          "calls": []
+        },
+        {
+          "name": "syncCollection",
+          "signature": "syncCollection(login: DavLogin, calendarUrl: string, syncToken: Option.Option<string>): Effect.Effect<DavSyncResult, DavError>",
+          "calls": []
+        },
+        {
+          "name": "fetch",
+          "signature": "fetch(login: DavLogin, calendarUrl: string, hrefs: ReadonlyArray<string>, range: DavRange): Effect.Effect<ReadonlyArray<DavEvent>, DavError>",
+          "calls": []
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-startup-manager-contract/startup-manager",
+      "operations": [
+        {
+          "name": "start",
+          "calls": ["user-access#migrate", "calendar-access#migrate", "queue-utility#migrate"],
+          "notes": "Adds a migrate step for UserAccess and CalendarAccess, before the job queues. CalendarAccess's two implementations share their tables, so startup migrates through either."
+        }
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "Provider",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export const Provider = Schema.Literals([\"google\", \"apple\"]);"
+    },
+    {
+      "name": "LinkStart",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export const LinkStart = Schema.Union([\n  Schema.TaggedStruct(\"redirect\", { url: Schema.String }), // Google OAuth consent\n  Schema.TaggedStruct(\"password\", { instructionsUrl: Schema.String }), // Apple app-specific password\n]);"
+    },
+    {
+      "name": "LinkProof",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export const LinkProof = Schema.Union([\n  Schema.TaggedStruct(\"oauth\", { state: Schema.String, code: Schema.String }),\n  Schema.TaggedStruct(\"password\", { appleId: Schema.String, appPassword: Schema.Redacted(Schema.String) }),\n]);"
+    },
+    {
+      "name": "SyncSettings",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class SyncSettings extends Schema.Class<SyncSettings>(\"SyncSettings\")({\n  interval: Schema.Duration.check(Schema.isBetween(Duration.minutes(5), Duration.hours(24))),\n  lookBackDays: Schema.Int.check(Schema.isBetween(0, 365)),\n  lookAheadDays: Schema.Int.check(Schema.isBetween(1, 365)),\n}) {}",
+      "notes": "Defaults: 15 minutes, 30 days back, about 6 months (183 days) ahead."
+    },
+    {
+      "name": "Account",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class Account extends Schema.Class<Account>(\"Account\")({\n  id: Schema.String,\n  memberId: Schema.String,\n  provider: Provider,\n  label: Schema.String, // Google email or Apple ID\n  status: Schema.Literals([\"connected\", \"failed\"]),\n  lastSyncedAt: Schema.optional(Schema.DateTimeUtc),\n  lastError: Schema.optional(Schema.String),\n  settings: SyncSettings,\n}) {}"
+    },
+    {
+      "name": "SyncRequest",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class SyncRequest extends Schema.Class<SyncRequest>(\"SyncRequest\")({\n  accountId: Schema.String,\n  dueAt: Schema.DateTimeUtc,\n}) {}"
+    },
+    {
+      "name": "SyncOutcome",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class SyncOutcome extends Schema.Class<SyncOutcome>(\"SyncOutcome\")({\n  upserted: Schema.Int,\n  removed: Schema.Int,\n  status: Schema.Literals([\"synced\", \"credentials-revoked\", \"skipped\"]),\n}) {}"
+    },
+    {
+      "name": "SyncJob",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export const SyncJob = Job.make(\"sync\", {\n  payload: { accountId: Schema.String, provider: Provider, dueAt: Schema.DateTimeUtc },\n});",
+      "notes": "The provider in the payload selects the CalendarManager implementation that runs it."
+    },
+    {
+      "name": "CalendarEvent",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class CalendarEvent extends Schema.Class<CalendarEvent>(\"CalendarEvent\")({\n  id: Schema.String,\n  kind: Schema.Literals([\"native\", \"synced\"]),\n  title: Schema.String,\n  start: Schema.DateTimeUtc,\n  end: Schema.DateTimeUtc,\n  allDay: Schema.Boolean,\n  location: Schema.optional(Schema.String),\n  notes: Schema.optional(Schema.String),\n  tags: Schema.Array(Schema.String), // member ids\n  source: Schema.optional(Schema.Struct({ memberId: Schema.String, provider: Provider })), // synced only\n}) {}"
+    },
+    {
+      "name": "EventDraft",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class EventDraft extends Schema.Class<EventDraft>(\"EventDraft\")({\n  title: Schema.NonEmptyString,\n  start: Schema.DateTimeUtc,\n  end: Schema.DateTimeUtc,\n  allDay: Schema.Boolean,\n  location: Schema.optional(Schema.String),\n  notes: Schema.optional(Schema.String),\n  tags: Schema.Array(Schema.String),\n}) {}"
+    },
+    {
+      "name": "DateRange",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class DateRange extends Schema.Class<DateRange>(\"DateRange\")({\n  from: Schema.DateTimeUtc,\n  to: Schema.DateTimeUtc,\n}) {}"
+    },
+    {
+      "name": "HistoryEntry",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class HistoryEntry extends Schema.Class<HistoryEntry>(\"HistoryEntry\")({\n  at: Schema.DateTimeUtc,\n  actorId: Schema.String,\n  action: Schema.Literals([\"created\", \"edited\", \"tagged\", \"deleted\", \"restored\"]),\n  changes: Schema.Array(Schema.Struct({ field: Schema.String, before: Schema.optional(Schema.Unknown), after: Schema.optional(Schema.Unknown) })),\n}) {}"
+    },
+    {
+      "name": "AccountNotFound",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class AccountNotFound extends Schema.TaggedError<AccountNotFound>()(\"AccountNotFound\", {\n  id: Schema.String,\n}) {}"
+    },
+    {
+      "name": "LinkRejected",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class LinkRejected extends Schema.TaggedError<LinkRejected>()(\"LinkRejected\", {\n  reason: Schema.Literals([\"bad-credentials\", \"consent-denied\", \"expired-state\", \"provider-unavailable\"]),\n  message: Schema.String,\n}) {}"
+    },
+    {
+      "name": "EventNotFound",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class EventNotFound extends Schema.TaggedError<EventNotFound>()(\"EventNotFound\", {\n  id: Schema.String,\n}) {}"
+    },
+    {
+      "name": "EventRejected",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class EventRejected extends Schema.TaggedError<EventRejected>()(\"EventRejected\", {\n  reason: Schema.Literals([\"read-only\", \"invalid\"]),\n  message: Schema.String,\n}) {}"
+    },
+    {
+      "name": "SyncFailed",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class SyncFailed extends Schema.TaggedError<SyncFailed>()(\"SyncFailed\", {\n  accountId: Schema.String,\n  message: Schema.String,\n  cause: Schema.optional(Schema.Defect()),\n}) {}"
+    },
+    {
+      "name": "SweepOutcome",
+      "package": "@h4hkit/skippy-integration-manager-contract",
+      "source": "export class SweepOutcome extends Schema.Class<SweepOutcome>(\"SweepOutcome\")({\n  queued: Schema.Int,\n}) {}"
+    },
+    {
+      "name": "IntegrationFailed",
+      "package": "@h4hkit/skippy-integration-manager-contract",
+      "source": "export class IntegrationFailed extends Schema.TaggedError<IntegrationFailed>()(\"IntegrationFailed\", {\n  message: Schema.String,\n  cause: Schema.optional(Schema.Defect()),\n}) {}"
+    },
+    {
+      "name": "OpenAccount",
+      "package": "@h4hkit/skippy-user-access-contract",
+      "source": "export class OpenAccount extends Schema.Class<OpenAccount>(\"OpenAccount\")({\n  account: AccountRecord,\n  householdId: Schema.String,\n  secret: Schema.Redacted(Schema.String), // refresh token or app-specific password\n  cursor: Schema.optional(Schema.String),\n  window: Schema.Struct({ from: Schema.DateTimeUtc, to: Schema.DateTimeUtc }),\n}) {}"
+    },
+    {
+      "name": "DueAccount",
+      "package": "@h4hkit/skippy-user-access-contract",
+      "source": "export class DueAccount extends Schema.Class<DueAccount>(\"DueAccount\")({\n  accountId: Schema.String,\n  provider: Schema.Literals([\"google\", \"apple\"]),\n  dueAt: Schema.DateTimeUtc,\n}) {}"
+    },
+    {
+      "name": "PullRequest",
+      "package": "@h4hkit/skippy-calendar-access-contract",
+      "source": "export class PullRequest extends Schema.Class<PullRequest>(\"PullRequest\")({\n  accountId: Schema.String,\n  householdId: Schema.String,\n  memberId: Schema.String,\n  login: Schema.String, // Google email or Apple ID\n  secret: Schema.Redacted(Schema.String),\n  cursor: Schema.optional(Schema.String),\n  from: Schema.DateTimeUtc,\n  to: Schema.DateTimeUtc,\n}) {}"
+    },
+    {
+      "name": "PullResult",
+      "package": "@h4hkit/skippy-calendar-access-contract",
+      "source": "export class PullResult extends Schema.Class<PullResult>(\"PullResult\")({\n  cursor: Schema.String, // opaque: per-calendar tokens, encoded\n  upserted: Schema.Int,\n  removed: Schema.Int,\n}) {}"
+    },
+    {
+      "name": "CredentialRecord",
+      "package": "@h4hkit/skippy-calendar-access-contract",
+      "source": "export class CredentialRecord extends Schema.Class<CredentialRecord>(\"CredentialRecord\")({\n  login: Schema.String,\n  secret: Schema.Redacted(Schema.String),\n}) {}"
+    },
+    {
+      "name": "CredentialsRevoked",
+      "package": "@h4hkit/skippy-calendar-access-contract",
+      "source": "export class CredentialsRevoked extends Schema.TaggedError<CredentialsRevoked>()(\"CredentialsRevoked\", {\n  message: Schema.String,\n}) {}"
+    },
+    {
+      "name": "CredentialsRejected",
+      "package": "@h4hkit/skippy-calendar-access-contract",
+      "source": "export class CredentialsRejected extends Schema.TaggedError<CredentialsRejected>()(\"CredentialsRejected\", {\n  message: Schema.String,\n}) {}"
+    },
+    {
+      "name": "EventReadOnly",
+      "package": "@h4hkit/skippy-calendar-access-contract",
+      "source": "export class EventReadOnly extends Schema.TaggedError<EventReadOnly>()(\"EventReadOnly\", {\n  id: Schema.String,\n}) {}"
+    },
+    {
+      "name": "CryptoError",
+      "package": "@h4hkit/skippy-crypto-utility-contract",
+      "source": "export class CryptoError extends Schema.TaggedError<CryptoError>()(\"CryptoError\", {\n  message: Schema.String,\n}) {}"
+    }
+  ],
+  "tables": [
+    {
+      "name": "households",
+      "package": "@h4hkit/skippy-user-access-postgres",
+      "dialect": "pg",
+      "notes": "One row per household.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        }
+      ]
+    },
+    {
+      "name": "members",
+      "package": "@h4hkit/skippy-user-access-postgres",
+      "dialect": "pg",
+      "notes": "Each user belongs to exactly one household.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true
+        },
+        {
+          "name": "household_id",
+          "type": "text",
+          "notNull": true,
+          "references": {
+            "table": "households",
+            "column": "id"
+          }
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "joined_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        }
+      ]
+    },
+    {
+      "name": "accounts",
+      "package": "@h4hkit/skippy-user-access-postgres",
+      "dialect": "pg",
+      "notes": "A member's linked Google or Apple account. Unique on (member_id, provider).",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true
+        },
+        {
+          "name": "member_id",
+          "type": "text",
+          "notNull": true,
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "notNull": true,
+          "enumValues": ["google", "apple"]
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "notNull": true,
+          "notes": "Google email or Apple ID."
+        },
+        {
+          "name": "secret_ciphertext",
+          "type": "text",
+          "notNull": true,
+          "notes": "Refresh token or app-specific password, from CryptoUtility."
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "enumValues": ["connected", "failed"]
+        },
+        {
+          "name": "last_error",
+          "type": "text"
+        },
+        {
+          "name": "interval_minutes",
+          "type": "integer",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "look_back_days",
+          "type": "integer",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "look_ahead_days",
+          "type": "integer",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "cursor",
+          "type": "text",
+          "notes": "Opaque to UserAccess: CalendarAccess's per-calendar sync tokens."
+        },
+        {
+          "name": "last_synced_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "next_sync_at",
+          "type": "timestamp",
+          "notes": "Null while failed. Indexed for claimDue."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        }
+      ]
+    },
+    {
+      "name": "calendar_events",
+      "package": "@h4hkit/skippy-calendar-access-postgres",
+      "dialect": "pg",
+      "notes": "The shared calendar: native events, and one row per synced occurrence (unique on account_id, calendar_id, provider_event_id).",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true
+        },
+        {
+          "name": "household_id",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "notNull": true,
+          "enumValues": ["native", "synced"]
+        },
+        {
+          "name": "account_id",
+          "type": "text",
+          "notes": "Synced: the linked account it came from."
+        },
+        {
+          "name": "owner_id",
+          "type": "text",
+          "notes": "Synced: the member whose calendar it's on. Native: who created it."
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "enumValues": ["google", "apple"]
+        },
+        {
+          "name": "calendar_id",
+          "type": "text"
+        },
+        {
+          "name": "provider_event_id",
+          "type": "text",
+          "notes": "Google event id or CalDAV href + recurrence id."
+        },
+        {
+          "name": "uid",
+          "type": "text",
+          "notes": "iCalendar UID, kept now so duplicate merging can be added later."
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "all_day",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "location",
+          "type": "text"
+        },
+        {
+          "name": "notes",
+          "type": "text"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp",
+          "notes": "Native soft delete."
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true
+        }
+      ]
+    },
+    {
+      "name": "event_tags",
+      "package": "@h4hkit/skippy-calendar-access-postgres",
+      "dialect": "pg",
+      "notes": "Primary key (event_id, member_id).",
+      "columns": [
+        {
+          "name": "event_id",
+          "type": "text",
+          "notNull": true,
+          "references": {
+            "table": "calendar_events",
+            "column": "id"
+          }
+        },
+        {
+          "name": "member_id",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "origin",
+          "type": "text",
+          "notNull": true,
+          "enumValues": ["source", "manual"],
+          "notes": "source: the synced event's owner, set by pull; manual: added by a member, survives syncs."
+        }
+      ]
+    },
+    {
+      "name": "event_history",
+      "package": "@h4hkit/skippy-calendar-access-postgres",
+      "dialect": "pg",
+      "notes": "The edit log, append-only, written by CalendarAccess in the same transaction as the change.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true
+        },
+        {
+          "name": "event_id",
+          "type": "text",
+          "notNull": true,
+          "references": {
+            "table": "calendar_events",
+            "column": "id"
+          }
+        },
+        {
+          "name": "actor_id",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "notNull": true,
+          "enumValues": ["created", "edited", "tagged", "deleted", "restored"]
+        },
+        {
+          "name": "changes",
+          "type": "jsonb",
+          "notNull": true,
+          "notes": "[{ field, before, after }]"
+        },
+        {
+          "name": "at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "sync",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "handler": {
+        "client": "@h4hkit/skippy-worker",
+        "calls": ["calendar-manager#sync"]
+      },
+      "notes": "Queued by IntegrationManager's sweep, by Sync now and after linking. The handler provides Strategy.select(CalendarManager, payload.provider)."
+    }
+  ],
+  "clients": [
+    {
+      "id": "@h4hkit/skippy-web",
+      "calls": [
+        "calendar-manager#beginLink",
+        "calendar-manager#completeLink",
+        "calendar-manager#accounts",
+        "calendar-manager#configure",
+        "calendar-manager#syncNow",
+        "calendar-manager#unlink",
+        "calendar-manager#events",
+        "calendar-manager#createEvent",
+        "calendar-manager#updateEvent",
+        "calendar-manager#deleteEvent",
+        "calendar-manager#restoreEvent",
+        "calendar-manager#tagEvent",
+        "calendar-manager#history"
+      ],
+      "notes": "Server functions. Each call selects the CalendarManager implementation by provider: from the request for linking, from the account for account operations. Provider-neutral calls use either."
+    },
+    {
+      "id": "@h4hkit/skippy-worker",
+      "calls": ["integration-manager#sweep"],
+      "notes": "Calls IntegrationManager.sweep every minute, runs its workflow (cluster engine on Postgres) and handles the `sync` job."
+    }
+  ]
+}
