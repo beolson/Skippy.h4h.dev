@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
-import type { ServiceMap } from "./model";
+import type { SystemMap } from "./model";
 
 const contentTypes: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -18,7 +18,7 @@ export interface ServerOptions {
   /** The built UI: a folder with `index.html`. */
   readonly uiDir: string;
   /** Returns the map, re-analyzing when `refresh` is true. */
-  readonly getMap: (refresh: boolean) => ServiceMap;
+  readonly getMap: (refresh: boolean) => SystemMap;
 }
 
 /**

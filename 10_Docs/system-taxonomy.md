@@ -81,7 +81,7 @@ A utility encapsulates a **cross-cutting capability** that has nothing to do wit
 
 ### Development tools
 
-Tools in `40_Ifx` that only read the code, such as `service-map` (see [service-map.md](service-map.md)), are not services and are exempt from this taxonomy. They must not be imported by services or apps.
+Tools in `40_Ifx` that only read the code, such as `system-map` (see [system-map.md](system-map.md)), are not services and are exempt from this taxonomy. They must not be imported by services or apps.
 
 ### The internal framework
 
@@ -267,7 +267,7 @@ The compiler (through `40_Ifx/service-ifx`) rejects:
 - a contract method that requires a service, which would hide a dependency from those checks;
 - a service name that breaks naming rules 1, 2 or 4, with errors such as `"\"greeting-manager\": only engines may use a gerund as the prefix"`. The gerund check flags any prefix ending in "-ing".
 
-`service-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service**. See [what a service package exports](#what-a-service-package-exports).
+`system-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service**. See [what a service package exports](#what-a-service-package-exports).
 
 Code review covers what neither can judge:
 

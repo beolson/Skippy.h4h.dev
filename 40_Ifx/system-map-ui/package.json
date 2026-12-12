@@ -1,8 +1,8 @@
 {
-  "name": "@h4hkit/service-map-ui",
+  "name": "@h4hkit/system-map-ui",
   "version": "0.0.0",
   "private": true,
-  "description": "The diagrams that `service-map serve` shows.",
+  "description": "The diagrams that `system-map serve` shows.",
   "type": "module",
   "scripts": {
     "build": "vp build",
@@ -14,7 +14,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@h4hkit/service-map": "workspace:*",
+    "@h4hkit/system-map": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",

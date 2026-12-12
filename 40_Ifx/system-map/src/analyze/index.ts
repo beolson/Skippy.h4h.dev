@@ -4,6 +4,7 @@ import { schemaVersion } from "../model";
 import { type PendingReference, parseTable } from "./drizzle";
 import { checkServicePackages, type ServicePackage, servicePackageOf } from "./rules";
 import { is, type Node, Workspace } from "./ts";
+import { TypeSources } from "./types";
 
 export interface AnalyzeOptions {
   /** The folder to analyze: a workspace root or a single package. */
@@ -15,7 +16,7 @@ export interface AnalyzeOptions {
 export const defaultIfx = "@h4hkit/service-ifx";
 
 /** Reads the workspace under `root` and maps its services, call chains and database tables. */
-export const analyze = (options: AnalyzeOptions): M.ServiceMap => {
+export const analyze = (options: AnalyzeOptions): M.SystemMap => {
   const workspace = new Workspace(options.root);
   try {
     return new Analyzer(workspace, options.ifx ?? defaultIfx).run();
@@ -115,15 +116,18 @@ class Analyzer {
   /** An implementation variable's declaration key → its name. */
   private readonly implementations = new Map<string, string>();
   private readonly diagnostics: Array<M.Diagnostic> = [];
+  private readonly typeSources: TypeSources;
   /** Packages that declare a contract or an implementation, outside the framework itself. */
   private readonly servicePackages = new Map<string, ServicePackage>();
 
   constructor(
     private readonly workspace: Workspace,
     private readonly ifx: string,
-  ) {}
+  ) {
+    this.typeSources = new TypeSources(workspace, ifx);
+  }
 
-  run(): M.ServiceMap {
+  run(): M.SystemMap {
     for (const file of this.workspace.files) this.walk(file, (node) => this.declarations(node));
     const tableResult = this.resolveForeignKeys();
     for (const file of this.workspace.files) this.walk(file, (node) => this.implementation(node));
@@ -160,6 +164,7 @@ class Analyzer {
       services,
       jobs,
       schema: { tables: tableResult },
+      types: this.typeSources.all(),
       diagnostics: this.diagnostics,
     };
   }
@@ -244,6 +249,7 @@ class Analyzer {
           id,
           name: id.split("/").pop() ?? id,
           className: node.name.text,
+          ...this.contractType(node.name),
           kind,
           package: this.packageName(node),
           ...this.workspace.locate(node.name),
@@ -261,6 +267,11 @@ class Analyzer {
         if (key) this.contracts.set(key, builder);
       }
     }
+  }
+
+  private contractType(name: Node): { type?: string } {
+    const type = this.typeSources.register(name);
+    return type ? { type } : {};
   }
 
   /** The members of a contract's shape: a type literal, or an interface or type it names. */
@@ -288,6 +299,7 @@ class Analyzer {
       operations.push({
         name,
         signature: member.getText().replace(/\s+/g, " ").replace(/;$/, ""),
+        references: this.typeSources.referencesIn(member),
         ...this.workspace.locate(member),
       });
     }

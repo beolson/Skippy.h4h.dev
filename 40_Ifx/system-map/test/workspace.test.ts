@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { analyze } from "../src/analyze/index";
-import type { ServiceMap, Step } from "../src/model";
+import type { SystemMap, Step } from "../src/model";
 
 // Integration: the sample services in this repository.
 const root = fileURLToPath(new URL("../../..", import.meta.url));
@@ -19,7 +19,7 @@ const short = (step: Step) => {
   }
 };
 
-let map: ServiceMap;
+let map: SystemMap;
 beforeAll(() => {
   map = analyze({ root });
 }, 60_000);
@@ -80,6 +80,39 @@ describe("this repository", () => {
       "table messages",
     ]);
     expect(steps("message-access", "MessageAccessMemory", "store")).toEqual([]);
+  });
+
+  test("links a contract's signatures to the source of the workspace types they name", () => {
+    const welcomeManager = service("welcome-manager");
+    const welcomeLater = welcomeManager.operations.find((each) => each.name === "welcomeLater");
+    // string and Effect come from dependencies, so they are not links.
+    expect(welcomeLater?.references.map((each) => each.name)).toEqual([
+      "Welcome",
+      "InvalidName",
+      "WelcomeUnavailable",
+    ]);
+    const type = (id: string | undefined) => map.types.find((each) => each.id === id);
+
+    const welcome = type(welcomeLater?.references[0]?.type);
+    expect(welcome?.package).toBe("@h4hkit/skippy-welcome-manager-contract");
+    // The Schema value and the type of the same name, each with its own line.
+    expect(welcome?.declarations.map((each) => each.source.split("\n")[0])).toEqual([
+      "export const Welcome = Schema.Struct({",
+      "export type Welcome = typeof Welcome.Type;",
+    ]);
+    expect(welcome?.declarations[1]?.line).toBeGreaterThan(welcome?.declarations[0]?.line ?? 0);
+
+    const invalidName = type(welcomeLater?.references[1]?.type);
+    expect(invalidName?.declarations[0]?.source).toMatch(/^\/\*\* The name can't be welcomed/);
+
+    // The contract class itself, which names the same types.
+    const contract = type(welcomeManager.type);
+    expect(contract?.declarations[0]?.source).toContain("export class WelcomeManager");
+    expect(contract?.references.map((each) => each.name)).toEqual([
+      "Welcome",
+      "InvalidName",
+      "WelcomeUnavailable",
+    ]);
   });
 
   test("maps the schema", () => {

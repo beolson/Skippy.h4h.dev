@@ -6,6 +6,6 @@ export default defineConfig({
   // Relative asset URLs, so the CLI can serve the build from any folder.
   base: "./",
   build: { outDir: "dist", emptyOutDir: true },
-  // In development, `service-map serve` supplies the data.
+  // In development, `system-map serve` supplies the data.
   server: { proxy: { "/api": "http://127.0.0.1:4310" } },
 });
