@@ -55,10 +55,16 @@ test("an identical map has no changes", () => {
 
 test("finds services added and removed", () => {
   const { changes } = compare({ commit, map: map([service("a")]) }, map([service("b")]), []);
-  expect(changes).toMatchObject({ a: "removed", b: "added", "a#run": "removed", "b#run": "added" });
+  expect(changes).toMatchObject({
+    a: "removed",
+    b: "added",
+    "a#run": "removed",
+    "b#run": "added",
+    "a@aLive#run": "removed",
+  });
 });
 
-test("a change inside an operation's code marks the operation, implementation and service", () => {
+test("a change inside an operation's code marks its code, implementation and service, not the contract", () => {
   const before = service("a");
   const after = service("a", {
     implementations: [
@@ -70,7 +76,7 @@ test("a change inside an operation's code marks the operation, implementation an
   });
   expect(compare({ commit, map: map([before]) }, map([after]), []).changes).toEqual({
     a: "changed",
-    "a#run": "changed",
+    "a@aLive#run": "changed",
     "a@aLive": "changed",
   });
 });
@@ -86,7 +92,7 @@ test("a new call is a change even where the code moved without other edits", () 
       },
     ],
   });
-  expect(compare({ commit, map: map([before]) }, map([after]), []).changes["a#run"]).toBe(
+  expect(compare({ commit, map: map([before]) }, map([after]), []).changes["a@aLive#run"]).toBe(
     "changed",
   );
   // Moving the same call to another line is not.
@@ -108,4 +114,23 @@ test("a contract change alone marks only the service", () => {
     [],
   );
   expect(changes).toEqual({ a: "changed" });
+});
+
+test("a new signature marks the contract's operation", () => {
+  const before = service("a");
+  const after = service("a", {
+    operations: [
+      {
+        name: "run",
+        signature: "run(n: number): void",
+        references: [],
+        fingerprint: "sig 2",
+        ...at,
+      },
+    ],
+  });
+  expect(compare({ commit, map: map([before]) }, map([after]), []).changes).toEqual({
+    a: "changed",
+    "a#run": "changed",
+  });
 });

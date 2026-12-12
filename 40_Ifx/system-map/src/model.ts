@@ -235,8 +235,9 @@ export interface ChangedFile {
  * item that differs, keyed as below; items left out are unchanged.
  *
  * - services and types: their id
- * - operations: `<service id>#<operation>`
+ * - a contract's operations, by signature: `<service id>#<operation>`
  * - implementations: `<service id>@<implementation name>`
+ * - the code of an implementation's operation: `<service id>@<implementation name>#<operation>`
  * - clients, jobs and tables: their id
  * - columns: `<table id>.<column name>`
  *

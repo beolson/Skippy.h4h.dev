@@ -517,7 +517,12 @@ export const App = () => {
                 .map((service) => (
                   <div key={service.id} className="group">
                     <h3>{spaced(service.className)}</h3>
-                    <OperationButtons service={service} current={current} onUseCase={openUseCase} />
+                    <OperationButtons
+                      service={service}
+                      current={current}
+                      diff={diff}
+                      onUseCase={openUseCase}
+                    />
                   </div>
                 ))}
             </div>
@@ -551,29 +556,58 @@ export const App = () => {
   );
 };
 
+/** Whether a use case changed: its signature, or the code of any implementation of it. */
+const useCaseChange = (
+  service: Service,
+  operation: string,
+  diff: SystemDiff | undefined,
+): Change | undefined =>
+  diff &&
+  (diff.changes[`${service.id}#${operation}`] ??
+    (service.implementations.some(
+      (implementation) => diff.changes[`${service.id}@${implementation.name}#${operation}`],
+    )
+      ? "changed"
+      : undefined));
+
 const OperationButtons = ({
   service,
   current,
+  diff,
   onUseCase,
 }: {
   service: Service;
   current?: UseCase | undefined;
+  diff?: SystemDiff | undefined;
   onUseCase: (manager: string, operation: string) => void;
 }) => (
   <div className="operations">
-    {service.operations.map((operation) => (
-      <button
-        key={operation.name}
-        type="button"
-        className={
-          current?.manager === service.id && current.operation === operation.name ? "active" : ""
-        }
-        onClick={() => onUseCase(service.id, operation.name)}
-        title={operation.signature}
-      >
-        {operation.name}
-      </button>
-    ))}
+    {service.operations.map((operation) => {
+      const change = useCaseChange(service, operation.name, diff);
+      return (
+        <button
+          key={operation.name}
+          type="button"
+          className={
+            current?.manager === service.id && current.operation === operation.name ? "active" : ""
+          }
+          onClick={() => onUseCase(service.id, operation.name)}
+          title={
+            change
+              ? `${operation.signature}\n(${change} since the base commit)`
+              : operation.signature
+          }
+        >
+          {operation.name}
+          {change && (
+            <>
+              {" "}
+              <ChangeBadge change={change} />
+            </>
+          )}
+        </button>
+      );
+    })}
   </div>
 );
 
@@ -713,7 +747,7 @@ const Details = ({
         {service.kind === "manager" && (
           <>
             <h3>Use cases</h3>
-            <OperationButtons service={service} onUseCase={onUseCase} />
+            <OperationButtons service={service} diff={diff} onUseCase={onUseCase} />
           </>
         )}
         {service.kind === "utility" && service.name === "queue-utility" && <Jobs map={map} />}
@@ -757,6 +791,14 @@ const Details = ({
                 <strong>{implementation.name}</strong>
               )}{" "}
               <span className="muted">({implementation.style})</span>
+              {(() => {
+                const changed = implementation.operations
+                  .filter((each) => change(`${service.id}@${implementation.name}#${each.name}`))
+                  .map((each) => each.name);
+                return changed.length > 0 ? (
+                  <div className="changed-operations">Code changed: {changed.join(", ")}</div>
+                ) : null;
+              })()}
               <div className="where">{where(implementation)}</div>
             </li>
           ))}

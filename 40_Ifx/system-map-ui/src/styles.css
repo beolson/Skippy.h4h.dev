@@ -665,3 +665,8 @@ details summary {
 button.link.strong {
   font-weight: 700;
 }
+
+.changed-operations {
+  font-size: 13px;
+  color: #a86400;
+}

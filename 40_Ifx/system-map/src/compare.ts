@@ -51,16 +51,32 @@ export const compare = (
       ),
   );
 
+  // An implementation's operations: the code that does each one.
+  const code = (map: SystemMap) =>
+    map.services.flatMap((service) =>
+      service.implementations.flatMap((implementation) =>
+        implementation.operations.map((operation) => ({
+          id: `${service.id}@${implementation.name}#${operation.name}`,
+          operation,
+        })),
+      ),
+    );
+  diffBy(
+    changes,
+    code(baseMap),
+    code(current),
+    (each) => each.id,
+    (a, b) =>
+      a.operation.fingerprint !== b.operation.fingerprint ||
+      !same(chain(a.operation.steps), chain(b.operation.steps)),
+  );
+
+  // A contract's operations: only their signatures. What changed in the code is above.
   const operations = (map: SystemMap) =>
     map.services.flatMap((service) =>
       service.operations.map((operation) => ({
         id: `${service.id}#${operation.name}`,
         signature: operation.fingerprint,
-        // What each implementation does for it.
-        code: service.implementations.map((implementation) => {
-          const done = implementation.operations.find((each) => each.name === operation.name);
-          return [implementation.name, done?.fingerprint, chain(done?.steps ?? [])];
-        }),
       })),
     );
   diffBy(
@@ -68,7 +84,7 @@ export const compare = (
     operations(baseMap),
     operations(current),
     (each) => each.id,
-    (a, b) => a.signature !== b.signature || !same(a.code, b.code),
+    (a, b) => a.signature !== b.signature,
   );
 
   diffBy(
