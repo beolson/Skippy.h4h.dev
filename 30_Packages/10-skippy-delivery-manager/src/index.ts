@@ -1,1 +1,1 @@
-export { DeliveryManagerWorkflow, deliveryDelay } from "./delivery-manager-workflow";
+export { DeliveryManagerWorkflow } from "./delivery-manager-workflow";

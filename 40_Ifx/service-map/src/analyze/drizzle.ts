@@ -1,0 +1,172 @@
+import type * as M from "../model";
+import { is, type Node, type Workspace } from "./ts";
+
+const dialects: Record<string, M.Table["dialect"]> = {
+  pgTable: "pg",
+  mysqlTable: "mysql",
+  sqliteTable: "sqlite",
+};
+
+/** A `.references(() => other.column)` found while parsing, resolved once every table is known. */
+export interface PendingReference {
+  readonly table: string;
+  readonly column: string;
+  readonly targetTableKey: string | undefined;
+  readonly targetProperty: string;
+}
+
+const unwrap = (node: Node): Node =>
+  is.isParenthesizedExpression(node) || is.isAsExpression(node) || is.isSatisfiesExpression(node)
+    ? unwrap(node.expression)
+    : node;
+
+const text = (node: Node | undefined) =>
+  node && (is.isStringLiteral(node) || is.isNoSubstitutionTemplateLiteral(node))
+    ? node.text
+    : undefined;
+
+/**
+ * `const users = pgTable("users", { … })`, with `pgTable` (or `mysqlTable`, `sqliteTable`)
+ * imported from `drizzle-orm`. The columns argument may be an object or `(t) => ({ … })`.
+ */
+export const parseTable = (
+  workspace: Workspace,
+  declaration: Node,
+  packageName: string,
+): { table: M.Table; references: Array<PendingReference> } | undefined => {
+  if (!is.isVariableDeclaration(declaration) || !declaration.initializer) return undefined;
+  const call = unwrap(declaration.initializer);
+  if (!is.isCallExpression(call)) return undefined;
+  const callee = unwrap(call.expression);
+  const calleeName = is.isIdentifier(callee)
+    ? callee
+    : is.isPropertyAccessExpression(callee)
+      ? callee.name
+      : undefined;
+  const resolved = workspace.resolve(calleeName);
+  const dialect = resolved ? dialects[resolved.name] : undefined;
+  if (!resolved || !dialect) return undefined;
+  if (!resolved.declarations.some((handle) => handle.path.includes("/drizzle-orm/")))
+    return undefined;
+
+  const name = text(call.arguments[0]);
+  let columnsNode: Node | undefined = call.arguments[1] && unwrap(call.arguments[1]);
+  if (columnsNode && (is.isArrowFunction(columnsNode) || is.isFunctionExpression(columnsNode))) {
+    const body = columnsNode.body;
+    columnsNode = body && is.isBlock(body) ? undefined : body && unwrap(body);
+  }
+  if (!name || !columnsNode || !is.isObjectLiteralExpression(columnsNode)) return undefined;
+
+  const id = `${packageName}/${name}`;
+  const columns: Array<M.Column> = [];
+  const references: Array<PendingReference> = [];
+  for (const property of columnsNode.properties) {
+    if (!is.isPropertyAssignment(property)) continue;
+    const parsed = parseColumn(
+      workspace,
+      property.name.getText().replace(/^["']|["']$/g, ""),
+      property.initializer,
+    );
+    if (!parsed) continue;
+    columns.push(parsed.column);
+    if (parsed.reference)
+      references.push({ table: id, column: parsed.column.name, ...parsed.reference });
+  }
+
+  return {
+    table: {
+      id,
+      name,
+      variable: declaration.name.getText(),
+      dialect,
+      package: packageName,
+      ...workspace.locate(declaration.name),
+      columns,
+    },
+    references,
+  };
+};
+
+/**
+ * `text("stored_at", { enum: [...] }).notNull().default(…)`: the base builder gives the type, and
+ * each chained call an attribute.
+ */
+export const parseColumn = (
+  workspace: Workspace,
+  property: string,
+  initializer: Node,
+):
+  | {
+      column: M.Column;
+      reference?: { targetTableKey: string | undefined; targetProperty: string };
+    }
+  | undefined => {
+  const modifiers: Array<{ name: string; arguments: ReadonlyArray<Node> }> = [];
+  let current = unwrap(initializer);
+  while (is.isCallExpression(current)) {
+    const callee = unwrap(current.expression);
+    if (is.isPropertyAccessExpression(callee) && is.isCallExpression(unwrap(callee.expression))) {
+      modifiers.push({ name: callee.name.text, arguments: current.arguments });
+      current = unwrap(callee.expression);
+      continue;
+    }
+    break;
+  }
+  if (!is.isCallExpression(current)) return undefined;
+  const base = unwrap(current.expression);
+  const type = is.isIdentifier(base)
+    ? base.text
+    : is.isPropertyAccessExpression(base)
+      ? base.name.text
+      : undefined;
+  if (!type) return undefined;
+
+  let name = property;
+  let enumValues: Array<string> | undefined;
+  for (const argument of current.arguments) {
+    const value = text(argument);
+    if (value !== undefined) name = value;
+    if (is.isObjectLiteralExpression(argument)) {
+      for (const option of argument.properties) {
+        if (
+          is.isPropertyAssignment(option) &&
+          option.name.getText() === "enum" &&
+          is.isArrayLiteralExpression(unwrap(option.initializer))
+        ) {
+          const list = unwrap(option.initializer);
+          if (is.isArrayLiteralExpression(list)) {
+            enumValues = list.elements
+              .map((element) => text(element))
+              .filter((each) => each !== undefined);
+          }
+        }
+      }
+    }
+  }
+
+  const has = (modifier: string) => modifiers.some((each) => each.name === modifier);
+  let reference: { targetTableKey: string | undefined; targetProperty: string } | undefined;
+  const references = modifiers.find((each) => each.name === "references");
+  const target = references?.arguments[0] && unwrap(references.arguments[0]);
+  if (target && (is.isArrowFunction(target) || is.isFunctionExpression(target)) && target.body) {
+    const body = unwrap(target.body);
+    if (is.isPropertyAccessExpression(body)) {
+      reference = {
+        targetTableKey: workspace.resolve(unwrap(body.expression))?.keys[0],
+        targetProperty: body.name.text,
+      };
+    }
+  }
+
+  const column: M.Column = {
+    name,
+    property,
+    type,
+    notNull: has("notNull") || has("primaryKey"),
+    primaryKey: has("primaryKey"),
+    unique: has("unique"),
+    hasDefault: modifiers.some((each) => /^(\$?default|\$onUpdate|generated)/i.test(each.name)),
+    ...(enumValues ? { enumValues } : {}),
+  };
+  return reference ? { column, reference } : { column };
+};

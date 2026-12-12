@@ -15,6 +15,7 @@
     "@h4hkit/skippy-formatting-engine-contract": "workspace:*",
     "@h4hkit/skippy-id-utility-contract": "workspace:*",
     "@h4hkit/skippy-message-access-contract": "workspace:*",
+    "@h4hkit/skippy-punctuation-engine-contract": "workspace:*",
     "@h4hkit/skippy-welcome-manager-contract": "workspace:*",
     "effect": "catalog:"
   },

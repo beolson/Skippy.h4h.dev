@@ -5,7 +5,7 @@ import { Effect, Schema } from "effect";
 import { Activity, DurableClock, Workflow } from "effect/workflow";
 
 /** How long delivery takes. A durable sleep: it survives the worker restarting. */
-export const deliveryDelay = "5 seconds";
+const deliveryDelay = "5 seconds";
 
 const Delivery = Workflow.make("delivery", {
   payload: { messageId: Schema.String },

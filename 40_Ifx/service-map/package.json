@@ -1,0 +1,33 @@
+{
+  "name": "@h4hkit/service-map",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Maps a service-ifx workspace: its services, their call chains and its database schema, as JSON or as IDesign diagrams.",
+  "bin": {
+    "service-map": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/analyze/index.ts",
+    "./model": "./src/model.ts"
+  },
+  "scripts": {
+    "build": "vp -C ../service-map-ui build && vp build && node scripts/copy-ui.mjs",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "typescript": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@h4hkit/service-ifx": "workspace:*",
+    "@types/node": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

@@ -21,9 +21,10 @@ setup:
 dev:
     aspire run --apphost {{ apphost }}
 
-# Verify format, lint and types
-check: _routes
+# Verify format, lint and types, and the service rules the compiler can't see (service-map check)
+check: _routes _service-map
     vp check
+    node 40_Ifx/service-map/dist/cli.mjs check --root .
 
 # Auto-fix format and lint
 fix: _routes
@@ -56,6 +57,17 @@ db-generate name:
 # Run the system startup tasks (such as migrations) against DB_URI. `just dev` and `just uat` do this first.
 startup:
     vp -C 20_Apps/skippy-cli run startup
+
+# Serve diagrams of the services, their call chains and the schema, on http://127.0.0.1:4310
+map: (_service-map)
+    node 40_Ifx/service-map/dist/cli.mjs serve --root .
+
+# Write the service map as JSON, e.g. `just map-json map.json`
+map-json out="service-map.json": (_service-map)
+    node 40_Ifx/service-map/dist/cli.mjs json --root . --out {{ out }}
+
+_service-map:
+    vp -C 40_Ifx/service-map run build > /dev/null
 
 # Everything CI verifies: check, test and build
 ci: check test build

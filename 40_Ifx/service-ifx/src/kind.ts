@@ -27,7 +27,8 @@ export interface Branded<K extends ServiceKind> {
 export interface AllowedDependencies {
   readonly client: "manager" | "scope";
   readonly manager: "resource-access" | "engine" | "utility" | "job-client" | "scope";
-  readonly engine: "engine" | "utility" | "scope";
+  // Engines never call each other: when two engines take part in a use case, the manager calls both.
+  readonly engine: "utility" | "scope";
   readonly "resource-access": "utility" | "scope";
   readonly utility: "unbranded" | "scope";
   readonly "job-client": "utility" | "scope";

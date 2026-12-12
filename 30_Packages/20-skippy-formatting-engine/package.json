@@ -12,7 +12,6 @@
   "dependencies": {
     "@h4hkit/service-ifx": "workspace:*",
     "@h4hkit/skippy-formatting-engine-contract": "workspace:*",
-    "@h4hkit/skippy-punctuation-engine-contract": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -6,6 +6,7 @@ import {
   type MessageRecord,
   type MessageStatus,
 } from "@h4hkit/skippy-message-access-contract";
+import { PunctuationEngine } from "@h4hkit/skippy-punctuation-engine-contract";
 import { Manager } from "@h4hkit/service-ifx";
 import {
   InvalidName,
@@ -27,13 +28,15 @@ const toWelcome = (message: MessageRecord): Welcome => ({
 });
 
 /**
- * Welcomes now, or later through `DeliveryJob`. Calls an engine, a utility and a ResourceAccess,
- * and reaches `DeliveryManager` only by queueing a job.
+ * Welcomes now, or later through `DeliveryJob`. Orchestrates two engines (formatting, then
+ * punctuation), a utility and a ResourceAccess, and reaches `DeliveryManager` only by queueing a
+ * job.
  */
 export const WelcomeManagerLive = Manager.layer(
   WelcomeManager,
   Effect.gen(function* () {
     const formatting = yield* FormattingEngine;
+    const punctuation = yield* PunctuationEngine;
     const ids = yield* IdUtility;
     const messages = yield* MessageAccess;
     const deliveries = yield* DeliveryJob.Client;
@@ -42,11 +45,12 @@ export const WelcomeManagerLive = Manager.layer(
       name: string,
       status: MessageStatus,
     ) {
-      const text = yield* formatting
+      const greeting = yield* formatting
         .format(name)
         .pipe(
           Effect.mapError((error) => new InvalidName({ name: error.name, reason: error.reason })),
         );
+      const text = yield* punctuation.punctuate(greeting);
       const record: MessageRecord = { id: yield* ids.next(), recipient: name.trim(), text, status };
       yield* messages.store(record).pipe(Effect.mapError(unavailable));
       return record;
