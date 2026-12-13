@@ -164,7 +164,7 @@ Member removal is expected to be rare, so v1 keeps it to the single keep-or-remo
 
 **Open questions**
 
-- [ ] How do members join a household, and who can invite or remove members?
+- [x] How do members join a household, and who can invite or remove members? A household manager invites them by email (they become guests in the Entra tenant and sign in with Google or an emailed code), and can remove them; see [sign-in.md](../../sign-in.md).
 - [ ] Should rule changes apply to existing synced events immediately, as drafted, or only from the next sync?
 - [ ] Does the app send reminders or notifications for events?
 - [ ] Which calendar views are needed (day, week, month, agenda) and can members filter by person?

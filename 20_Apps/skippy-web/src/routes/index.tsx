@@ -4,11 +4,12 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { EventEditor } from "@/components/event-editor";
 import { Header } from "@/components/header";
-import { MemberPicker } from "@/components/member-picker";
-import { hasMember, useSession } from "@/lib/session";
+import { MemberSwatch } from "@/components/member-swatch";
+import { edgeStyle } from "@/lib/colors";
+import { useSession } from "@/lib/session";
 import { addDays, dayKey, onDay, parseDay, startOfWeek, timeLabel } from "@/lib/time";
 import { decode } from "@/lib/wire";
-import { EventsView, getEvents, getSession } from "@/server/functions";
+import { EventsView, getEvents } from "@/server/functions";
 
 type Search = { week?: string; members?: string; deleted?: boolean };
 
@@ -23,9 +24,8 @@ export const Route = createFileRoute("/")({
     ...(search.deleted === true ? { deleted: true } : {}),
   }),
   loaderDeps: ({ search }) => search,
-  loader: async ({ deps }) => {
-    const session = await getSession();
-    if (!hasMember(session)) return { session, events: [] as unknown };
+  loader: async ({ deps, context }) => {
+    const session = context.session;
     const week = deps.week ? parseDay(deps.week) : startOfWeek(new Date());
     // A day either side, for all-day events and zones far from UTC; each day filters its own.
     const events: unknown = await getEvents({
@@ -55,14 +55,15 @@ function Home() {
   const router = useRouter();
   const [editing, setEditing] = useState<{ eventId?: number; day: string }>();
 
-  const member = session.member;
-  if (!member) return <MemberPicker members={session.members} />;
+  // The root route sends anyone not signed in to /sign-in first.
+  const member = session.member!;
 
   const week = search.week ? parseDay(search.week) : startOfWeek(new Date());
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const today = dayKey(new Date());
   const filter = search.members ? search.members.split(",").map(Number) : [];
-  const nameOf = (id: number) => session.members.find((m) => m.id === id)?.displayName ?? "?";
+  const memberOf = (id: number) => session.members.find((m) => m.id === id);
+  const nameOf = (id: number) => memberOf(id)?.displayName ?? "?";
 
   const go = (to: Search) => navigate({ search: (prev) => ({ ...prev, ...to }) });
   const toggleFilter = (id: number) => {
@@ -140,13 +141,14 @@ function Home() {
           >
             Everyone
           </Button>
-          {session.members.map((m) => (
+          {session.active.map((m) => (
             <Button
               key={m.id}
               variant={filter.includes(m.id) ? "secondary" : "ghost"}
               size="xs"
               onClick={() => toggleFilter(m.id)}
             >
+              <MemberSwatch member={m} size={8} />
               {m.displayName}
             </Button>
           ))}
@@ -181,6 +183,12 @@ function Home() {
                     key={event.id}
                     type="button"
                     onClick={() => setEditing({ eventId: event.id, day: key })}
+                    style={edgeStyle(
+                      event.members.flatMap((id) => {
+                        const tagged = memberOf(id);
+                        return tagged ? [tagged.color] : [];
+                      }),
+                    )}
                     className={`rounded-md px-2 py-1 text-left text-xs ${event.allDay ? "bg-primary/15" : "bg-muted"} ${event.deleted ? "line-through opacity-60" : ""}`}
                   >
                     <div className="font-medium">
@@ -211,6 +219,7 @@ function Home() {
           day={editing.day}
           me={member}
           members={session.members}
+          active={session.active}
           onClose={() => setEditing(undefined)}
           onChanged={() => router.invalidate()}
         />

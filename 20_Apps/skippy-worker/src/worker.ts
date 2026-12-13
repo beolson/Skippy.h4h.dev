@@ -5,6 +5,7 @@ import { IntegrationManagerLive } from "@h4hkit/skippy-integration-manager";
 import {
   IntegrationManager,
   RemoveAccountJob,
+  RemoveMemberJob,
   SyncAccountJob,
   SyncRequest,
 } from "@h4hkit/skippy-integration-manager-contract";
@@ -53,6 +54,10 @@ export const Workers = Layer.mergeAll(
   // After an unlink: the account's calendar data, then the account.
   Job.worker(RemoveAccountJob, ({ accountId }) =>
     IntegrationManager.use((m) => m.removeAccount(accountId)),
+  ),
+  // After a member is removed with their events: their accounts' data, then their tags.
+  Job.worker(RemoveMemberJob, ({ memberId }) =>
+    IntegrationManager.use((m) => m.removeMember(memberId)),
   ),
   Sweep,
 );

@@ -55,6 +55,11 @@ const usersStub = ResourceAccess.succeed(UserAccess, {
   removeAccount: () => Effect.die("unused"),
   addMember: () => Effect.die("unused"),
   members: () => Effect.succeed([]),
+  memberByObjectId: () => Effect.die("unused"),
+  updateMember: () => Effect.die("unused"),
+  inviteGuest: () => Effect.die("unused"),
+  recordSignIn: () => Effect.die("unused"),
+  removeMember: () => Effect.die("unused"),
 });
 
 const event = (
@@ -130,6 +135,7 @@ const calendarStub = (name: string, calls: Array<string>, scheduled: Set<number>
     ingest: () => Effect.die("unused"),
     digest: () => Effect.die("unused"),
     removeAccount: () => Effect.void,
+    removeMember: () => Effect.void,
     events: (query) =>
       Effect.succeed(
         (query.ids ?? [])

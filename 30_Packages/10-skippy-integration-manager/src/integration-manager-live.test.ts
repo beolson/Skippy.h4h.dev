@@ -31,7 +31,8 @@ const setup = (calls: Array<string>, options: { connected?: boolean; revoked?: b
     authorize: () => Effect.die("unused"),
     connect: () => Effect.die("unused"),
     member: () => Effect.succeed(Option.none()),
-    accounts: () => Effect.succeed([]),
+    accounts: (memberId) =>
+      Effect.succeed(memberId === 1 ? [account(10, "google"), account(11, "apple")] : []),
     account: () => Effect.succeed(Option.none()),
     open: (id) =>
       Effect.succeed(
@@ -49,6 +50,11 @@ const setup = (calls: Array<string>, options: { connected?: boolean; revoked?: b
     removeAccount: (id) => Effect.sync(() => (calls.push(`user remove ${id}`), Option.none())),
     addMember: () => Effect.die("unused"),
     members: () => Effect.succeed([]),
+    memberByObjectId: () => Effect.die("unused"),
+    updateMember: () => Effect.die("unused"),
+    inviteGuest: () => Effect.die("unused"),
+    recordSignIn: () => Effect.die("unused"),
+    removeMember: () => Effect.die("unused"),
   });
   const calendar = (name: string) =>
     ResourceAccess.succeed(CalendarAccess, {
@@ -75,6 +81,7 @@ const setup = (calls: Array<string>, options: { connected?: boolean; revoked?: b
           return new DigestResult({ upserted: 2, removed: 1, skipped: 0 });
         }),
       removeAccount: (id) => Effect.sync(() => void calls.push(`calendar remove ${id}`)),
+      removeMember: (id) => Effect.sync(() => void calls.push(`calendar remove member ${id}`)),
       events: () => Effect.succeed([]),
       createEvent: () => Effect.die("unused"),
       updateEvent: () => Effect.die("unused"),
@@ -158,5 +165,20 @@ describe("IntegrationManagerLive", () => {
       setup(calls),
     );
     expect(calls).toEqual(["calendar remove 10", "user remove 10"]);
+  });
+
+  test("removing a member removes each of their accounts, then their tags", async () => {
+    const calls: Array<string> = [];
+    await run(
+      IntegrationManager.use((m) => m.removeMember(1)),
+      setup(calls),
+    );
+    expect(calls).toEqual([
+      "calendar remove 10",
+      "user remove 10",
+      "calendar remove 11",
+      "user remove 11",
+      "calendar remove member 1",
+    ]);
   });
 });

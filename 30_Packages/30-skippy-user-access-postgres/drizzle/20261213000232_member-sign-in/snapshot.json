@@ -1,0 +1,327 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d564be73-2ab4-4a35-9d2b-04737a71cc99",
+  "prevIds": [
+    "3fa8b749-dd1d-4f6c-a452-4154c1f9b1f9"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "user",
+        "members",
+        "email"
+      ],
+      "writes": [
+        "s|col|user.members.email",
+        "n|col|user.members.email",
+        "e|col|user.members.email"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "user",
+        "members",
+        "entra_object_id"
+      ],
+      "writes": [
+        "s|col|user.members.entra_object_id",
+        "n|col|user.members.entra_object_id",
+        "e|col|user.members.entra_object_id"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "user",
+        "members",
+        "role"
+      ],
+      "writes": [
+        "s|col|user.members.role",
+        "n|col|user.members.role",
+        "e|col|user.members.role"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "user",
+        "members",
+        "color"
+      ],
+      "writes": [
+        "s|col|user.members.color",
+        "n|col|user.members.color",
+        "e|col|user.members.color"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "user",
+        "members",
+        "status"
+      ],
+      "writes": [
+        "s|col|user.members.status",
+        "n|col|user.members.status",
+        "e|col|user.members.status"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "user",
+        "members",
+        "invited_at"
+      ],
+      "writes": [
+        "s|col|user.members.invited_at",
+        "n|col|user.members.invited_at",
+        "e|col|user.members.invited_at"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "user",
+        "members",
+        "signed_in_at"
+      ],
+      "writes": [
+        "s|col|user.members.signed_in_at",
+        "n|col|user.members.signed_in_at",
+        "e|col|user.members.signed_in_at"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "user",
+        "members"
+      ],
+      "writes": [
+        "s|uq|user.members.members_entra_object_id_key",
+        "n|uq|user.members.members_entra_object_id_key",
+        "e|uq|user.members.members_entra_object_id_key",
+        "n|con|user.members.members_entra_object_id_key",
+        "n|rel|user.members_entra_object_id_key"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|user.members.entra_object_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "user",
+        "members",
+        "members_active_email"
+      ],
+      "writes": [
+        "s|idx|user.members_active_email",
+        "n|idx|user.members_active_email",
+        "e|idx|user.members_active_email",
+        "n|rel|user.members_active_email"
+      ],
+      "reads": [
+        "n|tbl|user.members",
+        "n|sch|user"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "user",
+        "table": "members",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "user",
+        "table": "members",
+        "name": "entra_object_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "user",
+        "table": "members",
+        "name": "role",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'member'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "user",
+        "table": "members",
+        "name": "color",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "user",
+        "table": "members",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "user",
+        "table": "members",
+        "name": "invited_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "user",
+        "table": "members",
+        "name": "signed_in_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "user",
+        "table": "members",
+        "name": "members_active_email",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"email\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"status\" = 'active'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "user",
+        "table": "members",
+        "name": "members_entra_object_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "entra_object_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

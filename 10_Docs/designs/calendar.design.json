@@ -1,13 +1,13 @@
 {
   "designVersion": 1,
   "title": "Shared household calendar",
-  "summary": "A basic first pass, for a single household. Members connect Google and Apple accounts through AccountManager, choose which of their calendars to share through CalendarManager, and IntegrationManager syncs them into one shared calendar, alongside events created here. Events are event-sourced: every version is a row, pointing to the one before. Syncing is a durable workflow in the worker: a sweep finds the accounts that are due; each sync ingests the provider's raw changes into landing tables, then digests them into the shared calendar, applying the sync rules. Few, deep services: AccountManager (member-facing: the user account and its connections), CalendarManager (member-facing: calendars and events), IntegrationManager (syncing), one UserAccess, and one CalendarAccess contract with a shared base class (tables, landing, digest rules) and Google and Apple subclasses, each in its own package, picked per account with service-ifx's new Strategy, built on Effect's LayerMap. Recurrence handling, privacy rules and duplicate merging are left for later. Spec: 10_Docs/designs/calendar/FunctionalRequirements.md. Until there is sign-in, the web app has a member picker: AccountManager lists and adds members (manageMembers, queryMembers).",
+  "summary": "A basic first pass, for a single household. Members connect Google and Apple accounts through AccountManager, choose which of their calendars to share through CalendarManager, and IntegrationManager syncs them into one shared calendar, alongside events created here. Events are event-sourced: every version is a row, pointing to the one before. Syncing is a durable workflow in the worker: a sweep finds the accounts that are due; each sync ingests the provider's raw changes into landing tables, then digests them into the shared calendar, applying the sync rules. Few, deep services: AccountManager (member-facing: the user account and its connections), CalendarManager (member-facing: calendars and events), IntegrationManager (syncing), one UserAccess, and one CalendarAccess contract with a shared base class (tables, landing, digest rules) and Google and Apple subclasses, each in its own package, picked per account with service-ifx's new Strategy, built on Effect's LayerMap. Recurrence handling, privacy rules and duplicate merging are left for later. Spec: 10_Docs/designs/calendar/FunctionalRequirements.md. Members sign in with Entra, and AccountManager lists and manages them (manageMembers, queryMembers): see sign-in.design.json.",
   "services": [
     {
       "className": "AccountManager",
       "kind": "manager",
       "package": "@h4hkit/skippy-account-manager-contract",
-      "notes": "A member's user account, called only from the web app: the member, and the connections they make to Google (OAuth) and Apple (Apple ID with an app-specific password). It connects, reconnects and disconnects; it never touches calendars. Which calendars to sync, and syncing them, are CalendarManager's and IntegrationManager's. Two use cases: manageAccount takes a tagged command, so new commands (a profile, inviting members) add tags, not operations; queryAccount reads. One implementation, AccountManagerLive. It calls only UserAccess, which makes the connections, and queues `remove-account` to clean up after a disconnect. Permissions: the app asks for features (Feature: calendar.read today; calendar.write when the app writes back), never for provider scopes, which only UserAccess knows. AccountManagerLive is configured with the features the app currently needs (`RequiredFeatures`, from configuration). Each account reports the features its grant covers and those it is missing, so when a release adds a feature, every account shows it is missing, and the account page asks the member to approve it with updateLink. Members: until there is sign-in, the web app asks who you are with a member picker, and keeps the choice in a cookie. manageMembers adds a member, queryMembers lists them; both go through UserAccess. Replace the picker with sign-in later, without changing the rest.",
+      "notes": "A member's user account, called only from the web app: the member, and the connections they make to Google (OAuth) and Apple (Apple ID with an app-specific password). It connects, reconnects and disconnects; it never touches calendars. Which calendars to sync, and syncing them, are CalendarManager's and IntegrationManager's. Two use cases: manageAccount takes a tagged command, so new commands (a profile, inviting members) add tags, not operations; queryAccount reads. One implementation, AccountManagerLive. It calls only UserAccess, which makes the connections, and queues `remove-account` to clean up after a disconnect. Permissions: the app asks for features (Feature: calendar.read today; calendar.write when the app writes back), never for provider scopes, which only UserAccess knows. AccountManagerLive is configured with the features the app currently needs (`RequiredFeatures`, from configuration). Each account reports the features its grant covers and those it is missing, so when a release adds a feature, every account shows it is missing, and the account page asks the member to approve it with updateLink. Members: they sign in with Entra; signIn, inviting, roles and colors are in sign-in.design.json. manageMembers adds a member, queryMembers lists them; both go through UserAccess.",
       "operations": [
         {
           "name": "manageAccount",
@@ -30,15 +30,22 @@
         },
         {
           "name": "manageMembers",
-          "signature": "manageMembers( actorId: Option.Option<number>, command: MemberCommand, ): Effect.Effect<Member, MemberRejected>",
-          "calls": ["user-access#addMember"],
+          "signature": "manageMembers(actorId: number, command: MemberCommand): Effect.Effect<Member, MemberRejected>",
+          "calls": [
+            "job:remove-member",
+            "user-access#addMember",
+            "user-access#inviteGuest",
+            "user-access#members",
+            "user-access#removeMember",
+            "user-access#updateMember"
+          ],
           "notes": "One use case for the household's members, by the command's tag. add: a new member with a display name (trimmed, 1 to 60 characters: the schema checks it). actorId is the member adding them, or none for the first member. Inviting and removing members come later, as new tags."
         },
         {
           "name": "queryMembers",
           "signature": "queryMembers(): Effect.Effect<ReadonlyArray<Member>>",
           "calls": ["user-access#members"],
-          "notes": "Every member of the household, by name: what the member picker and assignment lists show."
+          "notes": "Every member of the household, by name: what the household page and assignment lists show."
         }
       ]
     },
@@ -46,7 +53,7 @@
       "className": "CalendarManager",
       "kind": "manager",
       "package": "@h4hkit/skippy-calendar-manager-contract",
-      "notes": "The shared calendar, called only from the web app, as four use cases. manageCalendars and queryCalendars: for each connected account, which of its calendars to sync, the sync settings, and Sync now. manageEvents and queryEvents: the events. Each takes a tagged command or a query object, so the contract stays small as they grow. It never connects an account (AccountManager) and never syncs (IntegrationManager): Sync now, and the first sync after calendars are chosen, queue IntegrationManager's `sync-account` job and return at once. One implementation, CalendarManagerLive. Discovering an account's calendars reaches the provider, so it selects the CalendarAccess implementation by provider with service-ifx's `Strategy` (a kind-checked wrapper over Effect's `LayerMap`): `access.discover(…).pipe(Effect.provide(strategy.select(provider)))`, where `strategy = yield* Strategy.of(CalendarAccess)`. The rest use the strategy's default: the shared base class implements them once for both providers.",
+      "notes": "The shared calendar, called only from the web app, as four use cases. manageCalendars and queryCalendars: for each connected account, which of its calendars to sync, the sync settings, and Sync now. manageEvents and queryEvents: the events. Each takes a tagged command or a query object, so the contract stays small as they grow. It never connects an account (AccountManager) and never syncs (IntegrationManager): Sync now, and the first sync after calendars are chosen, queue IntegrationManager's `sync-account` job and return at once. One implementation, CalendarManagerLive. Discovering an account's calendars reaches the provider, so it selects the CalendarAccess implementation by provider with service-ifx's `Strategy` (a kind-checked wrapper over Effect's `LayerMap`): `access.discover(\u2026).pipe(Effect.provide(strategy.select(provider)))`, where `strategy = yield* Strategy.of(CalendarAccess)`. The rest use the strategy's default: the shared base class implements them once for both providers.",
       "operations": [
         {
           "name": "manageCalendars",
@@ -131,7 +138,7 @@
       "className": "UserAccess",
       "kind": "resource-access",
       "package": "@h4hkit/skippy-user-access-contract",
-      "notes": "Users: the household's members, and each member's connected accounts with their encrypted credentials, granted scopes and status. Nothing about calendars or syncing: the sync schedule is CalendarAccess's. It also makes the connections: it is the only service that holds credentials, so it is the one that obtains them. Google: the OAuth consent URL and redeeming the code for a refresh token, over Effect's HttpClient inside the package (src/google-oauth.ts). Apple: checking the Apple ID and app-specific password with one authenticated request for the account's principal on iCloud's CalDAV server (src/icloud-login.ts), which proves the login without reading any calendar. It records the scopes each grant covers, as the provider reported them, and is the only service that maps features to scopes (src/scopes.ts): Google calendar.read is `…/auth/calendar.readonly`, calendar.write `…/auth/calendar.events`; an Apple app-specific password is one scope, `caldav`, which covers every feature. Credentials, and the OAuth state, are encrypted inside the package (src/crypto.ts): authenticated encryption (AES-256-GCM, node:crypto) with an application key from configuration. Ciphertext carries a key id, so the key can be rotated, or moved to a KMS, without touching callers. It is not a Utility because nothing else encrypts; should a second service need to, it can be lifted into one then. Credentials are decrypted only by `open`, so callers never handle ciphertext. There is a single household, so it has no table: every member is in it. Members are added with addMember (the member picker, until there is sign-in); inviting and removing them is left for a later pass.",
+      "notes": "Users: the household's members, and each member's connected accounts with their encrypted credentials, granted scopes and status. Nothing about calendars or syncing: the sync schedule is CalendarAccess's. It also makes the connections: it is the only service that holds credentials, so it is the one that obtains them. Google: the OAuth consent URL and redeeming the code for a refresh token, over Effect's HttpClient inside the package (src/google-oauth.ts). Apple: checking the Apple ID and app-specific password with one authenticated request for the account's principal on iCloud's CalDAV server (src/icloud-login.ts), which proves the login without reading any calendar. It records the scopes each grant covers, as the provider reported them, and is the only service that maps features to scopes (src/scopes.ts): Google calendar.read is `\u2026/auth/calendar.readonly`, calendar.write `\u2026/auth/calendar.events`; an Apple app-specific password is one scope, `caldav`, which covers every feature. Credentials, and the OAuth state, are encrypted inside the package (src/crypto.ts): authenticated encryption (AES-256-GCM, node:crypto) with an application key from configuration. Ciphertext carries a key id, so the key can be rotated, or moved to a KMS, without touching callers. It is not a Utility because nothing else encrypts; should a second service need to, it can be lifted into one then. Credentials are decrypted only by `open`, so callers never handle ciphertext. There is a single household, so it has no table: every member is in it. Members are added with addMember; inviting and removing them are in sign-in.design.json.",
       "operations": [
         {
           "name": "migrate",
@@ -192,7 +199,7 @@
         },
         {
           "name": "addMember",
-          "signature": "addMember( actorId: Option.Option<number>, displayName: string, ): Effect.Effect<MemberRecord, UserAccessError>",
+          "signature": "addMember( actorId: Option.Option<number>, draft: MemberDraft, ): Effect.Effect<MemberRecord, UserAccessError | EmailTaken>",
           "calls": ["table:members"]
         },
         {
@@ -247,7 +254,7 @@
           "name": "claimDue",
           "signature": "claimDue( now: DateTime.Utc, limit: number, ): Effect.Effect<ReadonlyArray<DueRecord>, CalendarAccessError>",
           "calls": ["database-utility#drizzle", "table:sync_schedules"],
-          "notes": "UPDATE … FOR UPDATE SKIP LOCKED on schedules with next_sync_at <= now, moving next_sync_at to now + interval."
+          "notes": "UPDATE \u2026 FOR UPDATE SKIP LOCKED on schedules with next_sync_at <= now, moving next_sync_at to now + interval."
         },
         {
           "name": "recordSync",
@@ -265,7 +272,7 @@
             "table:sync_schedules",
             "table:calendars"
           ],
-          "notes": "The data ingest step. Reads the window from the account's sync schedule (now − look back to now + look ahead). Takes the cursor from the account's last ingested batch, and the provider class's fetchChanges hook fetches every change since it from each selected calendar of the account (Google sync tokens; CalDAV sync-collection). It is a full pull when there is no earlier batch, the provider rejects the cursor, or the window differs from the last batch's. Writes one landing batch, with each change exactly as the provider returned it (Google's event JSON; CalDAV's iCalendar text), its new cursor and window, in one transaction, replacing any earlier attempt at the same batch id. Nothing in the shared calendar changes."
+          "notes": "The data ingest step. Reads the window from the account's sync schedule (now \u2212 look back to now + look ahead). Takes the cursor from the account's last ingested batch, and the provider class's fetchChanges hook fetches every change since it from each selected calendar of the account (Google sync tokens; CalDAV sync-collection). It is a full pull when there is no earlier batch, the provider rejects the cursor, or the window differs from the last batch's. Writes one landing batch, with each change exactly as the provider returned it (Google's event JSON; CalDAV's iCalendar text), its new cursor and window, in one transaction, replacing any earlier attempt at the same batch id. Nothing in the shared calendar changes."
         },
         {
           "name": "digest",
@@ -296,7 +303,7 @@
           "name": "events",
           "signature": "events(query: QueryRecord): Effect.Effect<ReadonlyArray<EventRecord>, CalendarAccessError>",
           "calls": ["table:calendar_events", "table:event_members", "database-utility#drizzle"],
-          "notes": "The latest version of each event (`DISTINCT ON (root_event_id) … ORDER BY root_event_id, version DESC`), then the query's filters: ids (root_event_id), range, members (through event_members), providers, deleted. Filtering the range first would be wrong: an older version can be in the range when the event has since moved out of it. With history, also every version of each event found, oldest first, each with who made it and when (updated_by, updated_at) and what changed since the one before: the fields and members that differ between the two. Nothing needs to record the kind of change; comparing two versions shows it, a delete included."
+          "notes": "The latest version of each event (`DISTINCT ON (root_event_id) \u2026 ORDER BY root_event_id, version DESC`), then the query's filters: ids (root_event_id), range, members (through event_members), providers, deleted. Filtering the range first would be wrong: an older version can be in the range when the event has since moved out of it. With history, also every version of each event found, oldest first, each with who made it and when (updated_by, updated_at) and what changed since the one before: the fields and members that differ between the two. Nothing needs to record the kind of change; comparing two versions shows it, a delete included."
         },
         {
           "name": "createEvent",
@@ -424,7 +431,7 @@
     {
       "name": "Account",
       "package": "@h4hkit/skippy-account-manager-contract",
-      "source": "/** A linked account, with what its grant covers and what it still misses. */\nexport class Account extends Schema.Class<Account>(\"Account\")({\n  id: Schema.Int,\n  memberId: Schema.Int,\n  provider: Provider,\n  label: Schema.String, // Google email or Apple ID\n  status: Schema.Literals([\"connected\", \"failed\", \"removing\"]),\n  lastError: Schema.optional(Schema.String),\n  features: Schema.Array(Feature), // what its grant covers\n  missing: Schema.Array(Feature), // required, not yet granted: offer updateLink\n}) {}"
+      "source": "/** A linked account, with what its grant covers and what it still misses. */\nexport class Account extends Schema.Class<Account>(\"Account\")({\n  id: Schema.Int,\n  memberId: Schema.Int,\n  provider: Provider,\n  label: Schema.String, // Google email or Apple ID\n  status: Schema.Literals([\"connected\", \"failed\", \"removing\", \"disconnected\"]),\n  lastError: Schema.optional(Schema.String),\n  features: Schema.Array(Feature), // what its grant covers\n  missing: Schema.Array(Feature), // required, not yet granted: offer updateLink\n}) {}"
     },
     {
       "name": "CalendarEvent",
@@ -564,19 +571,19 @@
     {
       "name": "Member",
       "package": "@h4hkit/skippy-account-manager-contract",
-      "source": "/** A member of the household, as the picker and assignment lists show them. */\nexport class Member extends Schema.Class<Member>(\"Member\")({\n  id: Schema.Int,\n  displayName: Schema.String,\n}) {}",
-      "notes": "A member of the household, as the picker and assignment lists show them."
+      "source": "/** A member of the household, as the household page, the calendar and the session show them. */\nexport class Member extends Schema.Class<Member>(\"Member\")({\n  id: Schema.Int,\n  displayName: Schema.String,\n  color: MemberColor,\n  role: MemberRole,\n  email: Schema.optional(Schema.String),\n  signIn: Schema.Literals([\"none\", \"invited\", \"active\"]), // none: no email, can't sign in\n  status: Schema.Literals([\"active\", \"removed\"]),\n}) {}",
+      "notes": "A member of the household, as the household page and assignment lists show them."
     },
     {
       "name": "MemberCommand",
       "package": "@h4hkit/skippy-account-manager-contract",
-      "source": "/** What manageMembers is asked to do. */\nexport const MemberCommand = Schema.Union([\n  Schema.TaggedStruct(\"add\", {\n    displayName: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60)),\n  }),\n]);\nexport type MemberCommand = typeof MemberCommand.Type;",
+      "source": "/** What manageMembers is asked to do. Every command needs a manager. */\nexport const MemberCommand = Schema.Union([\n  Schema.TaggedStruct(\"add\", {\n    displayName: DisplayName,\n    color: Schema.optional(MemberColor), // the first unused color when left out\n    email: Schema.optional(Email), // invites at once\n    role: MemberRole,\n  }),\n  Schema.TaggedStruct(\"update\", {\n    memberId: Schema.Int,\n    displayName: Schema.optional(DisplayName),\n    color: Schema.optional(MemberColor),\n    role: Schema.optional(MemberRole),\n  }),\n  Schema.TaggedStruct(\"invite\", { memberId: Schema.Int, email: Email }), // also resends\n  Schema.TaggedStruct(\"remove\", {\n    memberId: Schema.Int,\n    events: Schema.Literals([\"keep\", \"remove\"]),\n  }),\n]);\nexport type MemberCommand = typeof MemberCommand.Type;",
       "notes": "What manageMembers is asked to do."
     },
     {
       "name": "MemberRejected",
       "package": "@h4hkit/skippy-account-manager-contract",
-      "source": "/** The member could not be added. `message` is safe to show. */\nexport class MemberRejected extends Schema.TaggedError<MemberRejected>()(\"MemberRejected\", {\n  reason: Schema.Literals([\"invalid\"]),\n  message: Schema.String,\n}) {}"
+      "source": "/** The command was refused. `message` is safe to show. */\nexport class MemberRejected extends Schema.TaggedError<MemberRejected>()(\"MemberRejected\", {\n  reason: Schema.Literals([\n    \"invalid\",\n    \"forbidden\",\n    \"not-found\",\n    \"email-taken\",\n    \"last-manager\",\n    \"self-remove\",\n    \"invite-failed\",\n  ]),\n  message: Schema.String,\n}) {}"
     }
   ],
   "tables": [
@@ -761,7 +768,7 @@
           "name": "status",
           "type": "text",
           "notNull": true,
-          "enumValues": ["connected", "failed", "removing"],
+          "enumValues": ["connected", "failed", "removing", "disconnected"],
           "notes": "failed: the provider revoked the credential. removing: unlinked, its data being removed.",
           "property": "status",
           "primaryKey": false,
@@ -1159,7 +1166,7 @@
             "table": "calendar_events",
             "column": "id"
           },
-          "notes": "The version this one follows. Null for the root. Unique, so the versions form one chain, never a fork. With root_event_id it is also a two-column foreign key, (previous_id, root_event_id) → (id, root_event_id), so a version can only follow a version of the same event.",
+          "notes": "The version this one follows. Null for the root. Unique, so the versions form one chain, never a fork. With root_event_id it is also a two-column foreign key, (previous_id, root_event_id) \u2192 (id, root_event_id), so a version can only follow a version of the same event.",
           "property": "previousId",
           "notNull": false,
           "primaryKey": false,
@@ -1596,7 +1603,7 @@
         {
           "name": "reason",
           "type": "text",
-          "notes": "Why digest skipped it: cancelled, declined, outside the window, unparseable…",
+          "notes": "Why digest skipped it: cancelled, declined, outside the window, unparseable\u2026",
           "property": "reason",
           "notNull": false,
           "primaryKey": false,
@@ -1610,23 +1617,25 @@
     {
       "id": "@h4hkit/skippy-web",
       "calls": [
-        "calendar-manager#queryEvents",
-        "account-manager#queryMembers",
-        "calendar-manager#manageEvents",
-        "account-manager#manageMembers",
         "account-manager#manageAccount",
+        "account-manager#manageMembers",
         "account-manager#queryAccount",
+        "account-manager#queryMembers",
+        "account-manager#signIn",
+        "calendar-manager#manageCalendars",
+        "calendar-manager#manageEvents",
         "calendar-manager#queryCalendars",
-        "calendar-manager#manageCalendars"
+        "calendar-manager#queryEvents"
       ],
-      "notes": "Server functions. Provides the CalendarAccess strategy to CalendarManagerLive. Until there is sign-in, the member picker keeps the chosen member in a cookie, and every server function reads it there."
+      "notes": "Server functions. Provides the CalendarAccess strategy to CalendarManagerLive. Every server function takes the member from the signed-in session (see sign-in.design.json)."
     },
     {
       "id": "@h4hkit/skippy-worker",
       "calls": [
-        "integration-manager#sync",
         "integration-manager#removeAccount",
-        "integration-manager#sweep"
+        "integration-manager#removeMember",
+        "integration-manager#sweep",
+        "integration-manager#sync"
       ],
       "notes": "Calls IntegrationManager.sweep every minute, handles the `sync-account` and `remove-account` jobs, and runs the `sync` workflow (cluster engine on Postgres). Provides the CalendarAccess strategy to IntegrationManagerLive."
     }

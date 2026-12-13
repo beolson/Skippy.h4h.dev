@@ -4,6 +4,10 @@ import {
   type AuthorizationRecord,
   type AuthorizeRequest,
   CredentialsRejected,
+  DirectoryRejected,
+  EmailTaken,
+  type MemberChanges,
+  type MemberDraft,
   MemberRecord,
   OpenAccount,
   type ProofRecord,
@@ -18,15 +22,25 @@ import { Config, DateTime, Duration, Effect, type Layer, Option, Redacted, Schem
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import { type Cipher, keyFromSecret, makeCipher } from "./crypto";
 import { type GoogleOAuthConfig, makeGoogleOAuth } from "./google-oauth";
+import {
+  type Directory,
+  type GraphDirectoryConfig,
+  localDirectory,
+  makeGraphDirectory,
+} from "./graph-directory";
 import { makeICloudLogin } from "./icloud-login";
 import { withMigrationsFolder } from "./migrations";
 import { appleScope, featuresCovered, type Provider, scopesFor } from "./scopes";
 import { accountScopes, accounts, members } from "./schema";
 
-/** What `make` needs besides the database: the key, Google's client, and how to reach the web. */
+/**
+ * What `make` needs besides the database: the key, Google's client, the Entra directory, and how to
+ * reach the web.
+ */
 export interface UserAccessSettings {
   readonly cipher: Cipher;
   readonly google: Option.Option<GoogleOAuthConfig>;
+  readonly directory?: Directory; // the local one when left out
   readonly http: Layer.Layer<HttpClient.HttpClient>;
 }
 
@@ -61,7 +75,43 @@ const keepOr =
 type AccountRow = typeof accounts.$inferSelect;
 type MemberRow = typeof members.$inferSelect;
 
-const toMember = (row: MemberRow) => new MemberRecord({ id: row.id, displayName: row.displayName });
+const toMember = (row: MemberRow) =>
+  new MemberRecord({
+    id: row.id,
+    displayName: row.displayName,
+    color: row.color,
+    role: row.role,
+    status: row.status,
+    ...(row.email === null ? {} : { email: row.email }),
+    ...(row.entraObjectId === null ? {} : { objectId: row.entraObjectId }),
+    ...(row.invitedAt === null ? {} : { invitedAt: DateTime.fromDateUnsafe(row.invitedAt) }),
+    ...(row.signedInAt === null ? {} : { signedInAt: DateTime.fromDateUnsafe(row.signedInAt) }),
+  });
+
+/**
+ * Postgres's unique_violation, on the given constraint or index. The driver's error wraps it: in
+ * an Effect Cause (its `reasons`), a SqlError (`reason`) and plain `cause`s, down to pg's error.
+ */
+const isUniqueViolation = (error: unknown, name: string): boolean => {
+  const seen = new Set<unknown>();
+  const visit = (each: unknown): boolean => {
+    if (typeof each !== "object" || each === null || seen.has(each)) return false;
+    seen.add(each);
+    const fields = each as {
+      code?: unknown;
+      constraint?: unknown;
+      cause?: unknown;
+      reason?: unknown;
+      reasons?: unknown;
+      error?: unknown;
+      defect?: unknown;
+    };
+    if (fields.code === "23505" && fields.constraint === name) return true;
+    const reasons = Array.isArray(fields.reasons) ? fields.reasons : [];
+    return [fields.cause, fields.reason, fields.error, fields.defect, ...reasons].some(visit);
+  };
+  return visit(error);
+};
 
 const toAccount = (row: AccountRow, scopes: ReadonlyArray<string>) => {
   const provider = providerOf(row.providerId);
@@ -80,6 +130,7 @@ const toAccount = (row: AccountRow, scopes: ReadonlyArray<string>) => {
 /** `UserAccess` over a Drizzle database. The layer calls this; tests call it with fakes. */
 export const make = (db: EffectPgDatabase, settings: UserAccessSettings) => {
   const { cipher } = settings;
+  const directory = settings.directory ?? localDirectory;
   const icloud = makeICloudLogin(settings.http);
   const google = Option.map(settings.google, (config) => makeGoogleOAuth(config, settings.http));
   const googleOrFail = Option.match(google, {
@@ -159,6 +210,72 @@ export const make = (db: EffectPgDatabase, settings: UserAccessSettings) => {
         secret: grant.refreshToken,
         scopes: grant.scopes,
       };
+    });
+
+  /**
+   * Frees an Entra user held by a removed member, so a new member can be bound to them: someone
+   * removed and invited again, or a bootstrap manager who signs in after being removed. The
+   * removed member keeps their name and color for old events' tags.
+   */
+  const release = (objectId: string) =>
+    db
+      .update(members)
+      .set({ entraObjectId: null })
+      .where(and(eq(members.entraObjectId, objectId), eq(members.status, "removed")))
+      .pipe(Effect.mapError(accessError("The member could not be read.")));
+
+  /**
+   * Invites `email` to Entra for the member, and binds the member to the guest. Each step is safe to
+   * repeat: Entra returns the existing user for an email it already knows.
+   */
+  const invite = (memberId: number, displayName: string, email: string, actorId: number) =>
+    Effect.gen(function* () {
+      const [current] = yield* db
+        .select()
+        .from(members)
+        .where(eq(members.id, memberId))
+        .pipe(Effect.mapError(accessError("The member could not be read.")));
+      if (current === undefined) {
+        return yield* Effect.fail(new UserAccessError({ message: `No member ${memberId}.` }));
+      }
+      // Once signed in, the member is who Entra says; a new email would be someone else.
+      if (current.signedInAt !== null && current.email?.toLowerCase() !== email.toLowerCase()) {
+        return yield* Effect.fail(
+          new DirectoryRejected({
+            message: "This member has signed in already; their email can't change.",
+          }),
+        );
+      }
+      const now = DateTime.toDateUtc(yield* DateTime.now);
+      yield* db
+        .update(members)
+        .set({ email, updatedAt: now, updatedBy: actorId })
+        .where(eq(members.id, memberId))
+        .pipe(
+          Effect.mapError((error) =>
+            isUniqueViolation(error, "members_active_email")
+              ? new EmailTaken({ email })
+              : accessError("The member's email could not be stored.")(error),
+          ),
+        );
+      const objectId = yield* directory.invite(email, displayName);
+      yield* release(objectId);
+      const [row] = yield* db
+        .update(members)
+        .set({ entraObjectId: objectId, invitedAt: now, updatedAt: now, updatedBy: actorId })
+        .where(eq(members.id, memberId))
+        .returning()
+        .pipe(
+          Effect.mapError((error) =>
+            isUniqueViolation(error, "members_entra_object_id_key")
+              ? new EmailTaken({ email })
+              : accessError("The invitation could not be stored.")(error),
+          ),
+        );
+      if (row === undefined) {
+        return yield* Effect.fail(new UserAccessError({ message: `No member ${memberId}.` }));
+      }
+      return toMember(row);
     });
 
   return {
@@ -400,14 +517,45 @@ export const make = (db: EffectPgDatabase, settings: UserAccessSettings) => {
 
     addMember: Effect.fn("UserAccess.addMember")(function* (
       actorId: Option.Option<number>,
-      displayName: string,
+      draft: MemberDraft,
     ) {
       const actor = Option.getOrNull(actorId);
+      if (draft.objectId !== undefined) yield* release(draft.objectId);
       const [row] = yield* db
         .insert(members)
-        .values({ displayName, createdBy: actor, updatedBy: actor })
+        .values({
+          displayName: draft.displayName,
+          color: draft.color,
+          role: draft.role,
+          email: draft.email ?? null,
+          entraObjectId: draft.objectId ?? null,
+          createdBy: actor,
+          updatedBy: actor,
+        })
         .returning()
-        .pipe(Effect.mapError(accessError("The member could not be added.")));
+        .pipe(
+          // Bound to an Entra user already: two first sign-ins raced, and the other one won.
+          Effect.map((rows) => ({ rows, bound: false })),
+          Effect.catchIf(
+            (error) =>
+              draft.objectId !== undefined &&
+              isUniqueViolation(error, "members_entra_object_id_key"),
+            () => Effect.succeed({ rows: [], bound: true }),
+          ),
+          Effect.flatMap(({ rows, bound }) =>
+            bound
+              ? db
+                  .select()
+                  .from(members)
+                  .where(eq(members.entraObjectId, draft.objectId ?? ""))
+              : Effect.succeed(rows),
+          ),
+          Effect.mapError((error: unknown) =>
+            isUniqueViolation(error, "members_active_email")
+              ? new EmailTaken({ email: draft.email ?? "" })
+              : accessError("The member could not be added.")(error),
+          ),
+        );
       if (row === undefined) {
         return yield* Effect.fail(new UserAccessError({ message: "The member was not added." }));
       }
@@ -422,6 +570,107 @@ export const make = (db: EffectPgDatabase, settings: UserAccessSettings) => {
         .pipe(Effect.mapError(accessError("The members could not be read.")));
       return rows.map(toMember);
     }),
+
+    memberByObjectId: Effect.fn("UserAccess.memberByObjectId")(function* (objectId: string) {
+      const [row] = yield* db
+        .select()
+        .from(members)
+        .where(eq(members.entraObjectId, objectId))
+        .pipe(Effect.mapError(accessError("The member could not be read.")));
+      return Option.map(Option.fromUndefinedOr(row), toMember);
+    }),
+
+    updateMember: Effect.fn("UserAccess.updateMember")(function* (
+      actorId: number,
+      memberId: number,
+      changes: MemberChanges,
+    ) {
+      const now = DateTime.toDateUtc(yield* DateTime.now);
+      const [row] = yield* db
+        .update(members)
+        .set({
+          ...(changes.displayName === undefined ? {} : { displayName: changes.displayName }),
+          ...(changes.color === undefined ? {} : { color: changes.color }),
+          ...(changes.role === undefined ? {} : { role: changes.role }),
+          updatedAt: now,
+          updatedBy: actorId,
+        })
+        .where(and(eq(members.id, memberId), eq(members.status, "active")))
+        .returning()
+        .pipe(Effect.mapError(accessError("The member could not be changed.")));
+      return Option.map(Option.fromUndefinedOr(row), toMember);
+    }),
+
+    inviteGuest: Effect.fn("UserAccess.inviteGuest")(function* (
+      actorId: number,
+      memberId: number,
+      email: string,
+    ) {
+      const [row] = yield* db
+        .select()
+        .from(members)
+        .where(and(eq(members.id, memberId), eq(members.status, "active")))
+        .pipe(Effect.mapError(accessError("The member could not be read.")));
+      if (row === undefined) return Option.none();
+      return Option.some(yield* invite(row.id, row.displayName, email, actorId));
+    }),
+
+    recordSignIn: Effect.fn("UserAccess.recordSignIn")(function* (
+      memberId: number,
+      at: DateTime.Utc,
+    ) {
+      yield* db
+        .update(members)
+        .set({ signedInAt: DateTime.toDateUtc(at) })
+        .where(eq(members.id, memberId))
+        .pipe(Effect.mapError(accessError("The sign-in could not be recorded.")));
+    }),
+
+    removeMember: Effect.fn("UserAccess.removeMember")(function* (
+      actorId: number,
+      memberId: number,
+      events: "keep" | "remove",
+    ) {
+      const now = DateTime.toDateUtc(yield* DateTime.now);
+      const removed = yield* db
+        .transaction((tx) =>
+          Effect.gen(function* () {
+            const [before] = yield* tx.select().from(members).where(eq(members.id, memberId));
+            if (before === undefined) return undefined;
+            // Sign-in stops at once: the member is no longer active, and loses the email.
+            const [row] = yield* tx
+              .update(members)
+              .set({ status: "removed", email: null, updatedAt: now, updatedBy: actorId })
+              .where(eq(members.id, memberId))
+              .returning();
+            // Syncing stops at once too: no account keeps its credential.
+            const owned = yield* tx
+              .select({ id: accounts.id })
+              .from(accounts)
+              .where(eq(accounts.memberId, memberId));
+            if (owned.length > 0) {
+              const ids = owned.map((each) => each.id);
+              yield* tx.delete(accountScopes).where(inArray(accountScopes.accountId, ids));
+              yield* tx
+                .update(accounts)
+                .set({
+                  status: events === "remove" ? "removing" : "disconnected",
+                  secretCiphertext: null,
+                  updatedAt: now,
+                  updatedBy: actorId,
+                })
+                .where(inArray(accounts.id, ids));
+            }
+            return { row, invited: before.invitedAt !== null };
+          }),
+        )
+        .pipe(Effect.mapError(accessError("The member could not be removed.")));
+      if (removed?.row === undefined) return Option.none();
+      // Only a guest the app invited leaves Entra; the directory never deletes a tenant member.
+      const objectId = removed.row.entraObjectId;
+      if (removed.invited && objectId !== null) yield* directory.remove(objectId);
+      return Option.some(toMember(removed.row));
+    }),
   } satisfies UserAccess["Service"];
 };
 
@@ -432,12 +681,31 @@ const GoogleConfig = Config.all({
   redirectUri: Config.option(Config.String("GOOGLE_REDIRECT_URI")),
 }).pipe(Config.map(Option.all));
 
-/** `UserAccess` in Postgres, through `DatabaseUtility`; Google and iCloud over fetch. */
+/**
+ * The Entra directory, when the app's registration is configured (`ENTRA_TENANT_ID`,
+ * `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, and `ENTRA_REDIRECT_URI`, whose origin invited guests
+ * land on); without it, the local directory of dev and UAT.
+ */
+const EntraConfig = Config.all({
+  tenantId: Config.option(Config.String("ENTRA_TENANT_ID")),
+  clientId: Config.option(Config.String("ENTRA_CLIENT_ID")),
+  clientSecret: Config.option(Config.Redacted("ENTRA_CLIENT_SECRET")),
+  appUrl: Config.option(
+    Config.String("ENTRA_REDIRECT_URI").pipe(Config.map((uri) => `${new URL(uri).origin}/`)),
+  ),
+}).pipe(Config.map((each): Option.Option<GraphDirectoryConfig> => Option.all(each)));
+
+/** `UserAccess` in Postgres, through `DatabaseUtility`; Google, iCloud and Entra over fetch. */
 export const UserAccessPostgres = ResourceAccess.layer(
   UserAccess,
   Effect.gen(function* () {
     const { drizzle: db } = yield* DatabaseUtility;
     const google = yield* GoogleConfig;
+    const entra = yield* EntraConfig;
+    const directory = yield* Option.match(entra, {
+      onNone: () => Effect.succeed(localDirectory),
+      onSome: (config) => makeGraphDirectory(config, FetchHttpClient.layer),
+    });
     const key = yield* keyFromSecret(
       yield* Config.String("CREDENTIALS_KEY_ID").pipe(Config.withDefault("k1")),
       yield* Config.Redacted("CREDENTIALS_KEY"),
@@ -450,6 +718,11 @@ export const UserAccessPostgres = ResourceAccess.layer(
           }),
       ),
     );
-    return make(db, { cipher: makeCipher(key), google, http: FetchHttpClient.layer });
+    return make(db, {
+      cipher: makeCipher(key),
+      google,
+      directory,
+      http: FetchHttpClient.layer,
+    });
   }),
 );

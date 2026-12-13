@@ -182,6 +182,7 @@ export class CalendarAccess extends ResourceAccess.Contract<
     ): Effect.Effect<IngestResult, CalendarAccessError | CredentialsRevoked>;
     digest(batchId: number): Effect.Effect<DigestResult, CalendarAccessError>;
     removeAccount(accountId: number): Effect.Effect<void, CalendarAccessError>;
+    removeMember(memberId: number): Effect.Effect<void, CalendarAccessError>;
     events(query: QueryRecord): Effect.Effect<ReadonlyArray<EventRecord>, CalendarAccessError>;
     createEvent(
       actorId: number,

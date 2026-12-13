@@ -1,40 +1,22 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { clickUntil, signInAsManager } from "./sign-in.ts";
 
 // The dev server compiles the page's code on first use, so hydration can take a while.
 test.setTimeout(120_000);
 
 /**
- * Adds a member on the picker, as the first visit does. Typing before React has hydrated the page
- * is lost, so it types again until the form takes it. It clears the field first: React treats the
- * same text typed again as no change.
- */
-const addMember = async (page: Page, name: string) => {
-  await page.goto("/");
-  const input = page.getByLabel(/Your name|Someone new/);
-  const add = page.getByRole("button", { name: "Add" });
-  await expect(async () => {
-    await input.fill("");
-    await input.fill(name);
-    await expect(add).toBeEnabled({ timeout: 1_000 });
-  }).toPass({ timeout: 60_000 });
-  await add.click();
-  await expect(page.getByTestId("current-member")).toHaveText(name);
-};
-
-/**
- * The shared calendar, with no provider linked: a member picks themselves, then adds, changes,
- * deletes and restores an event of their own. The database outlives a run, so names are unique.
+ * The shared calendar, with no provider linked: a member signs in, then adds, changes, deletes and
+ * restores an event of their own. The database outlives a run, so titles are unique.
  */
 test("a member adds, changes, deletes and restores an event", async ({ page }) => {
   const run = Date.now().toString(36);
-  const name = `Tester ${run}`;
   const title = `Swim ${run}`;
 
-  await addMember(page, name);
+  const name = await signInAsManager(page);
 
   // Add an event today, for the new member.
-  await page.getByRole("button", { name: "New event" }).click();
   const editor = page.getByRole("complementary", { name: "New event" });
+  await clickUntil(() => page.getByRole("button", { name: "New event" }).click(), editor);
   await editor.getByLabel("Title").fill(title);
   await editor.getByRole("button", { name: "Add event" }).click();
   const chip = page.getByRole("button", { name: new RegExp(title) });
@@ -64,9 +46,14 @@ test("a member adds, changes, deletes and restores an event", async ({ page }) =
 });
 
 test("the accounts page offers to link Google and iCloud", async ({ page }) => {
-  await addMember(page, `Linker ${Date.now().toString(36)}`);
-  await page.getByRole("link", { name: "Accounts" }).click();
+  await signInAsManager(page);
+  await clickUntil(
+    () => page.getByRole("link", { name: "Accounts" }).click(),
+    page.getByRole("heading", { name: "Your calendar accounts" }),
+  );
   await expect(page.getByRole("heading", { name: "Your calendar accounts" })).toBeVisible();
-  await page.getByRole("button", { name: "Link iCloud Calendar" }).click();
-  await expect(page.getByLabel("App-specific password")).toBeVisible();
+  await clickUntil(
+    () => page.getByRole("button", { name: "Link iCloud Calendar" }).click(),
+    page.getByLabel("App-specific password"),
+  );
 });

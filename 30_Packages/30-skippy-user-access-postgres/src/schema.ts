@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /** Every table UserAccess owns is in this schema. */
@@ -27,15 +28,42 @@ export const providers = user.table("providers", {
   name: text().notNull(),
 });
 
-/** The household's members. There is one household, so every member is in it. */
-export const members = user.table("members", {
-  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-  displayName: text("display_name").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  createdBy: bigint("created_by", { mode: "number" }).references((): AnyPgColumn => members.id),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedBy: bigint("updated_by", { mode: "number" }).references((): AnyPgColumn => members.id),
-});
+/**
+ * The household's members. There is one household, so every member is in it. A member who signs in
+ * is bound to an Entra user (a B2B guest, or a member of the tenant); one without an email can't
+ * sign in. A removed member's row stays, because events and their history refer to it.
+ */
+export const members = user.table(
+  "members",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    displayName: text("display_name").notNull(),
+    // The invited email. Cleared on removal.
+    email: text(),
+    // The Entra user (oid) the member signs in as; `dev:<email>` without Graph. Kept on removal,
+    // so sign-in can tell a removed member from a stranger.
+    entraObjectId: text("entra_object_id").unique(),
+    role: text({ enum: ["manager", "member"] })
+      .notNull()
+      .default("member"),
+    color: text().notNull(),
+    status: text({ enum: ["active", "removed"] })
+      .notNull()
+      .default("active"),
+    invitedAt: timestamp("invited_at", { withTimezone: true }),
+    signedInAt: timestamp("signed_in_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: bigint("created_by", { mode: "number" }).references((): AnyPgColumn => members.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: bigint("updated_by", { mode: "number" }).references((): AnyPgColumn => members.id),
+  },
+  (table) => [
+    // No two active members share an email, whatever its case.
+    uniqueIndex("members_active_email")
+      .on(sql`lower(${table.email})`)
+      .where(sql`${table.status} = 'active'`),
+  ],
+);
 
 /** A member's linked Google or Apple account. */
 export const accounts = user.table(
@@ -50,7 +78,7 @@ export const accounts = user.table(
       .references(() => providers.id),
     label: text().notNull(),
     secretCiphertext: text("secret_ciphertext"),
-    status: text({ enum: ["connected", "failed", "removing"] }).notNull(),
+    status: text({ enum: ["connected", "failed", "removing", "disconnected"] }).notNull(),
     lastError: text("last_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     createdBy: bigint("created_by", { mode: "number" }).references(() => members.id),

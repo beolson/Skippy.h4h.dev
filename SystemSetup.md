@@ -1,11 +1,15 @@
 # System setup
 
-What you configure and provide so the shared calendar can link Google and iCloud accounts. Without
-any of it, Skippy still runs: members can pick themselves and keep events created in the app, and
-iCloud linking works. Google linking needs the OAuth client described below.
+What you configure and provide so members can sign in and the shared calendar can link Google and
+iCloud accounts. Without any of it, Skippy still runs in development: dev sign-in lets invited
+members in, they keep events created in the app, and iCloud linking works. Signing in with Entra
+needs the app registration in [10_Docs/sign-in.md](10_Docs/sign-in.md); Google linking needs the
+OAuth client described below.
 
 | What                                             | Who provides it                     | Needed for                                      |
 | ------------------------------------------------ | ----------------------------------- | ----------------------------------------------- |
+| [Entra app registration](10_Docs/sign-in.md)     | You, once, in the hero4hire tenant  | Signing in, and inviting household members      |
+| Session key                                      | Generated for you by the apphost    | Sealing the sign-in cookie                      |
 | [Credentials key](#credentials-key)              | Generated for you by the apphost    | Storing linked accounts' credentials, encrypted |
 | [Google OAuth client](#google-calendar)          | You, once, in Google Cloud          | Linking Google Calendar accounts                |
 | [Apple app-specific passwords](#icloud-calendar) | Each member, for their own Apple ID | Linking iCloud calendars                        |
@@ -97,7 +101,7 @@ changing them.
 
 ### 5. Link an account
 
-In Skippy, pick yourself, open **Accounts** and click **Link Google Calendar**. Google asks you to
+In Skippy, sign in, open **Accounts** and click **Link Google Calendar**. Google asks you to
 allow read-only access. After it sends you back, click **Find calendars**, tick the calendars the
 household should see, and **Save**. The first sync runs at once; after that, every account syncs on
 its own schedule (15 minutes by default).
@@ -139,10 +143,11 @@ own, set these environment variables:
 | `REQUIRED_FEATURES`    | web  | no         | What every connection must allow, comma-separated; `calendar.read` by default. |
 
 `startup` needs the credentials key too, because it builds the same services to migrate their
-tables.
+tables. Sign-in's settings (`ENTRA_*`, `BOOTSTRAP_MANAGER_EMAILS`, `SESSION_KEY`) are in
+[10_Docs/sign-in.md](10_Docs/sign-in.md#settings).
 
 ## Before Skippy leaves the house
 
-There is no sign-in yet. Anyone who can open Skippy can pick any member and act as them, link
-accounts in their name, and see every shared event. Keep it on your home network until sign-in
-exists, and serve it over HTTPS if it is reachable from anywhere else.
+Members sign in with Entra, and only invited members get in. Serve Skippy over HTTPS when it is
+reachable from anywhere but your machine: the session cookie is marked `Secure` only over https.
+Dev sign-in is compiled out of production builds.

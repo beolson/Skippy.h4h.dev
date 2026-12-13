@@ -1,16 +1,10 @@
 import { Button } from "@h4hkit/skippy-ui/components/button";
 import type { Member } from "@h4hkit/skippy-account-manager-contract";
-import { Link, useRouter } from "@tanstack/react-router";
-import { leave } from "@/server/functions";
+import { Link } from "@tanstack/react-router";
+import { MemberSwatch } from "./member-swatch";
 
-/** The app's bar: where to go, and who is using it. */
+/** The app's bar: where to go, and who is signed in. */
 export function Header({ member }: { member: Member }) {
-  const router = useRouter();
-  const switchMember = async () => {
-    await leave();
-    await router.navigate({ to: "/" });
-    await router.invalidate();
-  };
   return (
     <header className="flex flex-wrap items-center gap-4 border-b px-4 py-3">
       <Link to="/" className="text-lg font-semibold">
@@ -20,15 +14,22 @@ export function Header({ member }: { member: Member }) {
         <Link to="/" className="[&.active]:font-semibold">
           Calendar
         </Link>
+        <Link to="/household" className="[&.active]:font-semibold">
+          Household
+        </Link>
         <Link to="/accounts" className="[&.active]:font-semibold">
           Accounts
         </Link>
       </nav>
       <div className="ml-auto flex items-center gap-2 text-sm">
+        <MemberSwatch member={member} />
         <span data-testid="current-member">{member.displayName}</span>
-        <Button variant="ghost" size="sm" onClick={switchMember}>
-          Switch
-        </Button>
+        {/* A form post: signing out is a full navigation, out to Entra and back. */}
+        <form method="post" action="/auth/logout">
+          <Button type="submit" variant="ghost" size="sm">
+            Sign out
+          </Button>
+        </form>
       </div>
     </header>
   );

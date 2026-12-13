@@ -17,6 +17,10 @@ setup:
     vp -C 60_UAT exec playwright install chromium
     aspire restore --apphost {{ apphost }}
 
+# Set up or tear down sign-in in the Entra tenant: `just entra setup --manager-email EMAIL`, `just entra teardown`
+entra *args:
+    50_Infrastructure/entra/entra.sh {{ args }}
+
 # Start the whole app through Aspire
 dev:
     aspire run --apphost {{ apphost }}
@@ -39,7 +43,8 @@ uat:
     #!/usr/bin/env bash
     set -euo pipefail
     trap 'aspire stop --apphost {{ apphost }} || true' EXIT
-    aspire start --apphost {{ apphost }}
+    # The apphost leaves out the Entra settings, so no test reaches the tenant.
+    SKIPPY_UAT=1 aspire start --apphost {{ apphost }}
     aspire wait web --apphost {{ apphost }}
     UAT_BASE_URL="$(aspire describe web --format Json --apphost {{ apphost }} \
         | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).resources[0].urls.find((url) => url.name === "http").url')"

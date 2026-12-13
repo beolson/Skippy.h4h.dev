@@ -277,18 +277,18 @@ Add these **only when the user asks**. Each one also gets tests, a short page in
 
 ### Auth
 
-Microsoft **Entra ID**, single tenant (employees only), signed in on the server.
+Microsoft **Entra ID**, single tenant, signed in on the server. People from outside the organization (such as a household's members) are **B2B guests** of the tenant, invited by the app through Microsoft Graph, and may sign in with Google through the tenant's Google federation.
 
 - The TanStack Start server runs the OIDC authorization code flow with PKCE as a confidential client. Research the current recommended library.
 - Tokens stay on the server. The browser gets only an `HttpOnly`, `Secure`, `SameSite=Lax` session cookie. NEVER use MSAL in the browser.
 - Every page and server function requires sign-in unless explicitly marked public. Check on the server for each one; a route guard alone doesn't protect server functions.
-- Permissions come from Entra **app roles**.
-- `30_Packages` reads the user through an Effect `CurrentUser` service defined in `40_Ifx/auth`, and never sees tokens or cookies.
+- Permissions come from Entra **app roles**, unless the app's own users manage them: then they are business data, kept by a ResourceAccess (in Skippy, a member's `role`).
+- `40_Ifx/auth` holds the OIDC client and the sealed session cookie. `30_Packages` never sees tokens or cookies: the client passes the signed-in user's id to the manager as an argument (contract methods can't require a `CurrentUser` service, since they must return `Effect<A, E, never>`).
 - Give Entra IDs and secrets to the app as Aspire parameters. NEVER commit secrets.
 - Document the Entra app registration steps in `10_Docs`.
 - UAT needs a test sign-in that cannot be enabled in production.
 
-External customer sign-in is out of scope. Ask the user if it comes up.
+A separate customer tenant (Entra External ID) is out of scope. Ask the user if it comes up.
 
 ### Persistence
 
