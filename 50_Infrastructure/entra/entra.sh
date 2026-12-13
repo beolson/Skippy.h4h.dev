@@ -6,7 +6,8 @@
 #   just entra setup --rotate-secret                   # also replace the client secret
 #   just entra teardown                                # delete the app registration and secrets
 #
-# Run it as a Global Administrator of the tenant (admin consent needs one). Setup is safe to run
+# Sign in to the tenant with az first, as a Global Administrator (admin consent needs one); the
+# script only checks that az is signed in to the right tenant. Setup is safe to run
 # again: it finds the app registration by name and brings it up to date.
 set -euo pipefail
 
@@ -51,10 +52,17 @@ require_tools() {
   done
 }
 
-sign_in() {
-  if [[ "$(az account show --query tenantId -o tsv 2>/dev/null || true)" != "$TENANT_ID" ]]; then
-    say "Signing in to tenant $TENANT_ID"
-    az login --tenant "$TENANT_ID" --allow-no-subscriptions >/dev/null
+check_tenant() {
+  local current
+  current="$(az account show --query tenantId -o tsv 2>/dev/null || true)"
+  if [[ -z "$current" ]]; then
+    echo "You aren't signed in to az. Run: az login --tenant $TENANT_ID --allow-no-subscriptions" >&2
+    exit 1
+  fi
+  if [[ "$current" != "$TENANT_ID" ]]; then
+    echo "az is signed in to tenant $current, not $TENANT_ID. Switch with:" \
+      "az login --tenant $TENANT_ID --allow-no-subscriptions" >&2
+    exit 1
   fi
 }
 
@@ -73,7 +81,7 @@ setup() {
     esac
   done
   require_tools
-  sign_in
+  check_tenant
 
   local app_id
   app_id="$(find_app)"
@@ -155,7 +163,7 @@ teardown() {
     esac
   done
   require_tools
-  sign_in
+  check_tenant
 
   local app_id
   app_id="$(find_app)"
