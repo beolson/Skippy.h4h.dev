@@ -99,3 +99,35 @@ test("a server function refuses a caller who isn't signed in", async ({ page, pl
   expect(answers.every((each) => each.signedIn)).toBe(true);
   expect(answers.some((each) => !each.anonymous)).toBe(true);
 });
+
+test("a manager removes several members at once", async ({ page }) => {
+  const run = Date.now().toString(36);
+  const names = [`Bulk A ${run}`, `Bulk B ${run}`];
+  await signInAsManager(page);
+  await page.goto("/household");
+  for (const name of names) {
+    const add = page.getByRole("complementary", { name: "Add member" });
+    await clickUntil(() => page.getByRole("button", { name: "Add member" }).click(), add);
+    await add.getByLabel("Name").fill(name);
+    await add.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: name })).toBeVisible();
+  }
+
+  // Both, and the manager themselves: they're refused, the others go.
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  for (const name of names) await page.getByLabel(`Select ${name}`).check();
+  const me = (await page.getByTestId("current-member").textContent()) ?? "";
+  await page.getByLabel(`Select ${me}`).check();
+  const bulk = page.getByRole("region", { name: "Selected members" });
+  await expect(bulk).toContainText("3 selected");
+  await bulk.getByRole("button", { name: "Remove…" }).click();
+  await bulk.getByLabel("Keep their events on the calendar").check();
+  await bulk.getByRole("button", { name: "Remove 3" }).click();
+
+  await expect(bulk.getByRole("status")).toContainText("Removed 2 of 3.");
+  await expect(bulk.getByRole("status")).toContainText(`${me}:`);
+  for (const name of names) {
+    await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+  }
+  await expect(page.getByRole("listitem").filter({ hasText: `${me} (you)` })).toBeVisible();
+});

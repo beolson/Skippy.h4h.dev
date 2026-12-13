@@ -101,6 +101,11 @@ az ad app permission add --id <appId> --api $GRAPH \
 az ad app permission admin-consent --id <appId>
 ```
 
+Check that the grant took: `az rest --url https://graph.microsoft.com/v1.0/servicePrincipals/<sp object id>/appRoleAssignments`
+should list both roles. `admin-consent` can return without granting anything; then grant it in
+the Entra admin center (App registrations → Skippy → API permissions → Grant admin consent), or let
+`just entra setup` do it: it posts the app role assignments directly.
+
 `User.ReadWrite.All` lets Skippy change or delete **any** user in the tenant. Skippy's code only
 deletes guests it invited, but the permission is that broad, so keep the client secret safe. Without
 it, invitations still work (with `User.Invite.All` alone), and removing a member leaves the guest in
@@ -148,7 +153,7 @@ don't reach Entra then: UserAccess binds the member to `dev:<email>`, which dev 
 
 Dev sign-in exists only in a dev build (`import.meta.env.DEV`) with `AUTH_DEV_LOGIN=true`, which the
 apphost sets for `just dev` and `just uat`. A production build compiles it out: `/auth/dev-login`
-answers 404, whatever the environment says. UAT signs in this way as `uat-manager@skippy.test`, a
+answers 404, whatever the environment says. `just uat` never uses Entra, even when it is configured: the apphost leaves the Entra settings out, and UserAccess never invites a reserved test address (`.test`, `example.com`, …) through Graph. UAT signs in this way as `uat-manager@skippy.test`, a
 bootstrap email the apphost adds; `.test` is a reserved domain, so no real person has it.
 
 ## Settings

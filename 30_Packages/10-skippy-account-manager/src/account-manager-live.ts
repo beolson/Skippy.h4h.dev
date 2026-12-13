@@ -221,7 +221,10 @@ export const AccountManagerLive = Manager.layer(
     const signIn = Effect.fn("AccountManager.signIn")(function* (identity: Identity) {
       const now = yield* DateTime.now;
       const bound = yield* users.memberByObjectId(identity.objectId).pipe(Effect.orDie);
-      if (Option.isSome(bound)) {
+      const email = identity.email?.trim().toLowerCase();
+      const isBootstrap = email !== undefined && bootstrap.has(email);
+      // A removed bootstrap manager comes back as a new manager, below; anyone else removed stays out.
+      if (Option.isSome(bound) && !(bound.value.status === "removed" && isBootstrap)) {
         if (bound.value.status === "removed") {
           return yield* new SignInRejected({
             reason: "removed",
@@ -231,8 +234,7 @@ export const AccountManagerLive = Manager.layer(
         yield* users.recordSignIn(bound.value.id, now).pipe(Effect.orDie);
         return toMember(bound.value, { signedIn: true });
       }
-      const email = identity.email?.trim().toLowerCase();
-      if (email === undefined || !bootstrap.has(email)) {
+      if (!isBootstrap) {
         // Says what Entra sent, so a manager can tell which email to invite (or bootstrap).
         yield* Effect.logInfo("Sign-in refused: not invited").pipe(
           Effect.annotateLogs({ email: email ?? "(none)", objectId: identity.objectId }),

@@ -213,6 +213,18 @@ export const make = (db: EffectPgDatabase, settings: UserAccessSettings) => {
     });
 
   /**
+   * Frees an Entra user held by a removed member, so a new member can be bound to them: someone
+   * removed and invited again, or a bootstrap manager who signs in after being removed. The
+   * removed member keeps their name and color for old events' tags.
+   */
+  const release = (objectId: string) =>
+    db
+      .update(members)
+      .set({ entraObjectId: null })
+      .where(and(eq(members.entraObjectId, objectId), eq(members.status, "removed")))
+      .pipe(Effect.mapError(accessError("The member could not be read.")));
+
+  /**
    * Invites `email` to Entra for the member, and binds the member to the guest. Each step is safe to
    * repeat: Entra returns the existing user for an email it already knows.
    */
@@ -247,6 +259,7 @@ export const make = (db: EffectPgDatabase, settings: UserAccessSettings) => {
           ),
         );
       const objectId = yield* directory.invite(email, displayName);
+      yield* release(objectId);
       const [row] = yield* db
         .update(members)
         .set({ entraObjectId: objectId, invitedAt: now, updatedAt: now, updatedBy: actorId })
@@ -507,6 +520,7 @@ export const make = (db: EffectPgDatabase, settings: UserAccessSettings) => {
       draft: MemberDraft,
     ) {
       const actor = Option.getOrNull(actorId);
+      if (draft.objectId !== undefined) yield* release(draft.objectId);
       const [row] = yield* db
         .insert(members)
         .values({

@@ -61,9 +61,11 @@ const google =
 //   aspire secret set Parameters:entra-redirect-uri http://localhost:5180/auth/callback
 //   aspire secret set Parameters:bootstrap-manager-email <the first manager's email>
 // Without them the app runs with dev sign-in only, and invitations stay local.
+// `just uat` sets SKIPPY_UAT: tests sign in through dev sign-in, and never reach the tenant.
+const uat = process.env["SKIPPY_UAT"] === "1";
 const entraRedirectUri = await configuration.getConfigValue("Parameters:entra-redirect-uri");
 const entra =
-  (await configuration.getConfigValue("Parameters:entra-client-id")) && entraRedirectUri
+  !uat && (await configuration.getConfigValue("Parameters:entra-client-id")) && entraRedirectUri
     ? {
         tenantId: builder.addParameter("entra-tenant-id"),
         clientId: builder.addParameter("entra-client-id"),

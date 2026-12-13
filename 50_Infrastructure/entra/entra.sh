@@ -117,23 +117,44 @@ setup() {
   fi
 
   say "Granting the Graph permissions"
-  local -a roles=("$USER_INVITE_ALL=Role")
-  $invite_only || roles+=("$USER_READWRITE_ALL=Role")
-  # Remove first, so --invite-only also takes away a User.ReadWrite.All granted earlier.
+  local -a wanted=("$USER_INVITE_ALL")
+  $invite_only || wanted+=("$USER_READWRITE_ALL")
+  local -a roles=()
+  local role
+  for role in "${wanted[@]}"; do roles+=("$role=Role"); done
+  # What the app asks for (shown in the portal). Replaced, so --invite-only drops ReadWrite.
   az ad app permission delete --id "$app_id" --api "$GRAPH" >/dev/null 2>&1 || true
   az ad app permission add --id "$app_id" --api "$GRAPH" --api-permissions "${roles[@]}" \
     >/dev/null 2>&1
-  # A new service principal can take a little while to be visible to consent.
-  local attempt
-  for attempt in 1 2 3 4 5 6; do
-    if az ad app permission admin-consent --id "$app_id" 2>/dev/null; then break; fi
-    if ((attempt == 6)); then
-      echo "Admin consent failed. Grant it in the Entra admin center: App registrations →" \
-        "$APP_NAME → API permissions → Grant admin consent." >&2
+  # The grants themselves (admin consent), made directly: `az ad app permission admin-consent`
+  # can return without granting anything.
+  local sp_id graph_sp_id assigned
+  sp_id="$(az ad sp show --id "$app_id" --query id -o tsv)"
+  graph_sp_id="$(az ad sp show --id "$GRAPH" --query id -o tsv)"
+  local assignments="https://graph.microsoft.com/v1.0/servicePrincipals/$sp_id/appRoleAssignments"
+  for role in "$USER_INVITE_ALL" "$USER_READWRITE_ALL"; do
+    assigned="$(az rest --method GET --url "$assignments" \
+      --query "value[?appRoleId=='$role' && resourceId=='$graph_sp_id'].id | [0]" -o tsv)"
+    if [[ " ${wanted[*]} " == *" $role "* ]]; then
+      [[ -n "$assigned" ]] || az rest --method POST --url "$assignments" \
+        --headers Content-Type=application/json \
+        --body "{\"principalId\":\"$sp_id\",\"resourceId\":\"$graph_sp_id\",\"appRoleId\":\"$role\"}" \
+        >/dev/null
+    elif [[ -n "$assigned" ]]; then
+      az rest --method DELETE --url "$assignments/$assigned" >/dev/null
+    fi
+  done
+  for role in "${wanted[@]}"; do
+    assigned="$(az rest --method GET --url "$assignments" \
+      --query "value[?appRoleId=='$role'].id | [0]" -o tsv)"
+    if [[ -z "$assigned" ]]; then
+      echo "Graph permission $role wasn't granted. Grant admin consent in the Entra admin" \
+        "center: App registrations → $APP_NAME → API permissions." >&2
       exit 1
     fi
-    sleep 10
   done
+  echo "Granted: User.Invite.All$($invite_only || echo ", User.ReadWrite.All")"
+  echo "(A new grant can take a few minutes to reach the tokens Skippy gets.)"
 
   say "Storing the settings in the Aspire secrets"
   aspire_secret set Parameters:entra-tenant-id "$TENANT_ID"

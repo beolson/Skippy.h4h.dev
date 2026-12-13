@@ -43,7 +43,8 @@ uat:
     #!/usr/bin/env bash
     set -euo pipefail
     trap 'aspire stop --apphost {{ apphost }} || true' EXIT
-    aspire start --apphost {{ apphost }}
+    # The apphost leaves out the Entra settings, so no test reaches the tenant.
+    SKIPPY_UAT=1 aspire start --apphost {{ apphost }}
     aspire wait web --apphost {{ apphost }}
     UAT_BASE_URL="$(aspire describe web --format Json --apphost {{ apphost }} \
         | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).resources[0].urls.find((url) => url.name === "http").url')"

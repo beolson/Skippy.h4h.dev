@@ -53,6 +53,8 @@ function Household() {
   const data = Route.useLoaderData();
   const session = useSession(data.session);
   const [editing, setEditing] = useState<number | "new">();
+  // Bulk changes, mostly for testing: undefined until the manager clicks Select.
+  const [picked, setPicked] = useState<ReadonlySet<number>>();
   const me = session.member!; // the root route sends anyone not signed in to /sign-in first
   const isManager = me.role === "manager";
   const selected = editing === "new" ? undefined : session.active.find((m) => m.id === editing);
@@ -64,9 +66,16 @@ function Household() {
         <div className="flex items-center gap-2">
           <h1 className="text-lg font-semibold">Household</h1>
           {isManager && (
-            <Button className="ml-auto" onClick={() => setEditing("new")}>
-              Add member
-            </Button>
+            <>
+              <Button
+                className="ml-auto"
+                variant="outline"
+                onClick={() => setPicked(picked ? undefined : new Set())}
+              >
+                {picked ? "Done selecting" : "Select"}
+              </Button>
+              <Button onClick={() => setEditing("new")}>Add member</Button>
+            </>
           )}
         </div>
         {!isManager && (
@@ -74,12 +83,32 @@ function Household() {
             Only a household manager can add, change or remove members.
           </p>
         )}
+        {isManager && picked && (
+          <BulkActions
+            members={session.active.filter((m) => picked.has(m.id))}
+            all={session.active}
+            onPick={setPicked}
+          />
+        )}
         <ul className="grid gap-2" aria-label="Members">
           {session.active.map((member) => (
             <li
               key={member.id}
               className="flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2"
             >
+              {picked && (
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${member.displayName}`}
+                  checked={picked.has(member.id)}
+                  onChange={(e) => {
+                    const next = new Set(picked);
+                    if (e.target.checked) next.add(member.id);
+                    else next.delete(member.id);
+                    setPicked(next);
+                  }}
+                />
+              )}
               <MemberSwatch member={member} size={14} />
               <div className="grid">
                 <span className="font-medium">
@@ -118,6 +147,179 @@ function Household() {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Changes several members at once: one command per member, in turn, through the same
+ * manageMembers as the edit panel, so every rule (no removing yourself or the last manager)
+ * applies to each. Reports which were refused, and why.
+ */
+function BulkActions({
+  members,
+  all,
+  onPick,
+}: {
+  members: ReadonlyArray<Member>;
+  all: ReadonlyArray<Member>;
+  onPick: (picked: ReadonlySet<number>) => void;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [events, setEvents] = useState<"keep" | "remove">("keep");
+  const [report, setReport] = useState<{ done: string; refused: ReadonlyArray<string> }>();
+  const invited = members.filter((m) => m.signIn === "invited" && m.email !== undefined);
+
+  const runAll = async (
+    verb: string,
+    each: ReadonlyArray<{ member: Member; command: MemberCommand }>,
+  ) => {
+    setBusy(true);
+    setReport(undefined);
+    const refused: Array<string> = [];
+    try {
+      for (const { member, command } of each) {
+        const result = await manageMembers({ data: encodeCommand(command) });
+        if (!result.ok) refused.push(`${member.displayName}: ${result.message}`);
+      }
+    } finally {
+      await router.invalidate();
+      setBusy(false);
+      setConfirming(false);
+    }
+    setReport({ done: `${verb} ${each.length - refused.length} of ${each.length}.`, refused });
+    onPick(new Set());
+  };
+
+  const setRole = (role: MemberRole) =>
+    runAll(
+      role === "manager" ? "Made managers:" : "Made members:",
+      members
+        .filter((m) => m.role !== role)
+        .map((member) => ({ member, command: { _tag: "update", memberId: member.id, role } })),
+    );
+
+  return (
+    <section
+      aria-label="Selected members"
+      className="grid gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{members.length} selected</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onPick(new Set(members.length === all.length ? [] : all.map((m) => m.id)))}
+        >
+          {members.length === all.length ? "Select none" : "Select all"}
+        </Button>
+        <span className="ml-auto" />
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || members.length === 0}
+          onClick={() => setRole("member")}
+        >
+          Make members
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || members.length === 0}
+          onClick={() => setRole("manager")}
+        >
+          Make managers
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || invited.length === 0}
+          onClick={() =>
+            runAll(
+              "Invitations sent:",
+              invited.map((member) => ({
+                member,
+                command: { _tag: "invite", memberId: member.id, email: member.email! },
+              })),
+            )
+          }
+        >
+          Resend invitations
+        </Button>
+        <Button
+          variant="destructive"
+          size="sm"
+          disabled={busy || members.length === 0}
+          onClick={() => setConfirming(true)}
+        >
+          Remove…
+        </Button>
+      </div>
+      {confirming && (
+        <div className="grid gap-2 border-t pt-2">
+          <p>
+            Remove {members.length} {members.length === 1 ? "member" : "members"}? They won't be
+            able to sign in, and their linked calendars stop syncing. What happens to their events?
+          </p>
+          <fieldset className="grid gap-1">
+            <legend className="sr-only">Their events</legend>
+            <label className="flex items-center gap-1.5">
+              <input
+                type="radio"
+                name="bulk-events"
+                checked={events === "keep"}
+                onChange={() => setEvents("keep")}
+              />
+              Keep their events on the calendar
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input
+                type="radio"
+                name="bulk-events"
+                checked={events === "remove"}
+                onChange={() => setEvents("remove")}
+              />
+              Remove their events
+            </label>
+          </fieldset>
+          <div className="flex gap-2">
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                runAll(
+                  "Removed",
+                  members.map((member) => ({
+                    member,
+                    command: { _tag: "remove", memberId: member.id, events },
+                  })),
+                )
+              }
+            >
+              Remove {members.length}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {busy && <p className="text-muted-foreground">Working…</p>}
+      {report && (
+        <div role="status" className="grid gap-1">
+          <p>{report.done}</p>
+          {report.refused.length > 0 && (
+            <ul className="list-disc pl-5 text-destructive">
+              {report.refused.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 

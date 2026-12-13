@@ -323,6 +323,18 @@ test.skipIf(process.env["DB_URI"] === undefined)(
           Option.isNone(yield* users.updateMember(manager.id, kid.id, new MemberChanges({}))),
         ).toBe(true);
         expect(Option.isNone(yield* users.removeMember(manager.id, -1, "keep"))).toBe(true);
+
+        // Invited again later: the new member takes over the Entra user from the removed one.
+        const again = yield* users.addMember(
+          Option.some(manager.id),
+          new MemberDraft({ displayName: `Kid again ${run}`, color: "pink", role: "member" }),
+        );
+        yield* users.inviteGuest(manager.id, again.id, `kid-${run}@skippy.test`);
+        expect(yield* users.memberByObjectId(`dev:kid-${run}@skippy.test`)).toMatchObject(
+          Option.some({ id: again.id, status: "active" }),
+        );
+        expect(yield* users.member(kid.id)).toMatchObject(Option.some({ status: "removed" }));
+        expect(Option.getOrThrow(yield* users.member(kid.id)).objectId).toBeUndefined();
       }).pipe(Effect.provide(live)),
     );
   },

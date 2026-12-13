@@ -79,6 +79,13 @@ const usersStub = (
           (m) => m.status === "active" && draft.email && m.email === draft.email,
         );
         if (taken) return Effect.fail(new EmailTaken({ email: draft.email ?? "" }));
+        // As UserAccess does: a removed member gives up their Entra user to the new one.
+        members.forEach((m, index) => {
+          if (m.status === "removed" && draft.objectId && m.objectId === draft.objectId) {
+            const { objectId: _released, ...rest } = m;
+            members[index] = new MemberRecord(rest);
+          }
+        });
         const added = new MemberRecord(
           Object.assign({ id: members.length + 1, status: "active" as const }, draft),
         );
@@ -314,6 +321,21 @@ describe("signIn", () => {
       usersStub([], undefined, [ann, removed]),
     );
     expect(result).toMatchObject({ _tag: "SignInRejected", reason: "removed" });
+  });
+
+  test("a removed bootstrap manager comes back as a new manager", async () => {
+    const gone = changed(ann, { id: 2, objectId: "oid-boss", status: "removed", role: "manager" });
+    const members = [ann, gone];
+    const { result } = await run(
+      AccountManager.use((m) =>
+        m.signIn(new Identity({ objectId: "oid-boss", email: "boss@example.com", name: "Boss" })),
+      ),
+      usersStub([], undefined, members),
+      "calendar.read",
+      "boss@example.com",
+    );
+    expect(result).toMatchObject({ id: 3, role: "manager", status: "active" });
+    expect(members[1]?.objectId).toBeUndefined();
   });
 });
 

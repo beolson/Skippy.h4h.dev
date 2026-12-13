@@ -39,6 +39,12 @@ const GraphError = Schema.Struct({ error: Schema.Struct({ message: Schema.String
 const rejected = (message: string) => (cause?: unknown) =>
   new DirectoryRejected({ message, ...(cause === undefined ? {} : { cause }) });
 
+/** Reserved test and example domains (RFC 2606, RFC 6761), which no real mailbox has. */
+export const isReservedEmail = (email: string) =>
+  /@(?:[^@]+\.)?(?:test|example|invalid|localhost)$|@(?:[^@]+\.)?example\.(?:com|net|org)$/i.test(
+    email.trim(),
+  );
+
 /** Microsoft Graph with an app-only token (client credentials), over the given HttpClient. */
 export const makeGraphDirectory = (
   config: GraphDirectoryConfig,
@@ -112,6 +118,13 @@ export const makeGraphDirectory = (
     return {
       invite: (email, displayName) =>
         Effect.gen(function* () {
+          // Test addresses never reach the tenant: nobody can receive them, and a test run
+          // configured with Entra by mistake would fill it with guests.
+          if (isReservedEmail(email)) {
+            return yield* new DirectoryRejected({
+              message: `${email} is a reserved test address; Entra isn't asked to invite it.`,
+            });
+          }
           const { status, body } = yield* graph(
             HttpClientRequest.post(`${graphBase}/invitations`).pipe(
               HttpClientRequest.bodyJsonUnsafe({

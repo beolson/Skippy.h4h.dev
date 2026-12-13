@@ -1,6 +1,6 @@
 import { Effect, Redacted } from "effect";
 import { describe, expect, test } from "vite-plus/test";
-import { makeGraphDirectory } from "./graph-directory";
+import { isReservedEmail, makeGraphDirectory } from "./graph-directory";
 import { fakeHttp, type FakeReply, type SeenRequest } from "./testing";
 
 const config = {
@@ -22,7 +22,7 @@ describe("the Graph directory", () => {
   test("invites a guest: Entra sends the invitation, and the user's object id comes back", async () => {
     const http = graph(() => ({ status: 201, body: { invitedUser: { id: "oid-1" } } }));
     const directory = await Effect.runPromise(makeGraphDirectory(config, http.layer));
-    const id = await Effect.runPromise(directory.invite("kid@example.com", "Kid"));
+    const id = await Effect.runPromise(directory.invite("kid@household.dev", "Kid"));
     expect(id).toBe("oid-1");
 
     const [token, invitation] = http.seen;
@@ -38,14 +38,14 @@ describe("the Graph directory", () => {
     expect(invitation?.url.toString()).toBe("https://graph.microsoft.com/v1.0/invitations");
     expect(invitation?.headers["authorization"]).toBe("Bearer token-1");
     expect(JSON.parse(invitation?.body ?? "")).toEqual({
-      invitedUserEmailAddress: "kid@example.com",
+      invitedUserEmailAddress: "kid@household.dev",
       invitedUserDisplayName: "Kid",
       inviteRedirectUrl: "http://localhost:5180/",
       sendInvitationMessage: true,
     });
 
     // The token is reused until it nearly expires.
-    await Effect.runPromise(directory.invite("other@example.com", "Other"));
+    await Effect.runPromise(directory.invite("other@household.dev", "Other"));
     expect(
       http.seen.filter((each) => each.url.hostname === "login.microsoftonline.com"),
     ).toHaveLength(1);
@@ -57,7 +57,9 @@ describe("the Graph directory", () => {
       body: { error: { message: "Insufficient privileges." } },
     }));
     const directory = await Effect.runPromise(makeGraphDirectory(config, http.layer));
-    const error = await Effect.runPromise(Effect.flip(directory.invite("kid@example.com", "Kid")));
+    const error = await Effect.runPromise(
+      Effect.flip(directory.invite("kid@household.dev", "Kid")),
+    );
     expect(error.message).toBe("Entra didn't accept the invitation. Insufficient privileges.");
   });
 
@@ -77,4 +79,13 @@ describe("the Graph directory", () => {
     const deletes = http.seen.filter((each) => each.method === "DELETE");
     expect(deletes.map((each) => each.url.pathname)).toEqual(["/v1.0/users/guest"]);
   });
+});
+
+test("reserved test addresses are never sent to Entra", () => {
+  expect(isReservedEmail("kid-1@skippy.test")).toBe(true);
+  expect(isReservedEmail("a@example.com")).toBe(true);
+  expect(isReservedEmail("a@mail.example.org")).toBe(true);
+  expect(isReservedEmail("a@x.invalid")).toBe(true);
+  expect(isReservedEmail("someone@gmail.com")).toBe(false);
+  expect(isReservedEmail("someone@testing.com")).toBe(false);
 });
