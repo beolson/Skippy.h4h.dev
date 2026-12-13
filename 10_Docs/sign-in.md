@@ -44,6 +44,20 @@ only says who signed in.
 You need to be a Global Administrator (or Application Administrator plus Privileged Role
 Administrator, for the consent) in the tenant. The `az` commands below run as you.
 
+### The short way: `just entra`
+
+```sh
+just entra setup --manager-email you@example.com
+```
+
+does steps 1, 2 and 4 below: it creates (or updates) the `Skippy` app registration, its client
+secret (straight into the Aspire secrets), the Graph permissions and admin consent, and stores the
+settings. It is safe to run again. Options: `--rotate-secret` replaces the client secret,
+`--invite-only` grants only `User.Invite.All`. `just entra teardown` deletes the app registration
+and those secrets (guests stay in the tenant). Google federation (step 3) is still yours to do.
+
+The steps it runs, by hand:
+
 ### 1. The app registration
 
 ```sh

@@ -17,6 +17,10 @@ setup:
     vp -C 60_UAT exec playwright install chromium
     aspire restore --apphost {{ apphost }}
 
+# Set up or tear down sign-in in the Entra tenant: `just entra setup --manager-email EMAIL`, `just entra teardown`
+entra *args:
+    50_Infrastructure/entra/entra.sh {{ args }}
+
 # Start the whole app through Aspire
 dev:
     aspire run --apphost {{ apphost }}
