@@ -62,13 +62,15 @@ export function EventEditor({
   day,
   me,
   members,
+  active,
   onClose,
   onChanged,
 }: {
   eventId?: number;
   day: string;
   me: Member;
-  members: ReadonlyArray<Member>;
+  members: ReadonlyArray<Member>; // everyone, for names in the history
+  active: ReadonlyArray<Member>; // those who can be tagged
   onClose: () => void;
   onChanged: () => Promise<void>;
 }) {
@@ -239,7 +241,11 @@ export function EventEditor({
         <fieldset className="grid gap-1">
           <legend className="mb-1 text-sm font-medium">For</legend>
           <div className="flex flex-wrap gap-3">
-            {members.map((member) => (
+            {[
+              ...active,
+              // A removed member still tagged here stays visible, so the tag can be taken off.
+              ...members.filter((m) => m.status === "removed" && draft.members.includes(m.id)),
+            ].map((member) => (
               <label key={member.id} className="flex items-center gap-1.5 text-sm">
                 <input
                   type="checkbox"

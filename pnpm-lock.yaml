@@ -300,6 +300,9 @@ catalogs:
     ical.js:
       specifier: ^2.2.1
       version: 2.2.1
+    jose:
+      specifier: ^6.3.1
+      version: 6.3.1
     libavoid-js:
       specifier: ^0.5.0
       version: 0.5.0
@@ -312,6 +315,9 @@ catalogs:
     nitro:
       specifier: 3.0.261103-rc
       version: 3.0.261103-rc
+    openid-client:
+      specifier: ^6.9.1
+      version: 6.9.1
     react:
       specifier: ^19.3.1
       version: 19.3.1
@@ -459,6 +465,9 @@ importers:
       '@fontsource/yellowtail':
         specifier: 'catalog:'
         version: 5.3.1
+      '@h4hkit/auth':
+        specifier: workspace:*
+        version: link:../../40_Ifx/auth
       '@h4hkit/service-ifx':
         specifier: workspace:*
         version: link:../../40_Ifx/service-ifx
@@ -1046,6 +1055,25 @@ importers:
       '@h4hkit/skippy-database-utility-postgres':
         specifier: workspace:*
         version: link:../40-skippy-database-utility-postgres
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)
+
+  40_Ifx/auth:
+    dependencies:
+      jose:
+        specifier: 'catalog:'
+        version: 6.3.1
+      openid-client:
+        specifier: 'catalog:'
+        version: 6.9.1
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -3895,6 +3923,9 @@ packages:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
+
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
@@ -4106,6 +4137,9 @@ packages:
     resolution: {integrity: sha512-9qny7Z9DsQU8Ou39ERsPU4OZQlSTP47ShQzuKZ6PRXpYLtIFgl/DEBYEXKlvcEa+9tHVcK8CF81Y2V72qaZhWA==}
     engines: {node: '>=18'}
 
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
+
   object-treeify@1.1.33:
     resolution: {integrity: sha512-EFVjAYfzWqWsBMRHPMAXLCDIJnpMhdWAqR7xG6M6a2cs6PMFpl/+Z20w9zDW4vkxOFfddegBKq9Rehd0bxWE7A==}
     engines: {node: '>= 10'}
@@ -4132,6 +4166,9 @@ packages:
   open@8.4.2:
     resolution: {integrity: sha512-7x81NCL719oNbsq/3mh+hVrAWmFuEYUqrq/Iw3kUzH8ReypT9QQ0BLoJS7/G9k6N81XjW4qHWtjWwe/9eLy1EQ==}
     engines: {node: '>=12'}
+
+  openid-client@6.9.1:
+    resolution: {integrity: sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA==}
 
   ora@8.2.0:
     resolution: {integrity: sha512-weP+BZ8MVNnlCm8c0Qdc1WSWq4Qn7I+9CJGm7Qali6g44e/PUzbjNqJX5NJ9ljlNMosfJvg1fKEGILklK9cwnw==}
@@ -6420,6 +6457,8 @@ snapshots:
 
   jiti@2.7.0: {}
 
+  jose@6.3.1: {}
+
   js-tokens@4.0.0: {}
 
   js-yaml@4.3.3:
@@ -6578,6 +6617,8 @@ snapshots:
       path-key: 4.0.0
       unicorn-magic: 0.3.0
 
+  oauth4webapi@3.8.9: {}
+
   object-treeify@1.1.33: {}
 
   obug@3.0.0: {}
@@ -6606,6 +6647,11 @@ snapshots:
       define-lazy-prop: 2.0.0
       is-docker: 2.2.1
       is-wsl: 2.2.0
+
+  openid-client@6.9.1:
+    dependencies:
+      jose: 6.3.1
+      oauth4webapi: 3.8.9
 
   ora@8.2.0:
     dependencies:

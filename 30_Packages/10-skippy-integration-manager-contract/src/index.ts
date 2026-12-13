@@ -2,6 +2,7 @@ export {
   IntegrationFailed,
   IntegrationManager,
   RemoveAccountJob,
+  RemoveMemberJob,
   SweepOutcome,
   SyncAccountJob,
   SyncFailed,

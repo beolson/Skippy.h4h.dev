@@ -2,6 +2,7 @@ import {
   AccountManager,
   AccountResult,
   Member,
+  MemberCommand,
   UserAccount,
 } from "@h4hkit/skippy-account-manager-contract";
 import {
@@ -14,36 +15,15 @@ import {
   SyncSettings,
 } from "@h4hkit/skippy-calendar-manager-contract";
 import { createServerFn } from "@tanstack/react-start";
-import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server";
-import { DateTime, Effect, Option, Redacted, Schema } from "effect";
+import { DateTime, Effect, Redacted, Schema } from "effect";
 import { encode, failure, type Outcome } from "@/lib/wire";
+import { signInOptions } from "./auth";
+import { signedIn, type Viewer } from "./middleware";
 import { run } from "./runtime";
 
-/**
- * The member using this browser. There is no sign-in yet: the member picks themselves, and the
- * choice is kept in a cookie. Anyone on the household's network can pick anyone; sign-in replaces
- * this when the app leaves the house.
- */
-const memberCookie = "skippy-member";
-const cookieOptions = {
-  path: "/",
-  httpOnly: true,
-  sameSite: "lax",
-  maxAge: 60 * 60 * 24 * 365,
-} as const;
-
-/** The members, and the one this browser picked, if it still exists. */
-const session = Effect.gen(function* () {
-  const members = yield* AccountManager.use((m) => m.queryMembers());
-  const id = Number(getCookie(memberCookie));
-  const member = members.find((each) => each.id === id);
-  return { members, member };
-});
-
-/** The picked member's id. Server functions that act for a member need one. */
-const memberId = Effect.flatMap(session, ({ member }) =>
-  member ? Effect.succeed(member.id) : Effect.die(new Error("No member is picked.")),
-);
+/** The signed-in member's id. requireSignIn (start.ts) has checked there is one. */
+const memberIdOf = (context: { readonly viewer: Viewer }) =>
+  Effect.sync(() => signedIn(context).id);
 
 /** Runs a manager call, encoding its value for the browser and its declared failures as an Outcome. */
 const answer = <
@@ -66,54 +46,39 @@ const input =
   (value: S["Encoded"]): S["Type"] =>
     Schema.decodeUnknownSync(schema as never)(value) as S["Type"];
 
-// Members --------------------------------------------------------------------------------------
+// Session and household -----------------------------------------------------------------------
 
 export const SessionView = Schema.Struct({
   members: Schema.Array(Member),
   member: Schema.optional(Member),
 });
 
-export const getSession = createServerFn({ method: "GET" }).handler(() =>
-  run(Effect.map(session, (value) => encode(SessionView, value))),
+/** Public: who is signed in, if anyone, and the household's members (only when signed in). */
+export const getSession = createServerFn({ method: "GET" }).handler(({ context }) =>
+  encode(SessionView, {
+    members: context.viewer.members,
+    ...(context.viewer.member ? { member: context.viewer.member } : {}),
+  }),
 );
 
-export const pickMember = createServerFn({ method: "POST" })
-  .validator(input(Schema.Struct({ memberId: Schema.Int })))
-  .handler(({ data }) =>
+/** Public: how the sign-in page may sign someone in. */
+export const getSignInOptions = createServerFn({ method: "GET" }).handler(() => signInOptions());
+
+/** Every change to the household: add, update, invite, remove. Managers only (AccountManager checks). */
+export const manageMembers = createServerFn({ method: "POST" })
+  .validator((value: Schema.Json) =>
+    Schema.decodeUnknownSync(Schema.toCodecJson(MemberCommand))(value),
+  )
+  .handler(({ data, context }) =>
     run(
-      Effect.gen(function* () {
-        const { members } = yield* session;
-        if (!members.some((each) => each.id === data.memberId)) return false;
-        setCookie(memberCookie, String(data.memberId), cookieOptions);
-        return true;
-      }),
+      Effect.flatMap(memberIdOf(context), (id) =>
+        answer(
+          Member,
+          AccountManager.use((m) => m.manageMembers(id, data)),
+        ),
+      ),
     ),
   );
-
-export const addMember = createServerFn({ method: "POST" })
-  .validator(input(Schema.Struct({ displayName: Schema.String })))
-  .handler(({ data }) =>
-    run(
-      Effect.gen(function* () {
-        const { member } = yield* session;
-        const added = yield* AccountManager.use((m) =>
-          m.manageMembers(Option.fromUndefinedOr(member?.id), {
-            _tag: "add",
-            displayName: data.displayName,
-          }),
-        ).pipe(Effect.result);
-        if (added._tag === "Failure") return failure(added.failure) as Outcome<Schema.Json>;
-        // A new member on a browser no one picked yet is that browser's member.
-        if (!member) setCookie(memberCookie, String(added.success.id), cookieOptions);
-        return { ok: true, value: encode(Member, added.success) } as Outcome<Schema.Json>;
-      }),
-    ),
-  );
-
-export const leave = createServerFn({ method: "POST" }).handler(() => {
-  deleteCookie(memberCookie, { path: "/" });
-  return true;
-});
 
 // Accounts -------------------------------------------------------------------------------------
 
@@ -122,10 +87,10 @@ export const AccountsView = Schema.Struct({
   calendars: Schema.Array(AccountCalendars),
 });
 
-export const getAccounts = createServerFn({ method: "GET" }).handler(() =>
+export const getAccounts = createServerFn({ method: "GET" }).handler(({ context }) =>
   run(
     Effect.gen(function* () {
-      const id = yield* memberId;
+      const id = yield* memberIdOf(context);
       const user = yield* AccountManager.use((m) => m.queryAccount(id)).pipe(Effect.orDie);
       const calendars = yield* CalendarManager.use((m) => m.queryCalendars(id));
       return encode(AccountsView, { user, calendars });
@@ -137,9 +102,9 @@ const Provider = Schema.Literals(["google", "apple"]);
 
 export const beginLink = createServerFn({ method: "POST" })
   .validator(input(Schema.Struct({ provider: Provider })))
-  .handler(({ data }) =>
+  .handler(({ data, context }) =>
     run(
-      Effect.flatMap(memberId, (id) =>
+      Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountResult,
           AccountManager.use((m) =>
@@ -152,9 +117,9 @@ export const beginLink = createServerFn({ method: "POST" })
 
 export const updateLink = createServerFn({ method: "POST" })
   .validator(input(Schema.Struct({ accountId: Schema.Int })))
-  .handler(({ data }) =>
+  .handler(({ data, context }) =>
     run(
-      Effect.flatMap(memberId, (id) =>
+      Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountResult,
           AccountManager.use((m) =>
@@ -167,9 +132,9 @@ export const updateLink = createServerFn({ method: "POST" })
 
 export const unlink = createServerFn({ method: "POST" })
   .validator(input(Schema.Struct({ accountId: Schema.Int })))
-  .handler(({ data }) =>
+  .handler(({ data, context }) =>
     run(
-      Effect.flatMap(memberId, (id) =>
+      Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountResult,
           AccountManager.use((m) =>
@@ -183,9 +148,9 @@ export const unlink = createServerFn({ method: "POST" })
 /** Apple: the Apple ID and an app-specific password, which is never shown again. */
 export const linkApple = createServerFn({ method: "POST" })
   .validator(input(Schema.Struct({ appleId: Schema.String, appPassword: Schema.String })))
-  .handler(({ data }) =>
+  .handler(({ data, context }) =>
     run(
-      Effect.flatMap(memberId, (id) =>
+      Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountResult,
           AccountManager.use((m) =>
@@ -215,9 +180,9 @@ export const linkGoogle = createServerFn({ method: "POST" })
       }),
     ),
   )
-  .handler(({ data }) =>
+  .handler(({ data, context }) =>
     run(
-      Effect.flatMap(memberId, (id) =>
+      Effect.flatMap(memberIdOf(context), (id) =>
         data.error !== undefined || data.code === undefined || data.state === undefined
           ? Effect.succeed<Outcome<Schema.Json>>({
               ok: false,
@@ -242,9 +207,9 @@ export const linkGoogle = createServerFn({ method: "POST" })
 
 export const discover = createServerFn({ method: "POST" })
   .validator(input(Schema.Struct({ accountId: Schema.Int })))
-  .handler(({ data }) =>
+  .handler(({ data, context }) =>
     run(
-      Effect.flatMap(memberId, (id) =>
+      Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountCalendars,
           CalendarManager.use((m) =>
@@ -265,9 +230,9 @@ export const configure = createServerFn({ method: "POST" })
       }),
     ),
   )
-  .handler(({ data }) =>
+  .handler(({ data, context }) =>
     run(
-      Effect.flatMap(memberId, (id) =>
+      Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountCalendars,
           CalendarManager.use((m) => m.manageCalendars(id, { _tag: "configure", ...data })),
@@ -278,9 +243,9 @@ export const configure = createServerFn({ method: "POST" })
 
 export const syncNow = createServerFn({ method: "POST" })
   .validator(input(Schema.Struct({ accountId: Schema.Int })))
-  .handler(({ data }) =>
+  .handler(({ data, context }) =>
     run(
-      Effect.flatMap(memberId, (id) =>
+      Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountCalendars,
           CalendarManager.use((m) =>
@@ -345,9 +310,9 @@ export const manageEvent = createServerFn({ method: "POST" })
   .validator((value: Schema.Json) =>
     Schema.decodeUnknownSync(Schema.toCodecJson(EventCommand))(value),
   )
-  .handler(({ data }) =>
+  .handler(({ data, context }) =>
     run(
-      Effect.flatMap(memberId, (id) =>
+      Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           CalendarEvent,
           CalendarManager.use((m) => m.manageEvents(id, data)),

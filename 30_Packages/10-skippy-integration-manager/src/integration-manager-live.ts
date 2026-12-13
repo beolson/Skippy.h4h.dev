@@ -52,7 +52,7 @@ const emptyOutcome = (status: SyncOutcome["status"]) =>
 
 /**
  * Does all the syncing, in the worker. `sync` is the durable workflow; `sweep` starts the ones that
- * are due, and `removeAccount` cleans up after an unlink. Ingest and digest reach a provider's
+ * are due, `removeAccount` cleans up after an unlink, and `removeMember` after a removed member. Ingest and digest reach a provider's
  * format, so they choose the CalendarAccess implementation by the account's provider.
  */
 export const IntegrationManagerLive = Manager.workflow(IntegrationManager, {
@@ -178,6 +178,27 @@ export const IntegrationManagerLive = Manager.workflow(IntegrationManager, {
           yield* users
             .removeAccount(accountId)
             .pipe(Effect.mapError(integrationFailed("The account could not be removed.")));
+        }),
+        removeMember: Effect.fn("IntegrationManager.removeMember")(function* (memberId: number) {
+          // Each account goes as an unlinked one does; then the member's tags. Safe to repeat.
+          const owned = yield* users
+            .accounts(memberId)
+            .pipe(Effect.mapError(integrationFailed("The member's accounts could not be read.")));
+          for (const account of owned) {
+            yield* calendar
+              .removeAccount(account.id)
+              .pipe(
+                Effect.mapError(
+                  integrationFailed("The account's calendar data could not be removed."),
+                ),
+              );
+            yield* users
+              .removeAccount(account.id)
+              .pipe(Effect.mapError(integrationFailed("The account could not be removed.")));
+          }
+          yield* calendar
+            .removeMember(memberId)
+            .pipe(Effect.mapError(integrationFailed("The member's tags could not be removed.")));
         }),
       };
     }),

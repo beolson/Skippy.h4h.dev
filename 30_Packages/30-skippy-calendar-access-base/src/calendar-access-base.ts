@@ -712,6 +712,44 @@ export abstract class CalendarAccessBase
       );
   }
 
+  /**
+   * A removed member's tags: each live event they are assigned to gets a new version without them.
+   * A native event left with no one is deleted instead, as a new version, so its history can bring
+   * it back. Synced events the member owns are removeAccount's. Safe to repeat.
+   */
+  removeMember(memberId: number) {
+    return Effect.gen({ self: this }, function* () {
+      const now = toDate(yield* DateTime.now);
+      yield* this.db.transaction((tx) =>
+        Effect.gen({ self: this }, function* () {
+          const tagged = tx
+            .selectDistinct({ id: calendarEvents.rootEventId })
+            .from(calendarEvents)
+            .innerJoin(eventMembers, eq(eventMembers.versionId, calendarEvents.id))
+            .where(eq(eventMembers.memberId, memberId));
+          const live = yield* this.latest(tx, inArray(calendarEvents.rootEventId, tagged));
+          for (const current of live) {
+            if (current.row.deleted) continue;
+            const mine = current.members.find((member) => member.memberId === memberId);
+            if (!mine || mine.origin === "owner") {
+              // A synced event they own goes with its account; a native one they made stays theirs
+              // in its history, and leaves the calendar only if no one else is on it.
+              if (!mine || current.row.providerId !== providerIds.local) continue;
+            }
+            const others = current.members.filter((member) => member.memberId !== memberId);
+            const fields = fieldsOf(current.row);
+            yield* current.row.providerId === providerIds.local && others.length === 0
+              ? this.append(tx, current, { ...fields, deleted: true }, current.members, null, now)
+              : this.append(tx, current, fields, others, null, now);
+          }
+        }),
+      );
+    }).pipe(
+      failing("The member's tags could not be removed."),
+      Effect.withSpan("CalendarAccess.removeMember"),
+    );
+  }
+
   /** Appends a deleted version of every live event in a calendar. */
   private removeCalendarEvents(
     tx: Transaction,

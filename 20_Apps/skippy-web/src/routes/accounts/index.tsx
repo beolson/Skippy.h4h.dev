@@ -6,8 +6,7 @@ import type { AccountCalendars } from "@h4hkit/skippy-calendar-manager-contract"
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Header } from "@/components/header";
-import { MemberPicker } from "@/components/member-picker";
-import { hasMember, useSession } from "@/lib/session";
+import { useSession } from "@/lib/session";
 import { dateTimeLabel } from "@/lib/time";
 import { decode, type Outcome } from "@/lib/wire";
 import {
@@ -16,7 +15,6 @@ import {
   configure,
   discover,
   getAccounts,
-  getSession,
   linkApple,
   syncNow,
   unlink,
@@ -28,11 +26,9 @@ type Search = { notice?: string };
 export const Route = createFileRoute("/accounts/")({
   validateSearch: (search: Record<string, unknown>): Search =>
     typeof search.notice === "string" ? { notice: search.notice } : {},
-  loader: async () => {
-    const session = await getSession();
-    if (!hasMember(session)) return { session, view: undefined };
+  loader: async ({ context }) => {
     const view: unknown = await getAccounts();
-    return { session, view };
+    return { session: context.session, view };
   },
   component: Accounts,
 });
@@ -65,7 +61,8 @@ function Accounts() {
   const router = useRouter();
   const linking = useLinking();
 
-  if (!session.member || !view) return <MemberPicker members={session.members} />;
+  // The root route sends anyone not signed in to /sign-in first.
+  if (!session.member || !view) return null;
   const linked = new Set(view.user.accounts.map((account) => account.provider));
 
   return (

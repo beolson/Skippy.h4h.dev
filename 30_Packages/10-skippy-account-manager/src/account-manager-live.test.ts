@@ -1,17 +1,32 @@
-import { AccountManager } from "@h4hkit/skippy-account-manager-contract";
-import { RemoveAccountJob, SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
+import { AccountManager, Identity } from "@h4hkit/skippy-account-manager-contract";
+import {
+  RemoveAccountJob,
+  RemoveMemberJob,
+  SyncAccountJob,
+} from "@h4hkit/skippy-integration-manager-contract";
 import { Job, JobQueue, ResourceAccess } from "@h4hkit/service-ifx";
 import {
   AccountRecord,
   CredentialsRejected,
+  DirectoryRejected,
+  EmailTaken,
   MemberRecord,
   UserAccess,
 } from "@h4hkit/skippy-user-access-contract";
-import { ConfigProvider, Effect, Layer, Option, Redacted } from "effect";
+import { ConfigProvider, DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 import { AccountManagerLive } from "./account-manager-live";
 
-const ann = new MemberRecord({ id: 1, displayName: "Ann" });
+const ann = new MemberRecord({
+  id: 1,
+  displayName: "Ann",
+  color: "teal",
+  role: "manager",
+  email: "ann@example.com",
+  objectId: "oid-ann",
+  status: "active",
+  signedInAt: DateTime.makeUnsafe("2026-12-01T00:00:00Z"),
+});
 const googleAccount = (features: Array<string>) =>
   new AccountRecord({
     id: 10,
@@ -23,8 +38,19 @@ const googleAccount = (features: Array<string>) =>
     features,
   });
 
-/** A stand-in for the user-access packages, which this package must not depend on. */
-const usersStub = (calls: Array<string>, account = googleAccount(["calendar.read"])) =>
+/** A copy of a member with some fields changed. */
+const changed = (member: MemberRecord, changes: object) =>
+  new MemberRecord(Object.assign({}, member, changes));
+
+/**
+ * A stand-in for the user-access packages, which this package must not depend on. Its members are
+ * kept in `members`, starting with Ann, a manager who has signed in.
+ */
+const usersStub = (
+  calls: Array<string>,
+  account = googleAccount(["calendar.read"]),
+  members: Array<MemberRecord> = [ann],
+) =>
   ResourceAccess.succeed(UserAccess, {
     migrate: () => Effect.void,
     authorize: (request) =>
@@ -47,14 +73,66 @@ const usersStub = (calls: Array<string>, account = googleAccount(["calendar.read
     disconnect: (id) => Effect.sync(() => (calls.push(`disconnect ${id}`), Option.some(account))),
     recordFailure: () => Effect.void,
     removeAccount: () => Effect.succeed(Option.none()),
-    addMember: (_actor, displayName) => Effect.succeed(new MemberRecord({ id: 2, displayName })),
-    members: () => Effect.succeed([ann]),
+    addMember: (_actor, draft) =>
+      Effect.suspend(() => {
+        const taken = members.some(
+          (m) => m.status === "active" && draft.email && m.email === draft.email,
+        );
+        if (taken) return Effect.fail(new EmailTaken({ email: draft.email ?? "" }));
+        const added = new MemberRecord(
+          Object.assign({ id: members.length + 1, status: "active" as const }, draft),
+        );
+        members.push(added);
+        calls.push(`addMember ${draft.displayName} ${draft.role} ${draft.color}`);
+        return Effect.succeed(added);
+      }),
+    members: () => Effect.sync(() => [...members]),
+    memberByObjectId: (objectId) =>
+      Effect.sync(() => Option.fromUndefinedOr(members.find((m) => m.objectId === objectId))),
+    updateMember: (_actor, memberId, changes) =>
+      Effect.sync(() => {
+        const index = members.findIndex((m) => m.id === memberId);
+        const current = members[index];
+        if (current === undefined) return Option.none();
+        const updated = changed(
+          current,
+          Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)),
+        );
+        members[index] = updated;
+        return Option.some(updated);
+      }),
+    inviteGuest: (_actor, memberId, email) =>
+      Effect.suspend(() => {
+        calls.push(`invite ${memberId} ${email}`);
+        if (email.endsWith("@refused.test")) {
+          return Effect.fail(new DirectoryRejected({ message: "Entra said no." }));
+        }
+        const index = members.findIndex((m) => m.id === memberId);
+        const current = members[index];
+        if (current === undefined) return Effect.succeed(Option.none());
+        const invited = changed(current, { email, objectId: `dev:${email}` });
+        members[index] = invited;
+        return Effect.succeed(Option.some(invited));
+      }),
+    recordSignIn: (memberId) => Effect.sync(() => void calls.push(`signedIn ${memberId}`)),
+    removeMember: (_actor, memberId, events) =>
+      Effect.sync(() => {
+        calls.push(`removeMember ${memberId} ${events}`);
+        const index = members.findIndex((m) => m.id === memberId);
+        const current = members[index];
+        if (current === undefined) return Option.none();
+        const { email: _email, ...rest } = current;
+        const removed = new MemberRecord({ ...rest, status: "removed" });
+        members[index] = removed;
+        return Option.some(removed);
+      }),
   });
 
 const run = <A, E>(
   effect: Effect.Effect<A, E, AccountManager>,
   users: Layer.Layer<UserAccess>,
   features = "calendar.read",
+  bootstrap = "",
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -62,7 +140,7 @@ const run = <A, E>(
       const queue = yield* JobQueue;
       // What was queued, by job name.
       const queued: Array<string> = [];
-      for (const name of [SyncAccountJob.name, RemoveAccountJob.name]) {
+      for (const name of [SyncAccountJob.name, RemoveAccountJob.name, RemoveMemberJob.name]) {
         yield* queue
           .take(name, (item) =>
             Effect.sync(() => void queued.push(`${name} ${JSON.stringify(item)}`)),
@@ -73,15 +151,24 @@ const run = <A, E>(
     }).pipe(
       Effect.provide(
         AccountManagerLive.pipe(
-          Layer.provide([users, Job.client(SyncAccountJob), Job.client(RemoveAccountJob)]),
+          Layer.provide([
+            users,
+            Job.client(SyncAccountJob),
+            Job.client(RemoveAccountJob),
+            Job.client(RemoveMemberJob),
+          ]),
           Layer.provideMerge(Job.queueMemory),
         ),
       ),
       // RequiredFeatures, from configuration.
       Effect.provide(
-        ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ REQUIRED_FEATURES: features }), {
-          asPrimary: true,
-        }),
+        ConfigProvider.layerAdd(
+          ConfigProvider.fromUnknown({
+            REQUIRED_FEATURES: features,
+            BOOTSTRAP_MANAGER_EMAILS: bootstrap,
+          }),
+          { asPrimary: true },
+        ),
       ),
     ),
   );
@@ -164,17 +251,208 @@ describe("AccountManagerLive", () => {
     expect(other.result).toMatchObject({ _tag: "AccountNotFound", id: 10 });
   });
 
-  test("members are listed and added", async () => {
+  test("members are listed and added, with the first unused color", async () => {
+    const calls: Array<string> = [];
     const { result } = await run(
       AccountManager.use((m) =>
         Effect.zip(
           m.queryMembers(),
-          m.manageMembers(Option.some(1), { _tag: "add", displayName: "Ben" }),
+          m.manageMembers(1, { _tag: "add", displayName: " Ben ", role: "member" }),
+        ),
+      ),
+      usersStub(calls),
+    );
+    expect(result[0].map((member) => member.displayName)).toEqual(["Ann"]);
+    expect(result[0][0]).toMatchObject({ color: "teal", role: "manager", signIn: "active" });
+    expect(result[1]).toMatchObject({ id: 2, displayName: "Ben", color: "tomato", signIn: "none" });
+    expect(calls).toEqual(["addMember Ben member tomato"]);
+  });
+});
+
+describe("signIn", () => {
+  test("a member bound to the object id signs in, and it is recorded", async () => {
+    const calls: Array<string> = [];
+    const { result } = await run(
+      AccountManager.use((m) => m.signIn(new Identity({ objectId: "oid-ann" }))),
+      usersStub(calls),
+    );
+    expect(result).toMatchObject({ id: 1, displayName: "Ann", signIn: "active" });
+    expect(calls).toEqual(["signedIn 1"]);
+  });
+
+  test("a bootstrap email becomes a manager; anyone else is turned away", async () => {
+    const calls: Array<string> = [];
+    const members: Array<MemberRecord> = [];
+    const { result } = await run(
+      AccountManager.use((m) =>
+        m.signIn(new Identity({ objectId: "oid-boss", email: "Boss@Example.com", name: "Boss" })),
+      ),
+      usersStub(calls, undefined, members),
+      "calendar.read",
+      "someone@example.com, boss@example.com",
+    );
+    expect(result).toMatchObject({ displayName: "Boss", role: "manager", color: "tomato" });
+    expect(members[0]).toMatchObject({ objectId: "oid-boss", email: "boss@example.com" });
+
+    const stranger = await run(
+      Effect.flip(
+        AccountManager.use((m) =>
+          m.signIn(new Identity({ objectId: "oid-x", email: "stranger@example.com" })),
         ),
       ),
       usersStub([]),
+      "calendar.read",
+      "boss@example.com",
     );
-    expect(result[0].map((member) => member.displayName)).toEqual(["Ann"]);
-    expect(result[1]).toMatchObject({ id: 2, displayName: "Ben" });
+    expect(stranger.result).toMatchObject({ _tag: "SignInRejected", reason: "not-invited" });
+  });
+
+  test("a removed member is turned away", async () => {
+    const removed = changed(ann, { id: 2, objectId: "oid-gone", status: "removed" });
+    const { result } = await run(
+      Effect.flip(AccountManager.use((m) => m.signIn(new Identity({ objectId: "oid-gone" })))),
+      usersStub([], undefined, [ann, removed]),
+    );
+    expect(result).toMatchObject({ _tag: "SignInRejected", reason: "removed" });
+  });
+});
+
+describe("manageMembers", () => {
+  const kid = new MemberRecord({
+    id: 2,
+    displayName: "Kid",
+    color: "pink",
+    role: "member",
+    status: "active",
+  });
+
+  test("only a manager may manage members", async () => {
+    const { result } = await run(
+      Effect.flip(
+        AccountManager.use((m) =>
+          m.manageMembers(2, { _tag: "update", memberId: 1, color: "lime" }),
+        ),
+      ),
+      usersStub([], undefined, [ann, kid]),
+    );
+    expect(result).toMatchObject({ _tag: "MemberRejected", reason: "forbidden" });
+  });
+
+  test("adding with an email invites at once; a refused invitation keeps the member", async () => {
+    const calls: Array<string> = [];
+    const members = [ann];
+    const { result } = await run(
+      AccountManager.use((m) =>
+        m.manageMembers(1, {
+          _tag: "add",
+          displayName: "Ben",
+          email: "ben@example.com",
+          role: "member",
+          color: "violet",
+        }),
+      ),
+      usersStub(calls, undefined, members),
+    );
+    expect(result).toMatchObject({ email: "ben@example.com", signIn: "invited", color: "violet" });
+    expect(calls).toEqual(["addMember Ben member violet", "invite 2 ben@example.com"]);
+
+    const refused = await run(
+      Effect.flip(
+        AccountManager.use((m) =>
+          m.manageMembers(1, {
+            _tag: "add",
+            displayName: "Cy",
+            email: "cy@refused.test",
+            role: "member",
+          }),
+        ),
+      ),
+      usersStub([], undefined, members),
+    );
+    expect(refused.result).toMatchObject({ reason: "invite-failed", message: "Entra said no." });
+    expect(members.map((m) => m.displayName)).toEqual(["Ann", "Ben", "Cy"]);
+
+    const taken = await run(
+      Effect.flip(
+        AccountManager.use((m) =>
+          m.manageMembers(1, {
+            _tag: "add",
+            displayName: "Ben again",
+            email: "ben@example.com",
+            role: "member",
+          }),
+        ),
+      ),
+      usersStub([], undefined, members),
+    );
+    expect(taken.result).toMatchObject({ reason: "email-taken" });
+  });
+
+  test("updates a member's color, name and role", async () => {
+    const { result } = await run(
+      AccountManager.use((m) =>
+        m.manageMembers(1, {
+          _tag: "update",
+          memberId: 2,
+          color: "amber",
+          displayName: "Kiddo",
+          role: "manager",
+        }),
+      ),
+      usersStub([], undefined, [ann, kid]),
+    );
+    expect(result).toMatchObject({ color: "amber", displayName: "Kiddo", role: "manager" });
+  });
+
+  test("the last manager can't be demoted or removed, and no one removes themselves", async () => {
+    const demote = await run(
+      Effect.flip(
+        AccountManager.use((m) =>
+          m.manageMembers(1, { _tag: "update", memberId: 1, role: "member" }),
+        ),
+      ),
+      usersStub([], undefined, [ann, kid]),
+    );
+    expect(demote.result).toMatchObject({ reason: "last-manager" });
+    const self = await run(
+      Effect.flip(
+        AccountManager.use((m) =>
+          m.manageMembers(1, { _tag: "remove", memberId: 1, events: "keep" }),
+        ),
+      ),
+      usersStub([], undefined, [ann, kid]),
+    );
+    expect(self.result).toMatchObject({ reason: "self-remove" });
+  });
+
+  test("removing keeps the events, or queues their removal", async () => {
+    const calls: Array<string> = [];
+    const kept = await run(
+      AccountManager.use((m) =>
+        m.manageMembers(1, { _tag: "remove", memberId: 2, events: "keep" }),
+      ),
+      usersStub(calls, undefined, [ann, kid]),
+    );
+    expect(kept.result).toMatchObject({ id: 2, status: "removed" });
+    expect(kept.queued).toEqual([]);
+    expect(calls).toEqual(["removeMember 2 keep"]);
+
+    const removed = await run(
+      AccountManager.use((m) =>
+        m.manageMembers(1, { _tag: "remove", memberId: 2, events: "remove" }),
+      ),
+      usersStub([], undefined, [ann, kid]),
+    );
+    expect(removed.queued).toEqual(['remove-member {"memberId":2}']);
+
+    const gone = await run(
+      Effect.flip(
+        AccountManager.use((m) =>
+          m.manageMembers(1, { _tag: "remove", memberId: 9, events: "keep" }),
+        ),
+      ),
+      usersStub([], undefined, [ann, kid]),
+    );
+    expect(gone.result).toMatchObject({ reason: "not-found" });
   });
 });

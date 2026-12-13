@@ -5,18 +5,30 @@ import {
   AccountNotFound,
   type AccountResult,
   Feature,
+  type Identity,
   LinkRejected,
   Member,
+  MemberColor,
   type MemberCommand,
   MemberRejected,
+  MemberRole,
+  SignInRejected,
   UserAccount,
 } from "@h4hkit/skippy-account-manager-contract";
-import { RemoveAccountJob, SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
+import {
+  RemoveAccountJob,
+  RemoveMemberJob,
+  SyncAccountJob,
+} from "@h4hkit/skippy-integration-manager-contract";
 import { Manager } from "@h4hkit/service-ifx";
 import {
   type AccountRecord,
   AuthorizeRequest,
   type CredentialsRejected,
+  type DirectoryRejected,
+  type EmailTaken,
+  MemberChanges,
+  MemberDraft,
   type MemberRecord,
   UserAccess,
 } from "@h4hkit/skippy-user-access-contract";
@@ -38,6 +50,34 @@ const RequiredFeatures = Config.String("REQUIRED_FEATURES").pipe(
   Config.map((values) => Schema.decodeUnknownSync(Schema.Array(Feature))(values)),
 );
 
+/**
+ * Who becomes a manager on first sign-in, without an invitation (`BOOTSTRAP_MANAGER_EMAILS`,
+ * comma-separated, compared without case). How a household gets its first manager.
+ */
+const BootstrapEmails = Config.String("BOOTSTRAP_MANAGER_EMAILS").pipe(
+  Config.withDefault(""),
+  Config.map(
+    (value) =>
+      new Set(
+        value
+          .split(",")
+          .map((each) => each.trim().toLowerCase())
+          .filter((each) => each !== ""),
+      ),
+  ),
+);
+
+const isColor = Schema.is(MemberColor);
+const isRole = Schema.is(MemberRole);
+
+const rejected = (reason: MemberRejected["reason"], message: string) =>
+  new MemberRejected({ reason, message });
+
+const emailTaken = (error: EmailTaken) =>
+  rejected("email-taken", `Another member already has ${error.email}.`);
+
+const inviteFailed = (error: DirectoryRejected) => rejected("invite-failed", error.message);
+
 const linkRejected = (error: CredentialsRejected) =>
   new LinkRejected({ reason: error.reason, message: error.message });
 
@@ -50,7 +90,9 @@ export const AccountManagerLive = Manager.layer(
     const users = yield* UserAccess;
     const syncs = yield* SyncAccountJob.Client;
     const removals = yield* RemoveAccountJob.Client;
+    const memberRemovals = yield* RemoveMemberJob.Client;
     const required = yield* RequiredFeatures;
+    const bootstrap = yield* BootstrapEmails;
 
     const toAccount = (record: AccountRecord) => {
       const features = record.features.filter(isFeature);
@@ -65,8 +107,30 @@ export const AccountManagerLive = Manager.layer(
         missing: required.filter((feature) => !features.includes(feature)),
       });
     };
-    const toMember = (record: MemberRecord) =>
-      new Member({ id: record.id, displayName: record.displayName });
+    /** The contract's member; `now` says what just changed that the record doesn't show yet. */
+    const toMember = (record: MemberRecord, now: { signedIn?: true; removed?: true } = {}) =>
+      new Member({
+        id: record.id,
+        displayName: record.displayName,
+        // Colors outside today's palette (an older release's) show as the last one.
+        color: isColor(record.color) ? record.color : "slate",
+        role: isRole(record.role) ? record.role : "member",
+        ...(record.email === undefined ? {} : { email: record.email }),
+        signIn:
+          now.signedIn || record.signedInAt !== undefined
+            ? "active"
+            : record.objectId !== undefined
+              ? "invited"
+              : "none",
+        status: now.removed ? "removed" : record.status,
+      });
+
+    /** The first palette color no active member has; the palette again once all are taken. */
+    const nextColor = (members: ReadonlyArray<MemberRecord>): MemberColor => {
+      const used = members.filter((m) => m.status === "active").map((m) => m.color);
+      const free = MemberColor.literals.find((color) => !used.includes(color));
+      return free ?? MemberColor.literals[used.length % MemberColor.literals.length] ?? "slate";
+    };
 
     /** The account, if it is the member's. */
     const owned = (memberId: number, accountId: number) =>
@@ -154,29 +218,175 @@ export const AccountManagerLive = Manager.layer(
       });
     });
 
+    const signIn = Effect.fn("AccountManager.signIn")(function* (identity: Identity) {
+      const now = yield* DateTime.now;
+      const bound = yield* users.memberByObjectId(identity.objectId).pipe(Effect.orDie);
+      if (Option.isSome(bound)) {
+        if (bound.value.status === "removed") {
+          return yield* new SignInRejected({
+            reason: "removed",
+            message: "You're no longer a member of this household.",
+          });
+        }
+        yield* users.recordSignIn(bound.value.id, now).pipe(Effect.orDie);
+        return toMember(bound.value, { signedIn: true });
+      }
+      const email = identity.email?.trim().toLowerCase();
+      if (email === undefined || !bootstrap.has(email)) {
+        return yield* new SignInRejected({
+          reason: "not-invited",
+          message: "You haven't been invited to this household. Ask one of its managers.",
+        });
+      }
+      // A bootstrap manager: a member made on the spot, bound to who Entra says signed in.
+      const members = yield* users.members().pipe(Effect.orDie);
+      const added = yield* users
+        .addMember(
+          Option.none(),
+          new MemberDraft({
+            displayName: identity.name?.trim() || email,
+            color: nextColor(members),
+            role: "manager",
+            email,
+            objectId: identity.objectId,
+          }),
+        )
+        .pipe(
+          // Another active member has the email: the manager must invite it instead.
+          Effect.catchTag("EmailTaken", () =>
+            Effect.fail(
+              new SignInRejected({
+                reason: "not-invited",
+                message: "A member already has your email. Ask a manager to invite you.",
+              }),
+            ),
+          ),
+          Effect.catchTag("UserAccessError", (error) => Effect.die(error)),
+        );
+      yield* users.recordSignIn(added.id, now).pipe(Effect.orDie);
+      return toMember(added, { signedIn: true });
+    });
+
+    /** The command's member, if it is active. */
+    const activeMember = (members: ReadonlyArray<MemberRecord>, memberId: number) => {
+      const found = members.find((m) => m.id === memberId && m.status === "active");
+      return found
+        ? Effect.succeed(found)
+        : Effect.fail(rejected("not-found", "That member isn't in the household."));
+    };
+
+    /** Whether `memberId` is the only active manager. */
+    const lastManager = (members: ReadonlyArray<MemberRecord>, memberId: number) => {
+      const managers = members.filter((m) => m.status === "active" && m.role === "manager");
+      return managers.length === 1 && managers[0]?.id === memberId;
+    };
+
+    const invite = (actorId: number, memberId: number, email: string) =>
+      users.inviteGuest(actorId, memberId, email).pipe(
+        Effect.catchTags({
+          EmailTaken: (error) => Effect.fail(emailTaken(error)),
+          DirectoryRejected: (error) => Effect.fail(inviteFailed(error)),
+          UserAccessError: (error) => Effect.die(error),
+        }),
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.fail(rejected("not-found", "That member isn't in the household.")),
+            onSome: Effect.succeed,
+          }),
+        ),
+      );
+
     const manageMembers = Effect.fn("AccountManager.manageMembers")(function* (
-      actorId: Option.Option<number>,
+      actorId: number,
       command: MemberCommand,
     ) {
+      const members = yield* users.members().pipe(Effect.orDie);
+      const actor = members.find((m) => m.id === actorId);
+      if (actor?.status !== "active" || actor.role !== "manager") {
+        return yield* rejected("forbidden", "Only a household manager can do that.");
+      }
       switch (command._tag) {
         case "add": {
-          const name = command.displayName.trim();
-          if (name === "" || name.length > 60) {
-            return yield* new MemberRejected({
-              reason: "invalid",
-              message: "A name needs 1 to 60 characters.",
-            });
+          const email = command.email?.trim();
+          const added = yield* users
+            .addMember(
+              Option.some(actorId),
+              new MemberDraft({
+                displayName: command.displayName.trim(),
+                color: command.color ?? nextColor(members),
+                role: command.role,
+                ...(email ? { email } : {}),
+              }),
+            )
+            .pipe(
+              Effect.catchTags({
+                EmailTaken: (error) => Effect.fail(emailTaken(error)),
+                UserAccessError: (error) => Effect.die(error),
+              }),
+            );
+          // Kept even if Entra refuses: the manager can send the invitation again.
+          return toMember(email ? yield* invite(actorId, added.id, email) : added);
+        }
+        case "update": {
+          const member = yield* activeMember(members, command.memberId);
+          if (command.role === "member" && member.role === "manager") {
+            if (lastManager(members, member.id)) {
+              return yield* rejected("last-manager", "The household needs at least one manager.");
+            }
           }
-          return toMember(yield* users.addMember(actorId, name).pipe(Effect.orDie));
+          const changes = new MemberChanges({
+            ...(command.displayName === undefined
+              ? {}
+              : { displayName: command.displayName.trim() }),
+            ...(command.color === undefined ? {} : { color: command.color }),
+            ...(command.role === undefined ? {} : { role: command.role }),
+          });
+          const updated = yield* users.updateMember(actorId, member.id, changes).pipe(Effect.orDie);
+          return yield* Option.match(updated, {
+            onNone: () => Effect.fail(rejected("not-found", "That member isn't in the household.")),
+            onSome: (record) => Effect.succeed(toMember(record)),
+          });
+        }
+        case "invite": {
+          const member = yield* activeMember(members, command.memberId);
+          return toMember(yield* invite(actorId, member.id, command.email.trim()));
+        }
+        case "remove": {
+          const member = yield* activeMember(members, command.memberId);
+          if (member.id === actorId) {
+            return yield* rejected("self-remove", "You can't remove yourself.");
+          }
+          if (member.role === "manager" && lastManager(members, member.id)) {
+            return yield* rejected("last-manager", "The household needs at least one manager.");
+          }
+          const removed = yield* users.removeMember(actorId, member.id, command.events).pipe(
+            Effect.catchTags({
+              // The member is removed already; only the guest is left in Entra, to delete by hand.
+              DirectoryRejected: (error) =>
+                Effect.logWarning("The guest could not be deleted from Entra.", error).pipe(
+                  Effect.as(Option.some(member)),
+                ),
+              UserAccessError: (error) => Effect.die(error),
+            }),
+          );
+          if (command.events === "remove") {
+            yield* memberRemovals
+              .enqueue({ memberId: member.id }, { id: String(member.id) })
+              .pipe(Effect.orDie);
+          }
+          return yield* Option.match(removed, {
+            onNone: () => Effect.fail(rejected("not-found", "That member isn't in the household.")),
+            onSome: (record) => Effect.succeed(toMember(record, { removed: true })),
+          });
         }
       }
     });
 
     const queryMembers = Effect.fn("AccountManager.queryMembers")(function* () {
       const members = yield* users.members().pipe(Effect.orDie);
-      return members.map(toMember);
+      return members.map((each) => toMember(each));
     });
 
-    return { manageAccount, queryAccount, manageMembers, queryMembers };
+    return { manageAccount, queryAccount, signIn, manageMembers, queryMembers };
   }),
 );

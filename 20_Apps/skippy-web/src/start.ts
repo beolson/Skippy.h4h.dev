@@ -1,4 +1,5 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
+import { requireSignIn } from "./server/middleware";
 
 /**
  * Rejects server-function calls that come from another site. TanStack Start applies this by
@@ -41,4 +42,15 @@ const securityHeaders = createMiddleware().server(async ({ next }) => {
 
 export const startInstance = createStart(() => ({
   requestMiddleware: [csrf, securityHeaders],
+  // Every server function needs a signed-in member, unless it is listed as public.
+  functionMiddleware: [requireSignIn],
 }));
+
+// Types the global middleware's context (`context.viewer`) in every server function. The route
+// tree the Vite plugin writes declares the same; the one `tsr generate` writes for `just check`
+// doesn't.
+declare module "@tanstack/react-start" {
+  interface Register {
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>;
+  }
+}

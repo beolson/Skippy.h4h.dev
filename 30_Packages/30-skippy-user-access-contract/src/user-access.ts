@@ -1,11 +1,50 @@
 import { ResourceAccess } from "@h4hkit/service-ifx";
 import { type DateTime, type Effect, type Option, Schema } from "effect";
 
+const Role = Schema.Literals(["manager", "member"]);
+
 /** A member of the household. */
 export class MemberRecord extends Schema.Class<MemberRecord>("MemberRecord")({
   id: Schema.Int,
   displayName: Schema.String,
+  color: Schema.String,
+  role: Role,
+  email: Schema.optional(Schema.String),
+  objectId: Schema.optional(Schema.String), // the Entra user it is bound to
+  status: Schema.Literals(["active", "removed"]),
+  invitedAt: Schema.optional(Schema.DateTimeUtc),
+  signedInAt: Schema.optional(Schema.DateTimeUtc),
 }) {}
+
+/** A new member. */
+export class MemberDraft extends Schema.Class<MemberDraft>("MemberDraft")({
+  displayName: Schema.String,
+  color: Schema.String,
+  role: Role,
+  email: Schema.optional(Schema.String), // stored; inviteGuest sends the invitation
+  objectId: Schema.optional(Schema.String), // binds directly: the bootstrap manager
+}) {}
+
+/** What updateMember changes; what is left out stays. */
+export class MemberChanges extends Schema.Class<MemberChanges>("MemberChanges")({
+  displayName: Schema.optional(Schema.String),
+  color: Schema.optional(Schema.String),
+  role: Schema.optional(Role),
+}) {}
+
+/** Another active member already has the email. */
+export class EmailTaken extends Schema.TaggedError<EmailTaken>()("EmailTaken", {
+  email: Schema.String,
+}) {}
+
+/** Entra refused or couldn't be reached. `message` is safe to show; `cause` is for logs. */
+export class DirectoryRejected extends Schema.TaggedError<DirectoryRejected>()(
+  "DirectoryRejected",
+  {
+    message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {}
 
 /** A member's linked Google or Apple account, with the scopes its grant covers. */
 export class AccountRecord extends Schema.Class<AccountRecord>("AccountRecord")({
@@ -13,7 +52,7 @@ export class AccountRecord extends Schema.Class<AccountRecord>("AccountRecord")(
   memberId: Schema.Int,
   provider: Schema.Literals(["google", "apple"]),
   label: Schema.String, // Google email or Apple ID
-  status: Schema.Literals(["connected", "failed", "removing"]),
+  status: Schema.Literals(["connected", "failed", "removing", "disconnected"]),
   lastError: Schema.optional(Schema.String),
   scopes: Schema.Array(Schema.String), // as the provider reported them
   features: Schema.Array(Schema.String), // what those scopes cover
@@ -72,7 +111,8 @@ export class UserAccessError extends Schema.TaggedError<UserAccessError>()("User
 /**
  * Users: the household's members, and each member's connected accounts with their encrypted
  * credentials, granted scopes and status. It also makes the connections, since it is the only
- * service that holds credentials.
+ * service that holds credentials, and reaches the Entra directory, where members who sign in are
+ * B2B guests.
  */
 export class UserAccess extends ResourceAccess.Contract<
   UserAccess,
@@ -96,8 +136,25 @@ export class UserAccess extends ResourceAccess.Contract<
     removeAccount(accountId: number): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>;
     addMember(
       actorId: Option.Option<number>,
-      displayName: string,
-    ): Effect.Effect<MemberRecord, UserAccessError>;
+      draft: MemberDraft,
+    ): Effect.Effect<MemberRecord, UserAccessError | EmailTaken>;
     members(): Effect.Effect<ReadonlyArray<MemberRecord>, UserAccessError>;
+    memberByObjectId(objectId: string): Effect.Effect<Option.Option<MemberRecord>, UserAccessError>;
+    updateMember(
+      actorId: number,
+      memberId: number,
+      changes: MemberChanges,
+    ): Effect.Effect<Option.Option<MemberRecord>, UserAccessError>;
+    inviteGuest(
+      actorId: number,
+      memberId: number,
+      email: string,
+    ): Effect.Effect<Option.Option<MemberRecord>, UserAccessError | DirectoryRejected | EmailTaken>;
+    recordSignIn(memberId: number, at: DateTime.Utc): Effect.Effect<void, UserAccessError>;
+    removeMember(
+      actorId: number,
+      memberId: number,
+      events: "keep" | "remove",
+    ): Effect.Effect<Option.Option<MemberRecord>, UserAccessError | DirectoryRejected>;
   }
 >()("@h4hkit/skippy-user-access-contract/user-access") {}

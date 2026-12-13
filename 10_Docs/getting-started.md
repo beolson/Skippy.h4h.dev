@@ -45,4 +45,6 @@ Then read [overview.md](overview.md), [system-taxonomy.md](system-taxonomy.md) a
 
 The calendar's secrets (the credentials key, which Aspire generates, and the optional Google OAuth client) and what each member provides to link iCloud are in [SystemSetup.md](../SystemSetup.md).
 
+Sign-in is with Entra once its app registration is set up ([sign-in.md](sign-in.md)). Until then, and in UAT, the sign-in page offers **Dev sign-in**: enter `uat-manager@skippy.test` (or your `bootstrap-manager-email`) to come in as a manager, then add members on the **Household** page and sign in as their emails.
+
 Add a UI component from the repo root with the shadcn CLI: `cd 20_Apps/skippy-web && vpx shadcn@latest add <component>`. It lands in `40_Ifx/skippy-ui`.

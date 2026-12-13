@@ -54,12 +54,15 @@ catalog:
   effect: ^4.2.1
   # iCloud CalDAV, inside 30-skippy-calendar-access-apple only.
   ical.js: ^2.2.1
+  # Sign-in (40_Ifx/auth): sealed session cookies, and the OIDC code flow with Entra.
+  jose: ^6.3.1
   # Edge routing for system-map's diagrams. LGPL-2.1: its WASM is loaded at runtime, unmodified.
   libavoid-js: ^0.5.0
   lucide-react: ^1.89.0
   nanoid: ^6.0.2
   # Nitro 3 publishes only release candidates.
   nitro: 3.0.261103-rc
+  openid-client: ^6.9.1
   react: ^19.3.1
   react-dom: ^19.3.1
   tailwindcss: ^4.3.5

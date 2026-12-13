@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { DatabaseUtility } from "@h4hkit/skippy-database-utility-contract";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
-import { AuthorizeRequest, UserAccess } from "@h4hkit/skippy-user-access-contract";
+import {
+  AuthorizeRequest,
+  MemberChanges,
+  MemberDraft,
+  UserAccess,
+} from "@h4hkit/skippy-user-access-contract";
 import type { EffectPgDatabase } from "drizzle-orm/effect-postgres";
 import { ConfigProvider, DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { describe, expect, test } from "vite-plus/test";
@@ -119,8 +124,10 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         yield* users.migrate();
         yield* users.migrate(); // a second run has nothing to do
 
-        const pat = yield* users.addMember(Option.none(), `Pat ${suffix}`);
-        const alex = yield* users.addMember(Option.some(pat.id), `Alex ${suffix}`);
+        const draft = (displayName: string) =>
+          new MemberDraft({ displayName, color: "teal", role: "member" });
+        const pat = yield* users.addMember(Option.none(), draft(`Pat ${suffix}`));
+        const alex = yield* users.addMember(Option.some(pat.id), draft(`Alex ${suffix}`));
         expect(yield* users.member(pat.id)).toEqual(Option.some(pat));
         const mine = (yield* users.members()).filter((m) => m.displayName.endsWith(suffix));
         expect(mine.map((m) => m.displayName)).toEqual([`Alex ${suffix}`, `Pat ${suffix}`]);
@@ -226,6 +233,96 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         expect(Option.isNone(yield* users.removeAccount(apple.id))).toBe(true);
         expect(Option.isNone(yield* users.account(apple.id))).toBe(true);
         yield* users.removeAccount(googleAccount.id);
+      }).pipe(Effect.provide(live)),
+    );
+  },
+);
+
+/** Needs `DB_URI`; skipped without it. The directory is the local one, as in dev and UAT. */
+test.skipIf(process.env["DB_URI"] === undefined)(
+  "invites, binds, changes and removes members",
+  async () => {
+    const config = ConfigProvider.layerAdd(
+      ConfigProvider.fromUnknown({ CREDENTIALS_KEY: randomBytes(32).toString("base64") }),
+      { asPrimary: true },
+    );
+    const live = UserAccessPostgres.pipe(
+      Layer.provide(DatabaseUtilityPostgres),
+      Layer.provide(config),
+    );
+    const run = crypto.randomUUID().slice(0, 8);
+    const email = `Kid-${run}@Skippy.test`;
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const users = yield* UserAccess;
+        yield* users.migrate();
+
+        const manager = yield* users.addMember(
+          Option.none(),
+          new MemberDraft({
+            displayName: `Manager ${run}`,
+            color: "sky",
+            role: "manager",
+            objectId: `oid-${run}`,
+          }),
+        );
+        expect(manager).toMatchObject({
+          role: "manager",
+          objectId: `oid-${run}`,
+          status: "active",
+        });
+        expect(yield* users.memberByObjectId(`oid-${run}`)).toEqual(Option.some(manager));
+
+        // Added with an email, then invited: bound to the local directory's object id.
+        const kid = yield* users.addMember(
+          Option.some(manager.id),
+          new MemberDraft({ displayName: `Kid ${run}`, color: "pink", role: "member", email }),
+        );
+        expect(kid.objectId).toBeUndefined();
+        const invited = yield* users.inviteGuest(manager.id, kid.id, email);
+        expect(invited).toMatchObject(
+          Option.some({ email, objectId: `dev:kid-${run}@skippy.test` }),
+        );
+        // The email is unique among active members, whatever its case.
+        const taken = yield* Effect.flip(
+          users.addMember(
+            Option.some(manager.id),
+            new MemberDraft({
+              displayName: "Twin",
+              color: "lime",
+              role: "member",
+              email: email.toLowerCase(),
+            }),
+          ),
+        );
+        expect(taken._tag).toBe("EmailTaken");
+
+        const changed = yield* users.updateMember(
+          manager.id,
+          kid.id,
+          new MemberChanges({ color: "violet", displayName: `Kiddo ${run}` }),
+        );
+        expect(changed).toMatchObject(
+          Option.some({ color: "violet", displayName: `Kiddo ${run}` }),
+        );
+
+        // Once signed in, the email can't change.
+        yield* users.recordSignIn(kid.id, yield* DateTime.now);
+        const moved = yield* Effect.flip(users.inviteGuest(manager.id, kid.id, `other-${email}`));
+        expect(moved._tag).toBe("DirectoryRejected");
+
+        const removed = yield* users.removeMember(manager.id, kid.id, "keep");
+        expect(removed).toMatchObject(Option.some({ status: "removed" }));
+        expect(Option.getOrThrow(removed).email).toBeUndefined();
+        // Still found by its object id, so sign-in can tell it was removed.
+        expect(yield* users.memberByObjectId(`dev:kid-${run}@skippy.test`)).toMatchObject(
+          Option.some({ status: "removed" }),
+        );
+        expect(
+          Option.isNone(yield* users.updateMember(manager.id, kid.id, new MemberChanges({}))),
+        ).toBe(true);
+        expect(Option.isNone(yield* users.removeMember(manager.id, -1, "keep"))).toBe(true);
       }).pipe(Effect.provide(live)),
     );
   },

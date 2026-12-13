@@ -94,12 +94,12 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         });
         const ann = id(
           yield* db.execute(
-            sql`insert into "user".members (display_name) values ('Ann') returning id`,
+            sql`insert into "user".members (display_name, color) values ('Ann', 'teal') returning id`,
           ),
         );
         const ben = id(
           yield* db.execute(
-            sql`insert into "user".members (display_name) values ('Ben') returning id`,
+            sql`insert into "user".members (display_name, color) values ('Ben', 'pink') returning id`,
           ),
         );
         const account = id(
@@ -285,6 +285,28 @@ test.skipIf(process.env["DB_URI"] === undefined)(
           { accountId: account.id, calendars: [] },
         ]);
         yield* db.execute(sql`delete from "user".accounts where id = ${account.id}`);
+
+        // A removed member: their tag leaves shared events; an event of theirs alone is deleted,
+        // and can be brought back from its history. A second run changes nothing.
+        const solo = yield* access.createEvent(
+          ann.id,
+          new LocalRecord({
+            title: "Ben's swim",
+            start: now,
+            end: DateTime.add(now, { hours: 1 }),
+            allDay: false,
+            members: [ben.id],
+          }),
+        );
+        yield* access.removeMember(ben.id);
+        yield* access.removeMember(ben.id);
+        const [shared] = yield* access.events(new QueryRecord({ ids: [created.id] }));
+        expect(shared).toMatchObject({ title: "Pizza night", members: [ann.id], version: 5 });
+        const [gone] = yield* access.events(
+          new QueryRecord({ ids: [solo.id], deleted: true, history: true }),
+        );
+        expect(gone).toMatchObject({ deleted: true, version: 2, members: [ben.id] });
+        expect(gone?.history?.[1]?.updatedBy).toBeUndefined();
       }).pipe(Effect.provide(DatabaseUtilityPostgres)),
     );
   },

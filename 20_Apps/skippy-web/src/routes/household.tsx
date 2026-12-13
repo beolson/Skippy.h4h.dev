@@ -1,0 +1,428 @@
+import { Button } from "@h4hkit/skippy-ui/components/button";
+import { Input } from "@h4hkit/skippy-ui/components/input";
+import { Label } from "@h4hkit/skippy-ui/components/label";
+import {
+  type Member,
+  MemberColor,
+  type MemberCommand,
+  type MemberRole,
+} from "@h4hkit/skippy-account-manager-contract";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { Schema } from "effect";
+import { useState } from "react";
+import { Header } from "@/components/header";
+import { MemberSwatch } from "@/components/member-swatch";
+import { memberColors } from "@/lib/colors";
+import { useSession } from "@/lib/session";
+import { manageMembers } from "@/server/functions";
+
+/** The household's members. Managers add, invite, change and remove them; others only see them. */
+export const Route = createFileRoute("/household")({
+  loader: ({ context }) => ({ session: context.session }),
+  component: Household,
+});
+
+const signInLabel = {
+  none: "Can't sign in",
+  invited: "Invited",
+  active: "Signed in",
+} as const;
+
+/** The command, as the server function takes it: it holds only strings and numbers, so is JSON. */
+const encodeCommand = (command: MemberCommand) => command as unknown as Schema.Json;
+
+/** Sends a command; the error message to show, if it was refused. */
+const useSend = () => {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const send = async (command: MemberCommand): Promise<string | undefined> => {
+    setBusy(true);
+    try {
+      const result = await manageMembers({ data: encodeCommand(command) });
+      if (!result.ok) return result.message;
+      await router.invalidate();
+      return undefined;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, send };
+};
+
+function Household() {
+  const data = Route.useLoaderData();
+  const session = useSession(data.session);
+  const [editing, setEditing] = useState<number | "new">();
+  const me = session.member!; // the root route sends anyone not signed in to /sign-in first
+  const isManager = me.role === "manager";
+  const selected = editing === "new" ? undefined : session.active.find((m) => m.id === editing);
+
+  return (
+    <div className="min-h-svh">
+      <Header member={me} />
+      <main className="grid max-w-3xl gap-4 p-4">
+        <div className="flex items-center gap-2">
+          <h1 className="text-lg font-semibold">Household</h1>
+          {isManager && (
+            <Button className="ml-auto" onClick={() => setEditing("new")}>
+              Add member
+            </Button>
+          )}
+        </div>
+        {!isManager && (
+          <p className="text-sm text-muted-foreground">
+            Only a household manager can add, change or remove members.
+          </p>
+        )}
+        <ul className="grid gap-2" aria-label="Members">
+          {session.active.map((member) => (
+            <li
+              key={member.id}
+              className="flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2"
+            >
+              <MemberSwatch member={member} size={14} />
+              <div className="grid">
+                <span className="font-medium">
+                  {member.displayName}
+                  {member.id === me.id && <span className="text-muted-foreground"> (you)</span>}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {member.email ?? "No email"} · {signInLabel[member.signIn]}
+                  {member.role === "manager" && " · Manager"}
+                </span>
+              </div>
+              {isManager && (
+                <Button
+                  className="ml-auto"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Edit ${member.displayName}`}
+                  onClick={() => setEditing(member.id)}
+                >
+                  Edit
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </main>
+      {isManager && editing === "new" && (
+        <AddMember active={session.active} onClose={() => setEditing(undefined)} />
+      )}
+      {isManager && selected && (
+        <EditMember
+          key={selected.id}
+          member={selected}
+          me={me}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The palette, as radio buttons. */
+function ColorPicker({
+  value,
+  onChange,
+  taken,
+}: {
+  value: MemberColor;
+  onChange: (color: MemberColor) => void;
+  taken: ReadonlySet<MemberColor>;
+}) {
+  return (
+    <fieldset className="grid gap-1">
+      <legend className="mb-1 text-sm font-medium">Color</legend>
+      <div className="flex flex-wrap gap-2">
+        {MemberColor.literals.map((color) => (
+          <label
+            key={color}
+            title={`${memberColors[color].label}${taken.has(color) ? " (in use)" : ""}`}
+            className="relative cursor-pointer"
+          >
+            <input
+              type="radio"
+              name="color"
+              value={color}
+              aria-label={memberColors[color].label}
+              checked={value === color}
+              onChange={() => onChange(color)}
+              className="peer sr-only"
+            />
+            <span
+              className="block size-7 rounded-full ring-offset-2 peer-checked:ring-2 peer-checked:ring-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+              style={{ backgroundColor: memberColors[color].hex }}
+            />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function RolePicker({
+  value,
+  onChange,
+}: {
+  value: MemberRole;
+  onChange: (role: MemberRole) => void;
+}) {
+  return (
+    <fieldset className="grid gap-1">
+      <legend className="mb-1 text-sm font-medium">Role</legend>
+      <div className="flex gap-4 text-sm">
+        {(["member", "manager"] as const).map((role) => (
+          <label key={role} className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              name="role"
+              value={role}
+              checked={value === role}
+              onChange={() => onChange(role)}
+            />
+            {role === "manager" ? "Manager" : "Member"}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A side panel, as the event editor is. */
+function Panel({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <aside
+      aria-label={title}
+      className="fixed inset-y-0 right-0 z-10 grid w-full max-w-md content-start gap-4 overflow-y-auto border-l bg-background p-4 shadow-lg"
+    >
+      <div className="flex items-center">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <Button className="ml-auto" variant="ghost" size="sm" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+      {children}
+    </aside>
+  );
+}
+
+function AddMember({ active, onClose }: { active: ReadonlyArray<Member>; onClose: () => void }) {
+  const taken = new Set(active.map((m) => m.color));
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<MemberRole>("member");
+  const [color, setColor] = useState<MemberColor>(
+    () => MemberColor.literals.find((each) => !taken.has(each)) ?? "slate",
+  );
+  const [error, setError] = useState<string>();
+  const { busy, send } = useSend();
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(undefined);
+    const trimmed = email.trim();
+    const message = await send({
+      _tag: "add",
+      displayName,
+      role,
+      color,
+      ...(trimmed ? { email: trimmed } : {}),
+    });
+    if (message) setError(message);
+    else onClose();
+  };
+
+  return (
+    <Panel title="Add member" onClose={onClose}>
+      <form className="grid gap-4" onSubmit={submit}>
+        <div className="grid gap-1">
+          <Label htmlFor="member-name">Name</Label>
+          <Input
+            id="member-name"
+            value={displayName}
+            maxLength={60}
+            required
+            onChange={(e) => setDisplayName(e.target.value)}
+          />
+        </div>
+        <div className="grid gap-1">
+          <Label htmlFor="member-email">Email</Label>
+          <Input
+            id="member-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            With an email, they're invited at once: Microsoft emails them, and they sign in with
+            Google or a code. Leave it empty for someone who won't sign in, such as a young child.
+          </p>
+        </div>
+        <ColorPicker value={color} onChange={setColor} taken={taken} />
+        <RolePicker value={role} onChange={setRole} />
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button type="submit" disabled={busy || displayName.trim() === ""}>
+          {email.trim() ? "Add and invite" : "Add"}
+        </Button>
+      </form>
+    </Panel>
+  );
+}
+
+function EditMember({ member, me, onClose }: { member: Member; me: Member; onClose: () => void }) {
+  const [displayName, setDisplayName] = useState(member.displayName);
+  const [color, setColor] = useState<MemberColor>(member.color);
+  const [role, setRole] = useState<MemberRole>(member.role);
+  const [email, setEmail] = useState(member.email ?? "");
+  const [events, setEvents] = useState<"keep" | "remove">("keep");
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
+  const { busy, send } = useSend();
+
+  const run = async (command: MemberCommand, done?: string) => {
+    setError(undefined);
+    setNotice(undefined);
+    const message = await send(command);
+    if (message) setError(message);
+    else if (done) setNotice(done);
+    else onClose();
+  };
+
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    void run({
+      _tag: "update",
+      memberId: member.id,
+      ...(displayName !== member.displayName ? { displayName } : {}),
+      ...(color !== member.color ? { color } : {}),
+      ...(role !== member.role ? { role } : {}),
+    });
+  };
+
+  const canChangeEmail = member.signIn !== "active";
+
+  return (
+    <Panel title={`Edit ${member.displayName}`} onClose={onClose}>
+      <form className="grid gap-4" onSubmit={save}>
+        <div className="grid gap-1">
+          <Label htmlFor="member-name">Name</Label>
+          <Input
+            id="member-name"
+            value={displayName}
+            maxLength={60}
+            required
+            onChange={(e) => setDisplayName(e.target.value)}
+          />
+        </div>
+        <ColorPicker value={color} onChange={setColor} taken={new Set()} />
+        <RolePicker value={role} onChange={setRole} />
+        <Button type="submit" disabled={busy}>
+          Save
+        </Button>
+      </form>
+
+      <section className="grid gap-2 border-t pt-4" aria-label="Invitation">
+        <h3 className="text-sm font-medium">Invitation</h3>
+        {canChangeEmail ? (
+          <>
+            <Label htmlFor="invite-email">Email</Label>
+            <Input
+              id="invite-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Button
+              variant="outline"
+              disabled={busy || email.trim() === ""}
+              onClick={() =>
+                run(
+                  { _tag: "invite", memberId: member.id, email: email.trim() },
+                  `Invitation sent to ${email.trim()}.`,
+                )
+              }
+            >
+              {member.signIn === "invited" ? "Send the invitation again" : "Invite"}
+            </Button>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Signs in as {member.email}. A member's email can't change once they've signed in.
+          </p>
+        )}
+      </section>
+
+      {member.id !== me.id && (
+        <section className="grid gap-2 border-t pt-4" aria-label="Remove">
+          <h3 className="text-sm font-medium">Remove from the household</h3>
+          {!confirming ? (
+            <Button variant="destructive" onClick={() => setConfirming(true)}>
+              Remove {member.displayName}…
+            </Button>
+          ) : (
+            <>
+              <p className="text-sm">
+                {member.displayName} won't be able to sign in, and their linked calendars stop
+                syncing. What happens to their events?
+              </p>
+              <fieldset className="grid gap-1 text-sm">
+                <legend className="sr-only">Their events</legend>
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="radio"
+                    name="events"
+                    checked={events === "keep"}
+                    onChange={() => setEvents("keep")}
+                  />
+                  Keep their events on the calendar
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="radio"
+                    name="events"
+                    checked={events === "remove"}
+                    onChange={() => setEvents("remove")}
+                  />
+                  Remove their events
+                </label>
+              </fieldset>
+              <div className="flex gap-2">
+                <Button
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => run({ _tag: "remove", memberId: member.id, events })}
+                >
+                  Remove
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirming(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </Panel>
+  );
+}

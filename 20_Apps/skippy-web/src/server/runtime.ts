@@ -5,7 +5,11 @@ import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
 import { CalendarAccessGoogle } from "@h4hkit/skippy-calendar-access-google";
 import { CalendarManagerLive } from "@h4hkit/skippy-calendar-manager";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
-import { RemoveAccountJob, SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
+import {
+  RemoveAccountJob,
+  RemoveMemberJob,
+  SyncAccountJob,
+} from "@h4hkit/skippy-integration-manager-contract";
 import { QueueUtility } from "@h4hkit/skippy-queue-utility-contract";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
 import { UserAccessPostgres } from "@h4hkit/skippy-user-access-postgres";
@@ -22,7 +26,11 @@ const Calendar = Strategy.layer(
 /** The managers this app calls, with the implementations it chooses for each contract they need. */
 const Managers = Layer.mergeAll(AccountManagerLive, CalendarManagerLive).pipe(
   Layer.provide([UserAccessPostgres, Calendar]),
-  Layer.provide([Job.client(SyncAccountJob), Job.client(RemoveAccountJob)]),
+  Layer.provide([
+    Job.client(SyncAccountJob),
+    Job.client(RemoveAccountJob),
+    Job.client(RemoveMemberJob),
+  ]),
   Layer.provide(Job.queueFrom(QueueUtility)),
   Layer.provide(QueueUtilityPostgres),
   Layer.provide(DatabaseUtilityPostgres),

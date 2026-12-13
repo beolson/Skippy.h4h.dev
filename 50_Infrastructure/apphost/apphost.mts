@@ -28,6 +28,14 @@ const credentialsKey = builder.addParameterWithGeneratedValue(
   { secret: true, persist: true },
 );
 
+// Seals the web app's session cookies (SESSION_KEY). Generated once and kept in the apphost's
+// secrets: change it, and everyone signs in again.
+const sessionKey = builder.addParameterWithGeneratedValue(
+  "session-key",
+  { minLength: 64, lower: true, upper: true, numeric: true, special: false },
+  { secret: true, persist: true },
+);
+
 // Google Calendar, when its OAuth client is configured (see SystemSetup.md):
 //   aspire secret set Parameters:google-client-id <id>
 //   aspire secret set Parameters:google-client-secret <secret>
@@ -46,11 +54,52 @@ const google =
       }
     : undefined;
 
+// Sign-in with Entra, when its app registration is configured (see 10_Docs/sign-in.md):
+//   aspire secret set Parameters:entra-tenant-id <tenant id>
+//   aspire secret set Parameters:entra-client-id <application (client) id>
+//   aspire secret set Parameters:entra-client-secret <secret>
+//   aspire secret set Parameters:entra-redirect-uri http://localhost:5180/auth/callback
+//   aspire secret set Parameters:bootstrap-manager-email <the first manager's email>
+// Without them the app runs with dev sign-in only, and invitations stay local.
+const entraRedirectUri = await configuration.getConfigValue("Parameters:entra-redirect-uri");
+const entra =
+  (await configuration.getConfigValue("Parameters:entra-client-id")) && entraRedirectUri
+    ? {
+        tenantId: builder.addParameter("entra-tenant-id"),
+        clientId: builder.addParameter("entra-client-id"),
+        clientSecret: builder.addParameter("entra-client-secret", { secret: true }),
+        redirectUri: builder.addParameter("entra-redirect-uri"),
+        // Entra redirects to exactly the registered URI, so the web app keeps its port.
+        port: Number(new URL(entraRedirectUri).port) || null,
+      }
+    : undefined;
+
+// Who becomes a manager on first sign-in. UAT's manager signs in only through dev sign-in: `.test`
+// is a reserved domain, and a bootstrap still needs an Entra identity in the tenant.
+const bootstrapEmail = await configuration.getConfigValue("Parameters:bootstrap-manager-email");
+const bootstrapEmails = [bootstrapEmail, "uat-manager@skippy.test"]
+  .filter((each): each is string => typeof each === "string" && each.trim() !== "")
+  .join(",");
+
+/** The Entra registration, for the web app's sign-in and UserAccess's invitations. */
+const withEntra = <T extends { withEnvironment(name: string, value: unknown): T }>(resource: T) =>
+  entra
+    ? resource
+        .withEnvironment("ENTRA_TENANT_ID", entra.tenantId)
+        .withEnvironment("ENTRA_CLIENT_ID", entra.clientId)
+        .withEnvironment("ENTRA_CLIENT_SECRET", entra.clientSecret)
+        .withEnvironment("ENTRA_REDIRECT_URI", entra.redirectUri)
+    : resource;
+
 /** The settings every app that builds UserAccess or CalendarAccess needs. */
 const withCredentials = <T extends { withEnvironment(name: string, value: unknown): T }>(
   resource: T,
 ) => {
-  const withKey = resource.withEnvironment("CREDENTIALS_KEY", credentialsKey);
+  const withKey = withEntra(
+    resource
+      .withEnvironment("CREDENTIALS_KEY", credentialsKey)
+      .withEnvironment("BOOTSTRAP_MANAGER_EMAILS", bootstrapEmails),
+  );
   return google
     ? withKey
         .withEnvironment("GOOGLE_CLIENT_ID", google.clientId)
@@ -90,12 +139,17 @@ const web = withCredentials(
       .withExternalHttpEndpoints()
       .withHttpHealthCheck({ path: "/health" })
       .withReference(db)
+      .withEnvironment("SESSION_KEY", sessionKey)
+      // Dev sign-in, for `just dev` and UAT. A production build leaves it out, whatever this says.
+      .withEnvironment("AUTH_DEV_LOGIN", "true")
       .waitForCompletion(startup),
   ),
 );
-if (google?.port) {
-  const port = google.port;
-  await web.withHttpEndpointCallback(async (endpoint) => endpoint.port.set(port));
+// Entra and Google redirect to exactly the registered URIs: the web app keeps their port. Both
+// should name the same one.
+const fixedPort = entra?.port ?? google?.port;
+if (fixedPort) {
+  await web.withHttpEndpointCallback(async (endpoint) => endpoint.port.set(fixedPort));
 }
 
 await builder.build().run();

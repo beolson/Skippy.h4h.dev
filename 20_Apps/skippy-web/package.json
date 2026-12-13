@@ -30,6 +30,7 @@
     "@fontsource/patrick-hand": "catalog:",
     "@fontsource/unifrakturcook": "catalog:",
     "@fontsource/yellowtail": "catalog:",
+    "@h4hkit/auth": "workspace:*",
     "@h4hkit/service-ifx": "workspace:*",
     "@h4hkit/skippy-account-manager": "workspace:*",
     "@h4hkit/skippy-account-manager-contract": "workspace:*",
