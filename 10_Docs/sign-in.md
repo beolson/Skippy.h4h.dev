@@ -61,11 +61,15 @@ Then create the service principal and a client secret:
 
 ```sh
 az ad sp create --id <appId>
-az ad app credential reset --id <appId> --display-name skippy --years 1 --query password -o tsv \
-  | aspire secret set Parameters:entra-client-secret --apphost 50_Infrastructure/apphost
+ENTRA_SECRET=$(az ad app credential reset --id <appId> --display-name skippy --years 1 --query password -o tsv) \
+  && aspire secret set Parameters:entra-client-secret --envvar ENTRA_SECRET --apphost 50_Infrastructure/apphost
+unset ENTRA_SECRET
 ```
 
-The secret goes straight into the apphost's secrets. When it expires, run the reset again.
+The secret goes straight into the apphost's secrets without being shown. (`aspire secret set` doesn't
+read a piped value, so it takes it from the variable.) The reset replaces the app's existing secrets,
+so running it again is also how you recover from a secret that got lost, and how you renew it when it
+expires.
 
 ### 2. Graph permissions, for invitations
 
