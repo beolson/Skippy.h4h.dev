@@ -142,8 +142,9 @@ setup() {
   if [[ -n "$manager_email" ]]; then
     aspire_secret set Parameters:bootstrap-manager-email "$manager_email"
   elif ! aspire_secret get Parameters:bootstrap-manager-email 2>/dev/null; then
-    echo "No first manager set: run again with --manager-email, or no one can manage the" \
-      "household." >&2
+    echo "No first manager set: run again with --manager-email, or no one can sign in (every" \
+      "sign-in is refused as not invited)." >&2
+    exit 1
   fi
 
   cat <<EOF

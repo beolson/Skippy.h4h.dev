@@ -233,6 +233,10 @@ export const AccountManagerLive = Manager.layer(
       }
       const email = identity.email?.trim().toLowerCase();
       if (email === undefined || !bootstrap.has(email)) {
+        // Says what Entra sent, so a manager can tell which email to invite (or bootstrap).
+        yield* Effect.logInfo("Sign-in refused: not invited").pipe(
+          Effect.annotateLogs({ email: email ?? "(none)", objectId: identity.objectId }),
+        );
         return yield* new SignInRejected({
           reason: "not-invited",
           message: "You haven't been invited to this household. Ask one of its managers.",
