@@ -229,6 +229,9 @@ export const parseColumn = (
     primaryKey: has("primaryKey"),
     unique: has("unique"),
     hasDefault: modifiers.some((each) => /^(\$?default|\$onUpdate|generated)/i.test(each.name)),
+    ...(modifiers.some((each) => /^generated\w*Identity$/.test(each.name))
+      ? { identity: true as const }
+      : {}),
     ...(enumValues ? { enumValues } : {}),
     fingerprint: fingerprint(property, initializer.getText()),
   };

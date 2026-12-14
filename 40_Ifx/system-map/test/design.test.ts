@@ -1,6 +1,10 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
 import { changesBetween } from "../src/compare";
 import { applyDesign } from "../src/design/apply";
+import { Designs } from "../src/design/designs";
 import { type Design, parseDesign } from "../src/design/format";
 import type { Service, SystemMap, Table } from "../src/model";
 
@@ -336,4 +340,32 @@ test("a design file is checked against the format", () => {
   expect(parseDesign("{")).toMatchObject({ error: expect.stringContaining("Not JSON") });
   const typo = parseDesign('{"designVersion": 1, "title": "x", "service": []}');
   expect(typo).toMatchObject({ error: expect.stringContaining("service") });
+});
+
+test("designs are found in feature folders as well as the top folder", () => {
+  const root = mkdtempSync(join(tmpdir(), "system-map-designs-"));
+  try {
+    const folder = join(root, "designs");
+    mkdirSync(join(folder, "calendar"), { recursive: true });
+    mkdirSync(join(folder, "empty"));
+    const write = (path: string, title: string) =>
+      writeFileSync(join(folder, path), JSON.stringify({ designVersion: 1, title }));
+    write("calendar/calendar.design.json", "Calendar");
+    write("old.design.json", "Old");
+    writeFileSync(join(folder, "calendar", "FunctionalRequirements.md"), "# Calendar");
+    const designs = new Designs(root, folder, () => {
+      throw new Error("not compared");
+    });
+    expect(
+      designs
+        .list()
+        .map((each) => [each.file, each.title])
+        .sort(),
+    ).toEqual([
+      ["designs/calendar/calendar.design.json", "Calendar"],
+      ["designs/old.design.json", "Old"],
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

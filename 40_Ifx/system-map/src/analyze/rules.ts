@@ -9,6 +9,18 @@ export const exportsRule = "service-package-exports";
 /** Each ResourceAccess keeps its tables in one schema of its own. */
 export const schemaRule = "resource-access-schema";
 
+/** A table's own key is an auto-numbered integer. */
+export const keyRule = "table-key";
+
+/** A table with an auto-numbered key has the audit columns. */
+export const auditRule = "table-audit";
+
+/** A column that refers to another row has a foreign key. */
+export const foreignKeyRule = "table-foreign-key";
+
+/** The database conventions' rules. */
+export const tableRules: ReadonlySet<string> = new Set([keyRule, auditRule, foreignKeyRule]);
+
 export interface ServicePackage {
   readonly name: string;
   readonly dir: string;
@@ -251,6 +263,83 @@ export const checkTableSchemas = (
         ? `${table.package}: table ${table.name} is in the public schema. ${owner.className} keeps its tables in its own schema: pgSchema("${name}").table(…)`
         : `${table.package}: table ${table.name} is in schema "${table.schema}", but ${owner.className} keeps its tables in "${name}"`,
     );
+  }
+  return diagnostics;
+};
+
+const integerTypes = new Set([
+  "bigint",
+  "integer",
+  "int",
+  "smallint",
+  "serial",
+  "bigserial",
+  "smallserial",
+]);
+
+/** The audit columns every table with an auto-numbered key has. */
+export const auditColumns = ["created_at", "created_by", "updated_at", "updated_by"] as const;
+
+/** A column that refers to another row, by its name: `member_id`, `created_by`, `updated_by`. */
+const refersToRow = (column: M.Column) =>
+  integerTypes.has(column.type) &&
+  (column.name.endsWith("_id") || column.name === "created_by" || column.name === "updated_by");
+
+/**
+ * The database conventions (`10_Docs/persistence.md`), for Postgres tables:
+ * - a primary key column that isn't a foreign key is an auto-numbered integer (an identity
+ *   column). A lookup table, one with a unique `code` column, numbers its rows itself;
+ * - a table with an auto-numbered key has the audit columns `created_at`, `created_by`,
+ *   `updated_at` and `updated_by`. Link tables, keyed by their foreign keys, and lookups don't;
+ * - an integer column named `…_id`, `created_by` or `updated_by` has a foreign key.
+ *
+ * A composite key (`primaryKey({ columns })`) isn't a column's, so only its columns' foreign keys
+ * are checked.
+ */
+export const checkTableConventions = (tables: ReadonlyArray<M.Table>): Array<M.Diagnostic> => {
+  const diagnostics: Array<M.Diagnostic> = [];
+  for (const table of tables) {
+    if (table.dialect !== "pg") continue;
+    const name = `${table.schema}.${table.name}`;
+    const report = (rule: string, message: string) =>
+      diagnostics.push({ level: "error", rule, message, file: table.file, line: table.line });
+    const lookup = table.columns.some((column) => column.name === "code" && column.unique);
+
+    for (const column of table.columns) {
+      if (!column.primaryKey || column.references) continue;
+      if (!integerTypes.has(column.type)) {
+        report(
+          keyRule,
+          `${name}.${column.name}: a primary key is an auto-numbered integer, bigint().primaryKey().generatedAlwaysAsIdentity(), not ${column.type}. Keep an outside id in a column of its own.`,
+        );
+      } else if (!column.identity && !lookup) {
+        report(
+          keyRule,
+          `${name}.${column.name}: a primary key is numbered by the database: add .generatedAlwaysAsIdentity(). Only a lookup table (one with a unique code column) numbers its own rows.`,
+        );
+      }
+    }
+
+    if (table.columns.some((column) => column.primaryKey && column.identity)) {
+      const missing = auditColumns.filter(
+        (audit) => !table.columns.some((column) => column.name === audit),
+      );
+      if (missing.length > 0) {
+        report(
+          auditRule,
+          `${name}: a table with an auto-numbered key has the audit columns; add ${missing.join(", ")}`,
+        );
+      }
+    }
+
+    for (const column of table.columns) {
+      if (refersToRow(column) && !column.references) {
+        report(
+          foreignKeyRule,
+          `${name}.${column.name}: refers to another row, so it needs a foreign key: .references(() => …)`,
+        );
+      }
+    }
   }
   return diagnostics;
 };

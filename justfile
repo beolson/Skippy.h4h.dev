@@ -68,7 +68,7 @@ startup:
 map: (_system-map)
     node 40_Ifx/system-map/dist/cli.mjs serve --root . --designs 10_Docs/designs
 
-# List what a design proposal still needs built, and its problems, e.g. `just design 10_Docs/designs/x.design.json`
+# List what a design proposal still needs built, and its problems, e.g. `just design 10_Docs/designs/x/x.design.json`
 design file: (_system-map)
     node 40_Ifx/system-map/dist/cli.mjs design --root . {{ file }}
 

@@ -1,0 +1,457 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2703a186-2439-4eea-bdd1-6936b646d0f0",
+  "prevIds": [
+    "3ed1003e-a8b6-4a71-a18f-497a1da8ffa6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "landing_batches",
+        "created_at"
+      ],
+      "writes": [
+        "s|col|calendar.landing_batches.created_at",
+        "n|col|calendar.landing_batches.created_at",
+        "e|col|calendar.landing_batches.created_at"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "landing_batches",
+        "created_by"
+      ],
+      "writes": [
+        "s|col|calendar.landing_batches.created_by",
+        "n|col|calendar.landing_batches.created_by",
+        "e|col|calendar.landing_batches.created_by"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "landing_batches",
+        "updated_at"
+      ],
+      "writes": [
+        "s|col|calendar.landing_batches.updated_at",
+        "n|col|calendar.landing_batches.updated_at",
+        "e|col|calendar.landing_batches.updated_at"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "landing_batches",
+        "updated_by"
+      ],
+      "writes": [
+        "s|col|calendar.landing_batches.updated_by",
+        "n|col|calendar.landing_batches.updated_by",
+        "e|col|calendar.landing_batches.updated_by"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "landing_events",
+        "created_at"
+      ],
+      "writes": [
+        "s|col|calendar.landing_events.created_at",
+        "n|col|calendar.landing_events.created_at",
+        "e|col|calendar.landing_events.created_at"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_events",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "landing_events",
+        "created_by"
+      ],
+      "writes": [
+        "s|col|calendar.landing_events.created_by",
+        "n|col|calendar.landing_events.created_by",
+        "e|col|calendar.landing_events.created_by"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_events",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "landing_events",
+        "updated_at"
+      ],
+      "writes": [
+        "s|col|calendar.landing_events.updated_at",
+        "n|col|calendar.landing_events.updated_at",
+        "e|col|calendar.landing_events.updated_at"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_events",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "landing_events",
+        "updated_by"
+      ],
+      "writes": [
+        "s|col|calendar.landing_events.updated_by",
+        "n|col|calendar.landing_events.updated_by",
+        "e|col|calendar.landing_events.updated_by"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_events",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_batches"
+      ],
+      "writes": [
+        "s|fk|calendar.landing_batches.landing_batches_created_by_members_id_fkey",
+        "n|fk|calendar.landing_batches.landing_batches_created_by_members_id_fkey",
+        "e|fk|calendar.landing_batches.landing_batches_created_by_members_id_fkey",
+        "n|con|calendar.landing_batches.landing_batches_created_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.landing_batches.created_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_batches"
+      ],
+      "writes": [
+        "s|fk|calendar.landing_batches.landing_batches_updated_by_members_id_fkey",
+        "n|fk|calendar.landing_batches.landing_batches_updated_by_members_id_fkey",
+        "e|fk|calendar.landing_batches.landing_batches_updated_by_members_id_fkey",
+        "n|con|calendar.landing_batches.landing_batches_updated_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_batches",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.landing_batches.updated_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_events"
+      ],
+      "writes": [
+        "s|fk|calendar.landing_events.landing_events_created_by_members_id_fkey",
+        "n|fk|calendar.landing_events.landing_events_created_by_members_id_fkey",
+        "e|fk|calendar.landing_events.landing_events_created_by_members_id_fkey",
+        "n|con|calendar.landing_events.landing_events_created_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_events",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.landing_events.created_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "calendar",
+        "landing_events"
+      ],
+      "writes": [
+        "s|fk|calendar.landing_events.landing_events_updated_by_members_id_fkey",
+        "n|fk|calendar.landing_events.landing_events_updated_by_members_id_fkey",
+        "e|fk|calendar.landing_events.landing_events_updated_by_members_id_fkey",
+        "n|con|calendar.landing_events.landing_events_updated_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|calendar.landing_events",
+        "n|sch|calendar",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|calendar.landing_events.updated_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_batches",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_batches",
+        "name": "created_by",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_batches",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_batches",
+        "name": "updated_by",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_events",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_events",
+        "name": "created_by",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_events",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_events",
+        "name": "updated_by",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_batches",
+        "name": "landing_batches_created_by_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "user",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_batches",
+        "name": "landing_batches_updated_by_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "updated_by"
+        ],
+        "schemaTo": "user",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_events",
+        "name": "landing_events_created_by_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "user",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "landing_events",
+        "name": "landing_events_updated_by_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "updated_by"
+        ],
+        "schemaTo": "user",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

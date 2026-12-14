@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { analyze } from "../src/analyze/index";
+import { tableRules } from "../src/analyze/rules";
 import type { SystemMap, Step } from "../src/model";
 
 // Integration: the sample system in `__fixtures__/sample` (see its README).
@@ -48,8 +49,9 @@ describe("the sample system", () => {
       DatabaseUtility: "utility",
     });
     expect(service("welcome-manager").id).toBe(key("welcome-manager"));
-    // No analysis gaps and no rule violations.
-    expect(map.diagnostics).toEqual([]);
+    // No analysis gaps and no rule violations, apart from the database conventions: the sample's
+    // one table keeps to the smallest shape that shows a ResourceAccess on Postgres.
+    expect(map.diagnostics.filter((each) => !tableRules.has(each.rule ?? ""))).toEqual([]);
   });
 
   test("follows a use case's calls in order, through helpers", () => {

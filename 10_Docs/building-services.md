@@ -15,7 +15,7 @@ The examples use the **welcome sample**: `WelcomeManager` welcomes someone now o
 
 ## The packages today
 
-The infrastructure every system needs, and the shared household calendar (designed in [designs/calendar.design.json](designs/calendar.design.json)):
+The infrastructure every system needs, and the shared household calendar ([features/calendar.md](features/calendar.md)):
 
 | Package                                       | What it is                                                                         |
 | --------------------------------------------- | ---------------------------------------------------------------------------------- |

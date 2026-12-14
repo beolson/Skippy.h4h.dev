@@ -152,6 +152,8 @@ export interface Column {
   readonly primaryKey: boolean;
   readonly unique: boolean;
   readonly hasDefault: boolean;
+  /** An identity column, numbered by the database: `.generatedAlwaysAsIdentity()` or `…ByDefault…`. */
+  readonly identity?: true;
   readonly enumValues?: ReadonlyArray<string>;
   readonly references?: { readonly table: string; readonly column: string };
   readonly fingerprint: Fingerprint;
