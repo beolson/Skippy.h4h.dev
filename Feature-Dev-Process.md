@@ -13,6 +13,19 @@ comes from the shared household calendar, with the changes we learned from it bu
         ✔ you approve the design ──┘                            ✔ you sign off ──┘
 ```
 
+## Skills
+
+Three project skills (in `.claude/skills/`) run the process. Each starts a fresh session's worth of
+work, so `/clear` between them:
+
+| Skill                         | Phases                               | Start it with                              |
+| ----------------------------- | ------------------------------------ | ------------------------------------------ |
+| `/feature-design <feature>`   | 1–3: requirements, design, refine    | requirements written, or described in chat |
+| `/feature-build <feature>`    | 4–5: build, hand over, review        | the design approved                        |
+| `/feature-closeout <feature>` | 6: as-is doc, delete the plan, merge | the feature signed off                     |
+
+Claude also picks the right one when you describe the step in your own words.
+
 ## Where the files live
 
 While a feature is being built, everything about it sits in one folder:
