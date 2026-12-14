@@ -14,6 +14,7 @@ import {
   type LocalRecord,
   type QueryRecord,
   ScheduleRecord,
+  SyncCounts,
   type SetupRecord,
 } from "@h4hkit/skippy-calendar-access-contract";
 import { ResourceAccess } from "@h4hkit/service-ifx";
@@ -319,15 +320,35 @@ export abstract class CalendarAccessBase
     );
   }
 
-  recordSync(accountId: number, at: DateTime.Utc) {
+  recordSync(accountId: number, at: DateTime.Utc, counts: SyncCounts) {
     return this.db
       .update(syncSchedules)
-      .set({ lastSyncedAt: toDate(at) })
+      .set({
+        lastSyncedAt: toDate(at),
+        lastLanded: counts.landed,
+        lastUpserted: counts.upserted,
+        lastRemoved: counts.removed,
+        lastFailedAt: null,
+        lastFailure: null,
+        updatedAt: toDate(at),
+      })
       .where(eq(syncSchedules.accountId, accountId))
       .pipe(
         Effect.asVoid,
         failing("The sync could not be recorded."),
         Effect.withSpan("CalendarAccess.recordSync"),
+      );
+  }
+
+  recordSyncFailure(accountId: number, at: DateTime.Utc, reason: string) {
+    return this.db
+      .update(syncSchedules)
+      .set({ lastFailedAt: toDate(at), lastFailure: reason, updatedAt: toDate(at) })
+      .where(eq(syncSchedules.accountId, accountId))
+      .pipe(
+        Effect.asVoid,
+        failing("The failed sync could not be recorded."),
+        Effect.withSpan("CalendarAccess.recordSyncFailure"),
       );
   }
 
@@ -1113,6 +1134,17 @@ const toScheduleRecord = (row: typeof syncSchedules.$inferSelect) =>
     lookAheadDays: row.lookAheadDays,
     nextSyncAt: fromDate(row.nextSyncAt),
     ...(row.lastSyncedAt === null ? {} : { lastSyncedAt: fromDate(row.lastSyncedAt) }),
+    ...(row.lastLanded === null || row.lastUpserted === null || row.lastRemoved === null
+      ? {}
+      : {
+          lastSync: new SyncCounts({
+            landed: row.lastLanded,
+            upserted: row.lastUpserted,
+            removed: row.lastRemoved,
+          }),
+        }),
+    ...(row.lastFailedAt === null ? {} : { lastFailedAt: fromDate(row.lastFailedAt) }),
+    ...(row.lastFailure === null ? {} : { lastFailure: row.lastFailure }),
   });
 
 /** The types of the hooks, for subclasses: `CalendarAccessBase.FetchRequest`. */

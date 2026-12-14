@@ -22,6 +22,7 @@ import {
   EventRejected,
   HistoryEntry,
   SyncSettings,
+  SyncSummary,
 } from "@h4hkit/skippy-calendar-manager-contract";
 import { SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
 import { Manager, Strategy } from "@h4hkit/service-ifx";
@@ -52,6 +53,17 @@ const toCalendars = (account: AccountRecord, record: AccountCalendarsRecord | un
           }),
           nextSyncAt: record.schedule.nextSyncAt,
           ...(record.schedule.lastSyncedAt ? { lastSyncedAt: record.schedule.lastSyncedAt } : {}),
+          ...(record.schedule.lastSync
+            ? {
+                lastSync: new SyncSummary({
+                  fetched: record.schedule.lastSync.landed,
+                  addedOrChanged: record.schedule.lastSync.upserted,
+                  removed: record.schedule.lastSync.removed,
+                }),
+              }
+            : {}),
+          ...(record.schedule.lastFailedAt ? { syncFailedAt: record.schedule.lastFailedAt } : {}),
+          ...(record.schedule.lastFailure ? { syncFailure: record.schedule.lastFailure } : {}),
         }
       : {}),
     ...(account.lastError === undefined ? {} : { lastError: account.lastError }),

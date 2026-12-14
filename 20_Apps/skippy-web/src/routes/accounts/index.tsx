@@ -2,7 +2,7 @@ import { Button } from "@h4hkit/skippy-ui/components/button";
 import { Input } from "@h4hkit/skippy-ui/components/input";
 import { Label } from "@h4hkit/skippy-ui/components/label";
 import { AccountResult, type Account } from "@h4hkit/skippy-account-manager-contract";
-import type { AccountCalendars } from "@h4hkit/skippy-calendar-manager-contract";
+import type { AccountCalendars, SyncSummary } from "@h4hkit/skippy-calendar-manager-contract";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Header } from "@/components/header";
@@ -34,6 +34,17 @@ export const Route = createFileRoute("/accounts/")({
 });
 
 const providerName = { google: "Google Calendar", apple: "iCloud Calendar" } as const;
+
+const events = (count: number) => `${count} ${count === 1 ? "event" : "events"}`;
+
+/** "40 events fetched, 3 added or changed, 1 removed", or "2 events fetched, no changes". */
+const syncSummaryLabel = (sync: SyncSummary) => {
+  const changes = [
+    sync.addedOrChanged > 0 ? `${sync.addedOrChanged} added or changed` : undefined,
+    sync.removed > 0 ? `${sync.removed} removed` : undefined,
+  ].filter((each) => each !== undefined);
+  return `${events(sync.fetched)} fetched, ${changes.length > 0 ? changes.join(", ") : "no changes"}`;
+};
 
 /** Follows a link's first step: Google's consent page, or the Apple password form. */
 const useLinking = () => {
@@ -297,9 +308,20 @@ function AccountCard({
               </Button>
             )}
           </div>
+          {calendars?.syncFailedAt && (
+            <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+              The last sync failed {dateTimeLabel(calendars.syncFailedAt)}
+              {calendars.syncFailure ? `: ${calendars.syncFailure}` : "."}{" "}
+              {calendars.nextSyncAt
+                ? `Skippy tries again ${dateTimeLabel(calendars.nextSyncAt)}, or press Sync now.`
+                : "Press Sync now to try again."}{" "}
+              Events from the last good sync stay meanwhile.
+            </p>
+          )}
           {calendars?.lastSyncedAt && (
             <p className="text-xs text-muted-foreground">
               Last synced {dateTimeLabel(calendars.lastSyncedAt)}
+              {calendars.lastSync ? `: ${syncSummaryLabel(calendars.lastSync)}` : ""}
               {calendars.nextSyncAt ? ` · next ${dateTimeLabel(calendars.nextSyncAt)}` : ""}
             </p>
           )}

@@ -21,6 +21,13 @@ export class Calendar extends Schema.Class<Calendar>("Calendar")({
   gone: Schema.Boolean, // no longer at the provider
 }) {}
 
+/** What a sync did: the events it fetched from the provider (only the changes, except on a full pull), and how many it added or changed, or removed. */
+export class SyncSummary extends Schema.Class<SyncSummary>("SyncSummary")({
+  fetched: Schema.Int,
+  addedOrChanged: Schema.Int,
+  removed: Schema.Int,
+}) {}
+
 /** A connected account, as the calendar sees it. */
 export class AccountCalendars extends Schema.Class<AccountCalendars>("AccountCalendars")({
   accountId: Schema.Int,
@@ -30,7 +37,10 @@ export class AccountCalendars extends Schema.Class<AccountCalendars>("AccountCal
   settings: Schema.optional(SyncSettings), // none until first configured
   nextSyncAt: Schema.optional(Schema.DateTimeUtc),
   lastSyncedAt: Schema.optional(Schema.DateTimeUtc),
-  lastError: Schema.optional(Schema.String),
+  lastSync: Schema.optional(SyncSummary), // what the last finished sync did
+  syncFailedAt: Schema.optional(Schema.DateTimeUtc), // only while the last sync failed
+  syncFailure: Schema.optional(Schema.String),
+  lastError: Schema.optional(Schema.String), // the connection's: a revoked credential
 }) {}
 
 /** What manageCalendars is asked to do, for one of the member's connected accounts. */

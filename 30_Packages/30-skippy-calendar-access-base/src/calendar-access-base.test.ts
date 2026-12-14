@@ -6,6 +6,7 @@ import {
   QueryRecord,
   RangeRecord,
   SetupRecord,
+  SyncCounts,
 } from "@h4hkit/skippy-calendar-access-contract";
 import { DatabaseUtility } from "@h4hkit/skippy-database-utility-contract";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
@@ -138,6 +139,29 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         expect(claimed.map((due) => due.accountId)).toContain(account.id);
         const again = yield* access.claimDue(DateTime.add(now, { seconds: 1 }), 100);
         expect(again.map((due) => due.accountId)).not.toContain(account.id);
+
+        // A failed sync shows until the next one finishes; the last finished sync's counts stay.
+        const schedule = () =>
+          access.calendars([account.id]).pipe(Effect.map((records) => records[0]?.schedule));
+        yield* access.recordSync(
+          account.id,
+          now,
+          new SyncCounts({ landed: 5, upserted: 2, removed: 1 }),
+        );
+        yield* access.recordSyncFailure(account.id, now, "iCloud didn't answer.");
+        expect(yield* schedule()).toMatchObject({
+          lastSync: { landed: 5, upserted: 2, removed: 1 },
+          lastFailure: "iCloud didn't answer.",
+        });
+        yield* access.recordSync(
+          account.id,
+          now,
+          new SyncCounts({ landed: 6, upserted: 0, removed: 0 }),
+        );
+        const recovered = yield* schedule();
+        expect(recovered?.lastSync).toMatchObject({ landed: 6, upserted: 0, removed: 0 });
+        expect(recovered?.lastFailedAt).toBeUndefined();
+        expect(recovered?.lastFailure).toBeUndefined();
 
         // A full pull: a single event and two occurrences of a recurring one.
         access.next.set("home", {
