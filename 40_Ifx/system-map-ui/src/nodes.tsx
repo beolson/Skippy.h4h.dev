@@ -11,6 +11,8 @@ import {
   Position,
 } from "@xyflow/react";
 import type { Change, Table } from "@h4hkit/system-map/model";
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { createContext, type MouseEvent, useContext } from "react";
 import { type BoxKind, stereotype } from "./graph";
 import { boxHeight, boxWidth } from "./layout";
 import { pathOf, type Point, pointAlong } from "./routing";
@@ -18,6 +20,8 @@ import { pathOf, type Point, pointAlong } from "./routing";
 export type BoxData = {
   kind: BoxKind;
   title: string;
+  /** A closed module, by name: one box for all its services. */
+  module?: string | undefined;
   dimmed: boolean;
   selected: boolean;
   change?: Change | undefined;
@@ -51,6 +55,8 @@ export type FrameNode = Node<SchemaNodeData, "frame">;
 /** A module drawn around its services, in the Services view. */
 export type ModuleNodeData = {
   title: string;
+  /** The module's name: `account-manager`. */
+  module: string;
   /** Its services' kind, for the stereotype: «Manager», «Resource Access». */
   kind: BoxKind;
   dimmed: boolean;
@@ -160,6 +166,32 @@ export const ChangeBadge = ({
     </span>
   ) : null;
 
+/** Opens or closes a module, by name: given to the diagram's boxes by the app. */
+export const ToggleModule = createContext<(module: string) => void>(() => undefined);
+
+/** The button that opens a closed module, or closes an open one. */
+const ModuleToggle = ({ module, open }: { module: string; open: boolean }) => {
+  const toggle = useContext(ToggleModule);
+  const label = open ? "Close module" : "Open module";
+  const Icon = open ? ChevronsDownUp : ChevronsUpDown;
+  return (
+    <button
+      type="button"
+      className="module-toggle nodrag nopan"
+      title={label}
+      aria-label={label}
+      onClick={(event: MouseEvent) => {
+        // Not a click on the box: it would select it too.
+        event.stopPropagation();
+        toggle(module);
+      }}
+      onDoubleClick={(event: MouseEvent) => event.stopPropagation()}
+    >
+      <Icon size={14} />
+    </button>
+  );
+};
+
 /** A stereotyped box: «Manager» over its name, colored by kind. */
 export const BoxView = ({ data }: NodeProps<BoxNode>) => {
   if (data.kind === "resource") {
@@ -207,12 +239,13 @@ export const BoxView = ({ data }: NodeProps<BoxNode>) => {
   }
   return (
     <div
-      className={className(`box ${data.kind}`, data)}
+      className={`${className(`box ${data.kind}`, data)}${data.module ? " closed-module" : ""}`}
       style={{ width: boxWidth, height: boxHeight }}
     >
       <span className="stereotype">«{stereotype[data.kind]}»</span>
       <span className="title">{data.title}</span>
       <ChangeBadge change={data.change} corner />
+      {data.module !== undefined && <ModuleToggle module={data.module} open={false} />}
       <Handles />
     </div>
   );
@@ -248,6 +281,7 @@ export const ModuleTitleView = ({ data }: NodeProps<ModuleTitleNode>) => (
       <span className="stereotype">«{stereotype[data.kind]}»</span>{" "}
       <span className="title">{data.title}</span>
     </span>
+    <ModuleToggle module={data.module} open />
   </div>
 );
 

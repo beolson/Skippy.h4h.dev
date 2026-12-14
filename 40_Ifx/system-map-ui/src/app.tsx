@@ -35,7 +35,9 @@ import {
   choices,
   type Graph,
   type Highlight,
+  collapsedInto,
   inModule,
+  moduleChange,
   type ManagerModule,
   managerModules,
   moduleNodeId,
@@ -83,6 +85,7 @@ import {
   type ModuleTitleNode,
   nodeTypes,
   type SchemaNode,
+  ToggleModule,
   type TableNode,
 } from "./nodes";
 import {
@@ -116,20 +119,11 @@ const arrow = (queued: boolean, change?: Change) => ({
   color: change ? arrowColors[change] : queued ? "#8a8a8a" : "#111",
 });
 
-const fitViewOptions = { padding: 0.15, maxZoom: 1.1 };
+/** React Flow reads a number as pixels: a share of the canvas is a percentage. */
+const fitViewOptions = { padding: "8%" as const, maxZoom: 1.1 };
 
 /** The node for a module's title, inside its frame. */
 const moduleTitleId = (frame: string) => `${frame}#title`;
-
-/** A module's change, from its services': added or removed when all were, else changed if any. */
-const moduleChange = (changes: ReadonlyArray<Change | undefined>): Change | undefined =>
-  changes.every((each) => each === "added")
-    ? "added"
-    : changes.every((each) => each === "removed")
-      ? "removed"
-      : changes.some(Boolean)
-        ? "changed"
-        : undefined;
 
 /**
  * Positions the diagram's boxes and edges. A use case only changes emphasis and labels, never
@@ -177,6 +171,7 @@ const toFlow = (
       const members = membersOf(id);
       const data = {
         title: members[0]?.module?.title ?? id,
+        module: moduleOfNode(id) ?? id,
         kind: members[0]?.kind ?? "manager",
         dimmed: id !== selected && members.every((node) => nodeDimmed(node.id)),
         selected: id === selected,
@@ -233,6 +228,7 @@ const toFlow = (
           data: {
             kind: node.kind,
             title: node.title,
+            ...(node.collapsed ? { module: node.collapsed.module } : {}),
             dimmed: nodeDimmed(node.id),
             selected: node.id === selected,
             change: node.change,
@@ -366,6 +362,16 @@ export const App = () => {
   const [databaseView, setDatabaseView] = useState<DatabaseView>("tables");
   /** Manager modules left out, by module name. */
   const [hiddenModules, setHiddenModules] = useState<ReadonlySet<string>>(new Set());
+  /** Modules drawn open, around their services; every other module is one closed box. */
+  const [expandedModules, setExpandedModules] = useState<ReadonlySet<string>>(new Set());
+  const toggleExpanded = useCallback((module: string) => {
+    setExpandedModules((now) => {
+      const next = new Set(now);
+      if (next.has(module)) next.delete(module);
+      else next.add(module);
+      return next;
+    });
+  }, []);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   /** The types opened in the source window, the last one shown; empty when it is closed. */
   const [trail, setTrail] = useState<ReadonlyArray<string>>([]);
@@ -496,8 +502,8 @@ export const App = () => {
   );
 
   const options = useMemo<ViewOptions>(
-    () => ({ showUtilities, hiddenModules }),
-    [showUtilities, hiddenModules],
+    () => ({ showUtilities, hiddenModules, expandedModules }),
+    [showUtilities, hiddenModules, expandedModules],
   );
   const graph = useMemo(() => {
     if (!shown) return undefined;
@@ -514,8 +520,13 @@ export const App = () => {
     const table = selected
       ? (all ?? shown)?.schema.tables.find((each) => each.id === selected)
       : undefined;
-    return table ? schemaNodeId(schemaName(table)) : selected;
-  }, [selected, all, shown]);
+    if (table) return schemaNodeId(schemaName(table));
+    // A service in a closed module lights up the module's box.
+    const service = selected
+      ? (all ?? shown)?.services.find((each) => each.id === selected)
+      : undefined;
+    return (service && collapsedInto(service, options)) ?? selected;
+  }, [selected, all, shown, options]);
   const highlight = useMemo(
     () =>
       shown && current
@@ -524,7 +535,7 @@ export const App = () => {
     [shown, current, chosen, options],
   );
   // Re-fit when the set of boxes changes, but not for a use case or a selection.
-  const flowKey = `${tab}|${databaseView}|${showUtilities}|${[...hiddenModules].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
+  const flowKey = `${tab}|${databaseView}|${showUtilities}|${[...hiddenModules].sort().join(",")}|${[...expandedModules].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
   /** The tables' measured sizes, for the diagram they were measured in. */
   const [measured, setMeasured] = useState<{ key: string; sizes: Sizes }>();
   const sizes = measured?.key === flowKey ? measured.sizes : undefined;
@@ -646,17 +657,38 @@ export const App = () => {
     (shown && tab === "services" && highlight && current && currentManager) ||
     (map && selected),
   );
-  // The inspector opening or closing resizes the canvas: fit the diagram to its new size.
+  // The canvas changes size as the sidebar settles on load, and when it or the inspector opens or
+  // closes: fit the diagram to its new size.
   const flowInstance = useRef<ReactFlowInstance<AnyNode, Edge>>(undefined);
-  const wasInspecting = useRef(inspecting);
+  const canvas = useRef<HTMLElement>(null);
+  // Each new layout (a module opened or closed, utilities shown) mounts React Flow afresh: fit it
+  // once that instance is up and its boxes are measured, which its own fit can come before.
+  const [readyFor, setReadyFor] = useState<string>();
+  const fitted = useRef<string>(undefined);
   useEffect(() => {
-    if (wasInspecting.current === inspecting) return;
-    wasInspecting.current = inspecting;
-    const frame = requestAnimationFrame(
+    if (readyFor !== layoutKey || fitted.current === layoutKey || nodes.length === 0) return;
+    if (nodes.some((node) => !node.measured?.width)) return;
+    fitted.current = layoutKey;
+    requestAnimationFrame(
       () => void flowInstance.current?.fitView({ ...fitViewOptions, duration: 200 }),
     );
-    return () => cancelAnimationFrame(frame);
-  }, [inspecting]);
+  }, [nodes, layoutKey, readyFor]);
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(
+        () => void flowInstance.current?.fitView({ ...fitViewOptions, duration: 200 }),
+      );
+    });
+    observer.observe(element);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
 
   /** The breadcrumb's steps, each but the last one a link. */
   const crumbs = ((): Array<{ label: string; onClick?: () => void }> => {
@@ -838,36 +870,49 @@ export const App = () => {
         )}
 
         <div className="flex min-h-0 flex-1">
-          <section className="canvas">
+          <section className="canvas" ref={canvas}>
             {error && <div className="notice">{error}</div>}
             {compareError && <div className="notice">{compareError}</div>}
             {map && (
-              <ReactFlow
-                key={layoutKey}
-                nodes={nodes}
-                edges={routedEdges}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChange}
-                nodeTypes={nodeTypes}
-                edgeTypes={edgeTypes}
-                onNodeClick={(_, node) => {
-                  // A module's title stands for its frame.
-                  const id = node.type === "moduleTitle" ? (node.parentId ?? node.id) : node.id;
-                  setSelected(id === selected ? undefined : id);
-                }}
-                onPaneClick={() => setSelected(undefined)}
-                nodesConnectable={false}
-                onInit={(instance) => {
-                  flowInstance.current = instance;
-                }}
-                fitView
-                fitViewOptions={fitViewOptions}
-                minZoom={0.2}
-                proOptions={{ hideAttribution: true }}
-              >
-                <Background gap={24} color="#e3e3e3" />
-                <Controls showInteractive={false} />
-              </ReactFlow>
+              <ToggleModule.Provider value={toggleExpanded}>
+                <ReactFlow
+                  key={layoutKey}
+                  nodes={nodes}
+                  edges={routedEdges}
+                  onNodesChange={onNodesChange}
+                  onEdgesChange={onEdgesChange}
+                  nodeTypes={nodeTypes}
+                  edgeTypes={edgeTypes}
+                  onNodeClick={(_, node) => {
+                    // A module's title stands for its frame.
+                    const id = node.type === "moduleTitle" ? (node.parentId ?? node.id) : node.id;
+                    setSelected(id === selected ? undefined : id);
+                  }}
+                  onNodeDoubleClick={(_, node) => {
+                    // Double-click opens a closed module, or closes an open one by its frame.
+                    const module =
+                      node.type === "box"
+                        ? (node.data as BoxNode["data"]).module
+                        : node.type === "module" || node.type === "moduleTitle"
+                          ? (node.data as ModuleNode["data"]).module
+                          : undefined;
+                    if (module !== undefined) toggleExpanded(module);
+                  }}
+                  onPaneClick={() => setSelected(undefined)}
+                  nodesConnectable={false}
+                  onInit={(instance) => {
+                    flowInstance.current = instance;
+                    setReadyFor(layoutKey);
+                  }}
+                  fitView
+                  fitViewOptions={fitViewOptions}
+                  minZoom={0.2}
+                  proOptions={{ hideAttribution: true }}
+                >
+                  <Background gap={24} color="#e3e3e3" />
+                  <Controls showInteractive={false} />
+                </ReactFlow>
+              </ToggleModule.Provider>
             )}
           </section>
           {inspecting && (

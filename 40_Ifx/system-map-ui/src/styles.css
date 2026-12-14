@@ -755,3 +755,42 @@ button.link.strong {
   font-size: 13px;
   margin-top: 6px;
 }
+
+/* A closed module: one box for its services, drawn as a stack, with a button to open it. */
+.box.closed-module {
+  position: relative;
+  box-shadow:
+    4px 4px 0 -1px #fff,
+    4px 4px 0 0 currentcolor,
+    6px 7px 6px rgb(0 0 0 / 22%);
+}
+.box.closed-module.manager {
+  color: #b5a800;
+}
+.box.closed-module.resource-access {
+  color: #777;
+}
+.module-toggle {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #444;
+  cursor: pointer;
+  pointer-events: all;
+}
+.module-toggle:hover {
+  background: rgb(0 0 0 / 10%);
+}
+.module-title {
+  position: relative;
+}
+.module-title > .module-toggle {
+  top: 6px;
+  bottom: auto;
+  right: 8px;
+}

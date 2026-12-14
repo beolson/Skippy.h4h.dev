@@ -18,6 +18,8 @@ export interface GraphNode {
   readonly queue?: boolean;
   /** A service of a module with several services: drawn inside the module's frame. */
   readonly module?: { readonly id: string; readonly title: string };
+  /** A closed module, drawn as one box: its name and the services in it. */
+  readonly collapsed?: { readonly module: string; readonly members: ReadonlyArray<string> };
   /** What changed since the base commit, when comparing. */
   readonly change?: Change;
 }
@@ -50,7 +52,33 @@ export interface ViewOptions {
    * and the clients that call only them.
    */
   readonly hiddenModules: ReadonlySet<string>;
+  /**
+   * Modules drawn open, as a frame around their services, by module name. Any other module with
+   * several services is drawn closed, as one box that takes all its services' calls.
+   */
+  readonly expandedModules: ReadonlySet<string>;
 }
+
+/** Whether a service is drawn inside its module's box, closed, rather than in a box of its own. */
+export const collapsedInto = (
+  service: Pick<Service, "kind" | "name" | "module">,
+  options: Pick<ViewOptions, "expandedModules">,
+): string | undefined => {
+  const module = moduleOf(service);
+  return module !== undefined && inModule(service) && !options.expandedModules.has(module)
+    ? moduleNodeId(module)
+    : undefined;
+};
+
+/** A module's change, from its services': added or removed when all were, else changed if any. */
+export const moduleChange = (changes: ReadonlyArray<Change | undefined>): Change | undefined =>
+  changes.every((each) => each === "added")
+    ? "added"
+    : changes.every((each) => each === "removed")
+      ? "removed"
+      : changes.some(Boolean)
+        ? "changed"
+        : undefined;
 
 /** A numbered line of a use case's call chain, for the side panel. */
 export interface ChainLine {
@@ -255,6 +283,22 @@ class GraphBuilder {
     if (kind === "utility" && !this.options.showUtilities) return undefined;
     const module = service && moduleOf(service);
     if (module !== undefined && this.options.hiddenModules.has(module)) return undefined;
+    // A closed module: one box for all its services, so their calls merge into one arrow each way.
+    const into = service && module !== undefined && collapsedInto(service, this.options);
+    if (into && module !== undefined) {
+      const box = this.nodes.get(into);
+      const members = [
+        ...(box?.collapsed?.members ?? []),
+        ...(box?.collapsed?.members.includes(id) ? [] : [id]),
+      ];
+      this.nodes.set(into, {
+        id: into,
+        kind,
+        title: moduleTitle(module),
+        collapsed: { module, members },
+      });
+      return into;
+    }
     if (!this.nodes.has(id)) {
       this.nodes.set(id, {
         id,
@@ -529,11 +573,18 @@ export const withChanges = (
   const currentNodes = new Set(current.nodes.map((node) => node.id));
   const currentEdges = new Set(current.edges.map((edge) => edge.id));
   const baseEdges = new Set(base.edges.map((edge) => edge.id));
+  /** A closed module changes as its services did, in either map. */
+  const changeOf = (node: GraphNode): Change | undefined => {
+    if (!node.collapsed) return changes[node.id];
+    const before = base.nodes.find((each) => each.id === node.id)?.collapsed?.members ?? [];
+    const members = new Set([...node.collapsed.members, ...before]);
+    return moduleChange([...members].map((member) => changes[member]));
+  };
   const mark = <T extends object>(item: T, change: Change | undefined): T =>
     change ? { ...item, change } : item;
   return {
     nodes: [
-      ...current.nodes.map((node) => mark(node, changes[node.id])),
+      ...current.nodes.map((node) => mark(node, changeOf(node))),
       ...base.nodes
         .filter((node) => !currentNodes.has(node.id))
         .map((node) => mark(node, "removed")),
