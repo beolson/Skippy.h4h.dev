@@ -439,7 +439,8 @@ export const KeyEdgeView = ({
   return (
     <>
       <BaseEdge id={id} path={path} markerEnd={markerEnd} className={`direct${state}`} />
-      {label && (
+      {/* Named only when a table or schema at one end is selected. */}
+      {label && data?.lit && (
         <EdgeLabelRenderer>
           <div
             className={`edge-label${state}`}

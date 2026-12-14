@@ -254,8 +254,13 @@ const toFlow = (
         zIndex: chainLabels ? 1 : 0,
         data: {
           queued: edge.queued,
-          // In a use case, its numbered calls replace the overview's labels.
-          labels: highlight ? (chainLabels ?? []) : edge.labels,
+          // In a use case, its numbered calls; else only the selection's calls are named, so the
+          // plain diagram is just its lines.
+          labels: highlight
+            ? (chainLabels ?? [])
+            : focused.has(edge.source) || focused.has(edge.target)
+              ? edge.labels
+              : [],
           dimmed,
           around: side?.around ?? false,
           sides: side && { source: side.sourceSides, target: side.targetSides },
