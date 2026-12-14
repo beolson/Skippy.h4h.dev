@@ -1,30 +1,8 @@
-:root {
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-  color: #1d1d1f;
-  background: #fafafa;
-  --border: #dcdcdc;
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-}
-button,
-.button {
+/* Text that acts: opens a box, a file or a type. */
+button.link {
+  cursor: pointer;
   font: inherit;
   font-size: 13px;
-  padding: 5px 12px;
-  border: 1px solid #c8c8c8;
-  border-radius: 6px;
-  background: #fff;
-  cursor: pointer;
-}
-button:hover,
-.button:hover {
-  background: #f0f0f0;
-}
-button.link {
   border: none;
   background: none;
   padding: 0;
@@ -32,55 +10,13 @@ button.link {
   text-decoration: underline;
 }
 .muted {
-  color: #6e6e73;
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 
-.app {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-}
-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--border);
-  background: #fff;
-}
-header h1 {
-  font-size: 17px;
-  margin: 0 12px 0 0;
-}
-header nav {
-  display: flex;
-  gap: 4px;
-}
-header nav button.active {
-  background: #1d1d1f;
-  color: #fff;
-  border-color: #1d1d1f;
-}
-.spacer {
-  flex: 1;
-}
-.breadcrumb {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 16px;
-  font-size: 14px;
-  border-bottom: 1px solid var(--border);
-  background: #fffef0;
-}
-main {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-}
 .canvas {
   flex: 1;
+  min-width: 0;
   position: relative;
 }
 .notice {
@@ -94,11 +30,13 @@ main {
   border: 1px solid #f0c27a;
   border-radius: 8px;
 }
-aside {
-  width: 360px;
+/* The panels beside the diagram: what is selected, a use case, the changes. */
+.inspector {
+  flex: none;
+  width: 380px;
   overflow-y: auto;
   border-left: 1px solid var(--border);
-  background: #fff;
+  background: var(--background);
 }
 .panel {
   padding: 16px;
@@ -106,10 +44,12 @@ aside {
 }
 .panel h2 {
   font-size: 17px;
+  font-weight: 600;
   margin: 6px 0;
 }
 .panel h3 {
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: #6e6e73;
@@ -125,10 +65,6 @@ aside {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-.operations button {
-  background: linear-gradient(#fffdc8, #f7ef5a);
-  border-color: #b5a800;
 }
 ul.plain {
   list-style: none;
@@ -368,17 +304,6 @@ ol.chain .where {
   background: #cfe3ff;
 }
 
-.operations button.active {
-  outline: 2px solid #2457c5;
-}
-label.toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
-  font-size: 14px;
-  cursor: pointer;
-}
 .panel-title {
   display: flex;
   align-items: center;
@@ -413,54 +338,6 @@ label.toggle {
   gap: 8px;
 }
 
-/* The source window. */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgb(20 20 20 / 45%);
-}
-.modal {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: min(900px, 92vw);
-  max-height: 86vh;
-  padding: 18px 20px;
-  overflow: auto;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 30%);
-}
-.modal-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.modal-title {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  min-width: 0;
-}
-.modal-title h2 {
-  white-space: nowrap;
-}
-.modal-title .muted {
-  overflow-wrap: anywhere;
-}
-.modal-title h2 {
-  margin: 0;
-}
-.modal .close {
-  font-size: 20px;
-  line-height: 1;
-}
 .source pre {
   margin: 4px 0 0;
   padding: 10px 0;
@@ -484,18 +361,6 @@ label.toggle {
   user-select: none;
 }
 
-/* Comparing with an earlier commit */
-.compare {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-.compare select {
-  max-width: 340px;
-  padding: 4px 6px;
-  font: inherit;
-}
 .change-badge {
   display: inline-flex;
   align-items: center;
