@@ -44,6 +44,7 @@ Picking a commit marks what changed since then: **+** added, **•** changed, **
 
 - **Boxes**: services, clients, schemas and tables. A schema is added when every table in it was, removed when every one was, and changed when any table or column in it changed. Removed boxes are drawn faded and struck through, from the old version.
 - **Calls**: new calls are green; calls that are gone are dashed red.
+- **Sidebar**: the marks roll up, so a closed group still shows what changed in it: an operation's mark, its service's, and its module's (added or removed when all its services were, else changed when anything in it was). Removed services and modules are listed too; picking one of their operations shows the service as it was, since there is no use case left to trace.
 - **Code**: every code window shows what changed in place, as a diff. That covers a contract (**View source**), an implementation (click its name), a table (**View code**) and a type. Removed lines are red, numbered as they were; added lines are green. **Whole file's diff** shows the file's full diff.
 - **Details**: each contract operation, implementation and column has its own marker, and **Changed files** lists the files behind the item. A file opens as a unified diff, as `git diff` shows it. The use-case panel marks steps in changed files.
 - **Changes** lists everything that changed, and every changed file.

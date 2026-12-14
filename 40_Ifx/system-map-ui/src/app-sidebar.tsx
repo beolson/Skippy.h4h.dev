@@ -1,4 +1,5 @@
 import type {
+  Change,
   Client,
   CommitList,
   DesignEntry,
@@ -31,6 +32,7 @@ import {
   type BoxKind,
   capitalized,
   hideKey,
+  moduleChange,
   moduleOfNode,
   schemaOfNode,
   type ManagerModule,
@@ -284,6 +286,7 @@ const NavGroup = ({
   id,
   title,
   kind,
+  change,
   muted = false,
   action,
   children,
@@ -293,6 +296,8 @@ const NavGroup = ({
   title: string;
   /** Colors a swatch beside the title as the diagram colors its boxes. */
   kind?: BoxKind | undefined;
+  /** What changed in it, shown even when it is closed. */
+  change?: Change | undefined;
   muted?: boolean;
   action?: ComponentProps<typeof SidebarGroupAction>;
   children: ReactNode;
@@ -311,6 +316,11 @@ const NavGroup = ({
         >
           {kind && <Swatch kind={kind} className="mr-2" />}
           <span className="truncate">{title}</span>
+          {change && (
+            <span className="ml-1.5 flex">
+              <ChangeBadge change={change} />
+            </span>
+          )}
           <ChevronRight className="ml-auto transition-transform group-data-open/collapsible:rotate-90" />
         </SidebarGroupLabel>
         {action && <SidebarGroupAction {...action} />}
@@ -380,6 +390,21 @@ const clientCalls = (map: SystemMap, client: Client): Array<ClientCall> => {
     calls.set(label, { service: step.service, operation: step.operation, label });
   }
   return [...calls.values()].sort((a, b) => a.label.localeCompare(b.label));
+};
+
+/**
+ * What changed in a service: added or removed whole, or changed when anything in it did (an
+ * operation, an implementation's code).
+ */
+const serviceChange = (service: Service, diff: SystemDiff | undefined): Change | undefined => {
+  if (!diff) return undefined;
+  const own = diff.changes[service.id];
+  if (own) return own;
+  return Object.keys(diff.changes).some(
+    (key) => key.startsWith(`${service.id}#`) || key.startsWith(`${service.id}@`),
+  )
+    ? "changed"
+    : undefined;
 };
 
 /** The layers the sidebar lists, in order, each with its heading. */
@@ -458,7 +483,13 @@ const ServiceNav = ({
   function clientGroup({ client, calls }: { client: Client; calls: ReadonlyArray<ClientCall> }) {
     const filter = matches(query, client.name) ? "" : query;
     return (
-      <NavGroup key={client.id} id={client.id} title={capitalized(client.name)} kind="client">
+      <NavGroup
+        key={client.id}
+        id={client.id}
+        title={capitalized(client.name)}
+        kind="client"
+        change={diff?.changes[client.id]}
+      >
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -497,6 +528,7 @@ const ServiceNav = ({
         key={module.module}
         id={module.module}
         title={module.title}
+        change={moduleChange(module.services.map((service) => serviceChange(service, diff)))}
         kind={module.kind}
         muted={isHidden}
         action={{
@@ -524,7 +556,8 @@ const ServiceNav = ({
                         title={service.className}
                         onClick={() => onSelect(service.id)}
                       >
-                        {serviceTitle(service)}
+                        <span>{serviceTitle(service)}</span>
+                        <ChangeBadge change={serviceChange(service, diff)} />
                       </SidebarMenuButton>
                       <SidebarMenuSub>
                         {operationItems(service, filter, current, diff, onUseCase, true)}
@@ -566,7 +599,12 @@ const SchemaNav = ({
   return shown.map((schema) => {
     const filter = matches(query, schema) ? "" : query;
     return (
-      <NavGroup key={schema} id={schemaNodeId(schema)} title={schema}>
+      <NavGroup
+        key={schema}
+        id={schemaNodeId(schema)}
+        title={schema}
+        change={diff && moduleChange(tablesIn(map, schema).map((table) => diff.changes[table.id]))}
+      >
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton

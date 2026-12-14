@@ -642,6 +642,12 @@ export const App = () => {
   };
   /** From the sidebar: a use case or a box, with its module opened. */
   const pickUseCase = (manager: string, operation: string) => {
+    // A service a comparison removed has no use case to trace: show what it was.
+    if (!services.some((each) => each.id === manager)) {
+      setCurrent(undefined);
+      setSelected(manager);
+      return;
+    }
     reveal(manager);
     openUseCase(manager, operation);
   };
@@ -665,8 +671,8 @@ export const App = () => {
   };
 
   const services = shown?.services ?? [];
-  /** Every module, or service in none, for the sidebar. */
-  const modules = managerModules(services);
+  /** Every module, or service in none, for the sidebar: with what a comparison removed. */
+  const modules = managerModules((all ?? shown)?.services ?? []);
   /** The service whose operation is the use case: a manager's, or any other service's. */
   const currentManager = current ? services.find((each) => each.id === current.manager) : undefined;
 
