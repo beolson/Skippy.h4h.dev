@@ -811,7 +811,7 @@ button.link.strong {
   font-weight: 600;
 }
 
-/* A manager module drawn around its services, in the Services view. */
+/* A module drawn around its services, in the Services view: a manager's in yellow, by default. */
 .module-frame {
   width: 100%;
   height: 100%;
@@ -843,6 +843,18 @@ button.link.strong {
 }
 .module-title .title {
   font-size: 15px;
+}
+/* A ResourceAccess module, in its services' grey. */
+.module-frame.kind-resource-access {
+  border-color: #777;
+  background: rgb(226 226 226 / 30%);
+}
+.module-frame.kind-resource-access .module-head {
+  border-bottom-color: rgb(119 119 119 / 35%);
+  background: linear-gradient(135deg, rgb(226 226 226 / 90%), rgb(166 166 166 / 60%));
+}
+.module-title.kind-resource-access > span {
+  background: #e2e2e2;
 }
 .module-title .change-removed .title {
   text-decoration: line-through;

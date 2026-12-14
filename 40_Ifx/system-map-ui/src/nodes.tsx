@@ -234,7 +234,7 @@ export const FrameView = ({ data }: NodeProps<FrameNode>) => (
 
 /** A module drawn around its services: its stereotype and name over them. */
 export const ModuleView = ({ data }: NodeProps<ModuleNode>) => (
-  <div className={className("module-frame", data)}>
+  <div className={`${className("module-frame", data)} kind-${data.kind}`}>
     <div className="module-head">
       <ChangeBadge change={data.change} corner />
     </div>
@@ -243,7 +243,7 @@ export const ModuleView = ({ data }: NodeProps<ModuleNode>) => (
 
 /** The title in a module's head, over the arrows. */
 export const ModuleTitleView = ({ data }: NodeProps<ModuleTitleNode>) => (
-  <div className={`module-title${data.dimmed ? " dimmed" : ""}`}>
+  <div className={`module-title kind-${data.kind}${data.dimmed ? " dimmed" : ""}`}>
     <span className={data.change === "removed" ? "change-removed" : ""}>
       <span className="stereotype">«{stereotype[data.kind]}»</span>{" "}
       <span className="title">{data.title}</span>
