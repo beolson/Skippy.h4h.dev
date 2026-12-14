@@ -156,6 +156,8 @@ export const landingBatches = calendar.table("landing_batches", {
   status: text({ enum: ["ingested", "digested"] }).notNull(),
   ingestedAt: timestamp("ingested_at", { withTimezone: true }).notNull(),
   digestedAt: timestamp("digested_at", { withTimezone: true }),
+  // A sync writes these rows, so created_by and updated_by stay empty.
+  ...audit,
 });
 
 /** The raw changes in a batch, as the provider returned them. */
@@ -174,6 +176,7 @@ export const landingEvents = calendar.table(
     payload: text(),
     outcome: text({ enum: ["applied", "skipped"] }),
     reason: text(),
+    ...audit,
   },
   (table) => [
     unique("landing_events_batch_event").on(table.batchId, table.calendarId, table.providerEventId),

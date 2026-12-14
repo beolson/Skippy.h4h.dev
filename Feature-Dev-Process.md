@@ -184,19 +184,13 @@ against them before showing it to you.
 - **External grants are tracked**: store which scopes a token was granted, so a new feature knows
   when to ask for more.
 
-**Database**
+**Database:** the [table conventions](10_Docs/persistence.md#table-conventions). In short:
 
-- One Postgres schema per ResourceAccess, named after its prefix ([persistence.md](10_Docs/persistence.md)).
-- Primary keys are auto-numbered (`bigint` identity), not text.
-- Every table has the audit columns `created_at`, `created_by`, `updated_at`, `updated_by`.
-- Every column that refers to another row is a foreign key, including across schemas.
-- A fixed set of values is a lookup table with a foreign key, not free text.
-- A many-to-many relationship gets its own table, named for the two things it joins
-  (`event_members`, not `event_tags`).
-- No column without a purpose you can state; if a column is only "in case", leave it out.
-- One household: no `household_id` columns.
-- History is kept by versioning rows (each version points to the one before, and to its root), not
-  by a separate history table.
+- One Postgres schema per ResourceAccess, named after its prefix.
+- Auto-numbered `bigint` identity keys, the four audit columns, and a foreign key on every column
+  that refers to a row. `just check` enforces these.
+- Lookup tables for shared value sets, link tables for many-to-many, versioned rows for history,
+  no `household_id`, and no column without a purpose.
 
 ## Lessons from the calendar feature
 
@@ -217,14 +211,3 @@ What happened while we built the calendar, and what this process does about it.
 | `just uat` wasn't rerun before a push because it would have stopped your `just dev`.                                                                                                                     | Claude asks before running it, rather than skipping it.                                                                                |
 | Open questions were buried in long reports ("say if you'd rather…").                                                                                                                                     | Every design round ends with a numbered **Open questions** list.                                                                       |
 | The sign-in requirements were given only in chat.                                                                                                                                                        | Claude writes chat requirements to `FunctionalRequirements.md` and asks you to confirm them first.                                     |
-
-## Still to do
-
-- The calendar and sign-in features were built before this process. Their designs
-  (`10_Docs/designs/calendar.design.json`, `10_Docs/designs/sign-in.design.json`) and the calendar's
-  requirements still need closing out: as-is docs in `10_Docs/features/`, with `10_Docs/sign-in.md`
-  moved there, and the designs deleted.
-- The **Database** conventions above belong in [persistence.md](10_Docs/persistence.md) too, and
-  could become `system-map check` rules (audit columns, identity keys, foreign keys on `*_id`).
-- `just uat` could run beside `just dev` (its own ports and database), so it never has to be
-  skipped.

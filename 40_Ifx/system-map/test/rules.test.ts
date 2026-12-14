@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vite-plus/test";
 import { analyze } from "../src/analyze/index";
-import { exportsRule, schemaRule } from "../src/analyze/rules";
+import { auditRule, exportsRule, foreignKeyRule, keyRule, schemaRule } from "../src/analyze/rules";
 
 const root = fileURLToPath(new URL("./__fixtures__/exports", import.meta.url));
 
@@ -44,5 +44,24 @@ test("a ResourceAccess keeps its tables in one schema, named after it", () => {
     "fixture-loose-tables: table strays is not in a ResourceAccess package. A table belongs to the ResourceAccess that owns it.",
     'fixture-schema-rule: table drafts is in the public schema. NoteAccess keeps its tables in its own schema: pgSchema("note").table(…)',
     'fixture-schema-rule: table tags is in schema "other", but NoteAccess keeps its tables in "note"',
+  ]);
+});
+
+test("tables have identity keys, audit columns and foreign keys", () => {
+  const { diagnostics } = analyze({
+    root: fileURLToPath(new URL("./__fixtures__/table-rules", import.meta.url)),
+  });
+  const rules = new Set([keyRule, auditRule, foreignKeyRule]);
+  expect(
+    diagnostics
+      .filter((each) => each.rule && rules.has(each.rule))
+      .map((each) => `${each.rule}: ${each.message.split(":")[0]}`),
+  ).toEqual([
+    "table-key: shop.carts.id",
+    "table-audit: shop.notes",
+    "table-foreign-key: shop.notes.created_by",
+    "table-key: shop.orders.id",
+    "table-foreign-key: shop.orders.person_id",
+    "table-key: shop.tags.name",
   ]);
 });

@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { analyze } from "../src/analyze/index";
-import { exportsRule } from "../src/analyze/rules";
+import { exportsRule, tableRules } from "../src/analyze/rules";
 import type { Step, SystemMap } from "../src/model";
 
 // A contract whose implementations share a base class (see `__fixtures__/bases/README.md`).
@@ -71,7 +71,12 @@ describe("implementations that extend a base class", () => {
     expect(broken.map((each) => each.message.split(",")[0])).toEqual([
       "@bases/feed-access-base exports normalize",
     ]);
-    expect(map.diagnostics.filter((each) => each.rule !== exportsRule)).toEqual([]);
+    // The fixture's table leaves out the database conventions, which other tests cover.
+    expect(
+      map.diagnostics.filter(
+        (each) => each.rule !== exportsRule && !tableRules.has(each.rule ?? ""),
+      ),
+    ).toEqual([]);
   });
 });
 

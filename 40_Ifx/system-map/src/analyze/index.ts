@@ -4,6 +4,7 @@ import { schemaVersion } from "../model";
 import { type PendingReference, parseTable } from "./drizzle";
 import {
   checkServicePackages,
+  checkTableConventions,
   checkTableSchemas,
   type SchemaOwner,
   type ServicePackage,
@@ -184,6 +185,7 @@ class Analyzer {
         },
       ),
       ...checkTableSchemas(tableResult, this.schemaOwners()),
+      ...checkTableConventions(tableResult),
     );
 
     const services = [...this.services.values()]
