@@ -62,6 +62,21 @@ describe("Strategy", () => {
     expect(built).toBe(2);
   });
 
+  test("without a default, only the strategy is provided: every caller chooses", async () => {
+    const Choosing = Strategy.layer(FeedAccess, { rss: feed("rss"), atom: feed("atom") });
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const feeds = yield* Strategy.of(FeedAccess);
+        return yield* FeedAccess.use((access) => access.source()).pipe(
+          Effect.provide(feeds.select("atom")),
+        );
+      }).pipe(Effect.provide(Choosing)),
+    );
+    expect(result).toBe("atom");
+    // @ts-expect-error the contract itself isn't provided
+    Effect.provide(Effect.asVoid(FeedAccess), Choosing) satisfies Effect.Effect<void>;
+  });
+
   test("an unknown key is a defect", async () => {
     const exit = await Effect.runPromiseExit(
       Effect.gen(function* () {

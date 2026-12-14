@@ -167,28 +167,31 @@ type LastTwo<S extends string> = S extends `${infer Head}/${infer Rest}`
     : [LastSegment<Head>, Rest]
   : [never, S];
 
+/** The kinds whose services may be grouped in a module: managers and ResourceAccess. */
+export type ModuleKind = "manager" | "resource-access";
+
 /**
- * Why a manager's key breaks the naming rules, or `never`. A manager is a **module** of services,
- * one for each family of use cases. A module with one service may name it after the module alone
- * (`startup-manager`); otherwise each service's key ends with the module and then one lowercase
- * noun for the service: `account-manager/members`. The service noun follows the prefix rules: one
- * word, no gerund.
+ * Why a module kind's key breaks the naming rules, or `never`. A manager, or a ResourceAccess, may
+ * be a **module** of services: one per family of use cases for a manager (`account-manager/members`),
+ * one per part of the resource that varies or is used apart for an access (`calendar-access/events`).
+ * A module with one service names it after the module alone (`startup-manager`). A service's name
+ * is one lowercase noun after its module; no gerund.
  */
-export type ManagerNameProblem<Id extends string> =
-  NameProblem<"manager", LastSegment<Id>> extends never
+export type ModuleNameProblem<K extends ModuleKind, Id extends string> =
+  NameProblem<K, LastSegment<Id>> extends never
     ? never
     : LastTwo<Id> extends [infer Module extends string, infer Service extends string]
-      ? NameProblem<"manager", Module> extends never
+      ? NameProblem<K, Module> extends never
         ? IsWord<Service> extends true
           ? Service extends `${string}ing`
             ? `"${Module}/${Service}": only engines may use a gerund in a name`
             : never
-          : `"${Module}/${Service}": a manager service is named by one lowercase word after its module`
-        : NameProblem<"manager", LastSegment<Id>>
-      : NameProblem<"manager", LastSegment<Id>>;
+          : `"${Module}/${Service}": a module's service is named by one lowercase word after its module`
+        : NameProblem<K, LastSegment<Id>>
+      : NameProblem<K, LastSegment<Id>>;
 
-type KeyProblem<K extends ContractKind, Id extends string> = K extends "manager"
-  ? ManagerNameProblem<Id>
+type KeyProblem<K extends ContractKind, Id extends string> = K extends ModuleKind
+  ? ModuleNameProblem<K, Id>
   : NameProblem<K, LastSegment<Id>>;
 
 /** Resolves to `unknown` when the contract key's service name is valid, otherwise reports why. */

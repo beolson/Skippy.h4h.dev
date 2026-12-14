@@ -48,9 +48,11 @@ export type SchemaNodeData = {
   proposed?: boolean | undefined;
 };
 export type FrameNode = Node<SchemaNodeData, "frame">;
-/** A manager module drawn around its services, in the Services view. */
+/** A module drawn around its services, in the Services view. */
 export type ModuleNodeData = {
   title: string;
+  /** Its services' kind, for the stereotype: «Manager», «Resource Access». */
+  kind: BoxKind;
   dimmed: boolean;
   selected: boolean;
   change?: Change | undefined;
@@ -230,7 +232,7 @@ export const FrameView = ({ data }: NodeProps<FrameNode>) => (
   </div>
 );
 
-/** A manager module drawn around its services: «Manager» and the module's name over them. */
+/** A module drawn around its services: its stereotype and name over them. */
 export const ModuleView = ({ data }: NodeProps<ModuleNode>) => (
   <div className={className("module-frame", data)}>
     <div className="module-head">
@@ -243,7 +245,7 @@ export const ModuleView = ({ data }: NodeProps<ModuleNode>) => (
 export const ModuleTitleView = ({ data }: NodeProps<ModuleTitleNode>) => (
   <div className={`module-title${data.dimmed ? " dimmed" : ""}`}>
     <span className={data.change === "removed" ? "change-removed" : ""}>
-      <span className="stereotype">«{stereotype.manager}»</span>{" "}
+      <span className="stereotype">«{stereotype[data.kind]}»</span>{" "}
       <span className="title">{data.title}</span>
     </span>
   </div>

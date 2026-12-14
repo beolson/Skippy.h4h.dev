@@ -1,5 +1,6 @@
 import {
-  CalendarAccess,
+  CalendarAccessProvider,
+  CalendarAccessSchedule,
   CalendarAccessError,
   CredentialsRevoked,
   DigestResult,
@@ -64,26 +65,31 @@ const setup = (
     recordSignIn: () => Effect.die("unused"),
     removeMember: () => Effect.die("unused"),
   });
-  const calendar = (name: string) =>
-    ResourceAccess.succeed(CalendarAccess, {
-      migrate: () => Effect.void,
+  // The schedule is one for every provider; only ingest and digest are chosen by provider.
+  const schedule = ResourceAccess.succeed(CalendarAccessSchedule, {
+    migrate: () => Effect.void,
+    calendars: () => Effect.succeed([]),
+    configure: () => Effect.die("unused"),
+    claimDue: () =>
+      Effect.succeed([
+        new DueRecord({ accountId: 10, dueAt }),
+        new DueRecord({ accountId: 11, dueAt }),
+      ]),
+    recordSync: (id, _at, counts) =>
+      Effect.sync(
+        () =>
+          void calls.push(
+            `record ${id}: ${counts.landed} landed, ${counts.upserted} upserted, ${counts.removed} removed`,
+          ),
+      ),
+    recordSyncFailure: (id, _at, reason) =>
+      Effect.sync(() => void calls.push(`record failure ${id}: ${reason}`)),
+    removeAccount: (id) => Effect.sync(() => void calls.push(`calendar remove ${id}`)),
+    removeMember: (id) => Effect.sync(() => void calls.push(`calendar remove member ${id}`)),
+  });
+  const provider = (name: string) =>
+    ResourceAccess.succeed(CalendarAccessProvider, {
       discover: () => Effect.die("unused"),
-      calendars: () => Effect.succeed([]),
-      configure: () => Effect.die("unused"),
-      claimDue: () =>
-        Effect.succeed([
-          new DueRecord({ accountId: 10, dueAt }),
-          new DueRecord({ accountId: 11, dueAt }),
-        ]),
-      recordSync: (id, _at, counts) =>
-        Effect.sync(
-          () =>
-            void calls.push(
-              `${name} record ${id}: ${counts.landed} landed, ${counts.upserted} upserted, ${counts.removed} removed`,
-            ),
-        ),
-      recordSyncFailure: (id, _at, reason) =>
-        Effect.sync(() => void calls.push(`${name} record failure ${id}: ${reason}`)),
       ingest: (request) =>
         Effect.suspend(() => {
           calls.push(`${name} ingest ${request.syncId} ${request.login}`);
@@ -98,23 +104,15 @@ const setup = (
             ? Effect.fail(new CalendarAccessError({ message: "The database is unavailable." }))
             : Effect.succeed(new DigestResult({ upserted: 2, removed: 1, skipped: 0 }));
         }),
-      removeAccount: (id) => Effect.sync(() => void calls.push(`calendar remove ${id}`)),
-      removeMember: (id) => Effect.sync(() => void calls.push(`calendar remove member ${id}`)),
-      events: () => Effect.succeed([]),
-      createEvent: () => Effect.die("unused"),
-      updateEvent: () => Effect.die("unused"),
-      deleteEvent: () => Effect.die("unused"),
-      restoreEvent: () => Effect.die("unused"),
-      assignEvent: () => Effect.die("unused"),
     });
   return Layer.mergeAll(IntegrationManagerSyncLive, IntegrationManagerCleanupLive).pipe(
     Layer.provide([
       users,
-      Strategy.layer(
-        CalendarAccess,
-        { google: calendar("google"), apple: calendar("apple") },
-        { default: "google" },
-      ),
+      schedule,
+      Strategy.layer(CalendarAccessProvider, {
+        google: provider("google"),
+        apple: provider("apple"),
+      }),
       WorkflowEngine.layerMemory,
     ]),
   );
@@ -136,7 +134,7 @@ describe("integration-manager", () => {
     expect(calls).toEqual([
       "apple ingest 11/2026-12-12T10:00:00.000Z apple@example.com",
       "apple digest 7",
-      "apple record 11: 3 landed, 2 upserted, 1 removed",
+      "record 11: 3 landed, 2 upserted, 1 removed",
     ]);
   });
 
@@ -152,7 +150,7 @@ describe("integration-manager", () => {
     expect(calls).toEqual([
       "google ingest 10/2026-12-12T10:00:00.000Z google@example.com",
       "google digest 7",
-      "google record failure 10: The account's changes could not be applied. The database is unavailable.",
+      "record failure 10: The account's changes could not be applied. The database is unavailable.",
     ]);
   });
 
@@ -187,9 +185,13 @@ describe("integration-manager", () => {
     );
     expect(outcome.started).toBe(2);
     expect(calls.filter((call) => call.includes("record")).toSorted()).toEqual([
-      "apple record 11: 3 landed, 2 upserted, 1 removed",
-      "google record 10: 3 landed, 2 upserted, 1 removed",
+      "record 10: 3 landed, 2 upserted, 1 removed",
+      "record 11: 3 landed, 2 upserted, 1 removed",
     ]);
+    // Each sync ingests through its own account's provider.
+    expect(
+      calls.filter((call) => call.includes("ingest")).map((call) => call.split(" ")[0]),
+    ).toEqual(expect.arrayContaining(["google", "apple"]));
   });
 
   test("removing an account removes its calendar data first", async () => {

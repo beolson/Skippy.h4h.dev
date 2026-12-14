@@ -1,6 +1,7 @@
-import { CalendarAccessApple } from "@h4hkit/skippy-calendar-access-apple";
-import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
-import { CalendarAccessGoogle } from "@h4hkit/skippy-calendar-access-google";
+import { CalendarAccessProviderApple } from "@h4hkit/skippy-calendar-access-apple";
+import { CalendarAccessProvider } from "@h4hkit/skippy-calendar-access-contract";
+import { CalendarAccessProviderGoogle } from "@h4hkit/skippy-calendar-access-google";
+import { CalendarAccessSchedulePostgres } from "@h4hkit/skippy-calendar-access-postgres";
 import {
   IntegrationManagerCleanupLive,
   IntegrationManagerSyncLive,
@@ -17,11 +18,13 @@ import { Client, Job, Strategy } from "@h4hkit/service-ifx";
 import { UserAccessPostgres } from "@h4hkit/skippy-user-access-postgres";
 import { DateTime, Effect, Layer, Schedule } from "effect";
 
-/** CalendarAccess, chosen per account by its provider; the default for what they all share. */
-const Calendar = Strategy.layer(
-  CalendarAccess,
-  { google: CalendarAccessGoogle, apple: CalendarAccessApple },
-  { default: "google" },
+/** The calendar module's services the sync needs: the provider's side, chosen per account, and the schedule. */
+const Calendar = Layer.mergeAll(
+  Strategy.layer(CalendarAccessProvider, {
+    google: CalendarAccessProviderGoogle,
+    apple: CalendarAccessProviderApple,
+  }),
+  CalendarAccessSchedulePostgres,
 );
 
 /** The managers this worker runs, with the implementations it chooses for their dependencies. */

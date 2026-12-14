@@ -1,7 +1,8 @@
 import { AccountNotFound } from "@h4hkit/skippy-account-manager-contract";
 import {
   type AccountCalendarsRecord,
-  CalendarAccess,
+  CalendarAccessProvider,
+  CalendarAccessSchedule,
   SetupRecord,
 } from "@h4hkit/skippy-calendar-access-contract";
 import {
@@ -65,10 +66,10 @@ export const CalendarManagerCalendarsLive = Manager.layer(
   CalendarManagerCalendars,
   Effect.gen(function* () {
     const users = yield* UserAccess;
-    // Operations every provider shares use the default; discovering reaches the provider, so it
-    // chooses the implementation by the account's provider.
-    const calendar = yield* CalendarAccess;
-    const providers = yield* Strategy.of(CalendarAccess);
+    // The schedule is the same for every provider; discovering reaches the provider, so it chooses
+    // the implementation by the account's provider.
+    const calendar = yield* CalendarAccessSchedule;
+    const providers = yield* Strategy.of(CalendarAccessProvider);
     const syncs = yield* SyncAccountJob.Client;
 
     const queueSync = (accountId: number) =>
@@ -128,7 +129,7 @@ export const CalendarManagerCalendarsLive = Manager.layer(
           message: "This account isn't connected. Reconnect it on the account page.",
         });
       }
-      yield* CalendarAccess.use((access) =>
+      yield* CalendarAccessProvider.use((access) =>
         access.discover({
           accountId: account.id,
           login: account.label,

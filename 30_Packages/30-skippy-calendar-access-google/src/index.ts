@@ -1,1 +1,1 @@
-export { CalendarAccessGoogle } from "./calendar-access-google";
+export { CalendarAccessProviderGoogle } from "./calendar-access-google";

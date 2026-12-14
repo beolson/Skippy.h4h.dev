@@ -76,7 +76,7 @@ test("tables have identity keys, audit columns and foreign keys", () => {
   ]);
 });
 
-test("a contract package declares one service, or one manager module's services", () => {
+test("a contract package declares one service, or one module's services", () => {
   const declared = (
     className: string,
     kind: Service["kind"],
@@ -116,7 +116,7 @@ test("a contract package declares one service, or one manager module's services"
       declared("CalendarManagerEvents", "manager", "mixed", "calendar-manager/events"),
     ]),
   ).toEqual([
-    `${moduleRule}: mixed declares services of the modules account-manager, calendar-manager: a contract package holds one manager module`,
+    `${moduleRule}: mixed declares services of the modules account-manager, calendar-manager: a contract package holds one module`,
   ]);
   expect(
     rules([

@@ -1,1 +1,1 @@
-export { CalendarAccessApple } from "./calendar-access-apple";
+export { CalendarAccessProviderApple } from "./calendar-access-apple";

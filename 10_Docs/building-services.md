@@ -24,8 +24,8 @@ The infrastructure every system needs, and the shared household calendar ([featu
 | `10-skippy-calendar-manager-contract`, `…`    | `CalendarManager`: which `calendars` sync, and the shared calendar's `events`      |
 | `10-skippy-integration-manager-contract`, `…` | `IntegrationManager`: `sync` (the durable workflow, the sweep) and `cleanup`       |
 | `30-skippy-user-access-contract`, `-postgres` | `UserAccess`: members and accounts in `user.*`; credentials encrypted; OAuth       |
-| `30-skippy-calendar-access-contract`          | `CalendarAccess`: calendars, schedules, events and the sync's landing tables       |
-| `30-skippy-calendar-access-base`              | `CalendarAccessBase`: everything but the provider: `calendar.*`, the sync rules    |
+| `30-skippy-calendar-access-contract`          | `CalendarAccess`: a module of `provider`, `schedule` and `events`                  |
+| `30-skippy-calendar-access-postgres`          | `calendar.*`: the schedule, the events, and the providers' base class              |
 | `30-skippy-calendar-access-google`, `-apple`  | The providers: Google's REST API and iCloud's CalDAV                               |
 | `40-skippy-database-utility-contract`         | `DatabaseUtility`: the Postgres database, through Drizzle                          |
 | `40-skippy-database-utility-postgres`         | `DatabaseUtilityPostgres`: opens the app's connection pool from `DB_URI`           |
@@ -246,20 +246,23 @@ export const WelcomeManagerLive = Manager.layer(
 
 ### A base class
 
-When implementations share most of their code, put it in an abstract base class in a `<service>-base` package (see [base classes](system-taxonomy.md#base-classes)). Declare it with `<Kind>.Base(contract)`, and make it implement the contract's shape, so a subclass that leaves an operation out doesn't compile:
+When implementations share most of their code, put it in an abstract base class in the package of the backend they share, or a `<service>-base` package (see [base classes](system-taxonomy.md#base-classes)). Declare it with `<Kind>.Base(contract)`, and make it implement the contract's shape, so a subclass that leaves an operation out doesn't compile:
 
 ```ts
 import { ResourceAccess } from "@h4hkit/service-ifx";
-import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
+import { CalendarAccessProvider } from "@h4hkit/skippy-calendar-access-contract";
 import type { EffectPgDatabase } from "drizzle-orm/effect-postgres";
 import { type Context, Effect } from "effect";
 
-export abstract class CalendarAccessBase
-  extends ResourceAccess.Base(CalendarAccess)
-  implements Context.Service.Shape<typeof CalendarAccess>
+export abstract class CalendarAccessProviderBase
+  extends ResourceAccess.Base(CalendarAccessProvider)
+  implements Context.Service.Shape<typeof CalendarAccessProvider>
 {
+  protected readonly store: CalendarStore;
+
   constructor(protected readonly db: EffectPgDatabase) {
     super();
+    this.store = new CalendarStore(db); // what the module's services share
   }
 
   /** What each provider does differently. */
@@ -279,7 +282,7 @@ export abstract class CalendarAccessBase
 Each subclass, in its own package, takes its extra dependencies through its constructor, and is exported as a layer that builds it:
 
 ```ts
-class GoogleCalendar extends CalendarAccessBase {
+class GoogleCalendar extends CalendarAccessProviderBase {
   constructor(
     db: EffectPgDatabase,
     private readonly http: Context.Service.Shape<typeof HttpUtility>,
@@ -291,8 +294,8 @@ class GoogleCalendar extends CalendarAccessBase {
   }
 }
 
-export const CalendarAccessGoogle = ResourceAccess.layer(
-  CalendarAccess,
+export const CalendarAccessProviderGoogle = ResourceAccess.layer(
+  CalendarAccessProvider,
   Effect.gen(function* () {
     const { drizzle: db } = yield* DatabaseUtility;
     const http = yield* HttpUtility;
@@ -302,32 +305,36 @@ export const CalendarAccessGoogle = ResourceAccess.layer(
 ```
 
 - Dependencies reach the class only through its constructor, from the layer. The compiler checks the layer's build effect, so the layer rules hold: a contract method can't require a service, so a class can't take one any other way.
-- `Base` binds every method to the instance, so `const { pull } = yield* CalendarAccess` keeps working.
-- `system-map` follows `this.x` to the subclass's member and `super.x` to the base's, and a constructor parameter to the argument the layer passes, so each subclass's call chains include the base's code.
+- `Base` binds every method to the instance, so `const { pull } = yield* CalendarAccessProvider` keeps working.
+- `system-map` follows `this.x` to the subclass's member and `super.x` to the base's, a constructor parameter to the argument the layer passes, and a method of an object the class holds (`this.store.append(…)`) to that method, so each subclass's call chains include the base's code and the store's.
+
+### Code a module's services share
+
+A [ResourceAccess module](system-taxonomy.md#a-resourceaccess-module)'s services share code by composition: put it in a class of its own, private to the package, and give each service's implementation an instance. The calendar's `CalendarStore` holds the database and the events' versions; `CalendarAccessEventsPostgres`, `CalendarAccessSchedulePostgres` and the providers' base class each build one. Don't make one class implement several contracts: each implementation serves one, so the map and the layer rules see each service on its own.
 
 ### Choosing an implementation per call: Strategy
 
-An app usually picks one implementation of a contract. When the caller must pick one per call, such as the CalendarAccess for an account's provider, the app provides a **strategy** instead: every implementation, built once, keyed by name, with one of them as the default.
+An app usually picks one implementation of a contract. When the caller must pick one per call, such as the CalendarAccessProvider for an account's provider, the app provides a **strategy** instead: every implementation, built once, keyed by name.
 
 ```ts
-// In the app: each implementation once, and the default for operations they all share.
-const Calendar = Strategy.layer(
-  CalendarAccess,
-  { google: CalendarAccessGoogle, apple: CalendarAccessApple },
-  { default: "google" },
-);
+// In the app: each implementation once.
+const Providers = Strategy.layer(CalendarAccessProvider, {
+  google: CalendarAccessProviderGoogle,
+  apple: CalendarAccessProviderApple,
+});
 ```
 
-A service that needs one asks for `Strategy.of(contract)`, and provides the chosen implementation to the call; anything that doesn't care uses the contract as usual and gets the default:
+A service that needs one asks for `Strategy.of(contract)`, and provides the chosen implementation to the call:
 
 ```ts
-const calendar = yield * CalendarAccess; // the default
-const providers = yield * Strategy.of(CalendarAccess);
+const providers = yield * Strategy.of(CalendarAccessProvider);
 yield *
-  CalendarAccess.use((access) => access.discover(request)).pipe(
+  CalendarAccessProvider.use((access) => access.discover(request)).pipe(
     Effect.provide(providers.select(account.provider)),
   );
 ```
+
+- Given `{ default: "google" }`, the strategy also provides the contract itself, as that implementation, for callers that don't care which. Prefer no default: what every implementation does the same way belongs in a service of its own, as the calendar's schedule and events are, so no caller gets a provider it didn't choose.
 
 - The strategy is held to the layer rules of its contract's kind: a manager may depend on a strategy of ResourceAccess, an engine may not.
 - `select` with a key the strategy doesn't have is a defect.
@@ -680,11 +687,11 @@ export const DeliveryManagerWorkflow = Manager.workflow(DeliveryManager, {
 ```ts
 make: (handle) =>
   Effect.gen(function* () {
-    const calendar = yield* CalendarAccess;
+    const schedule = yield* CalendarAccessSchedule;
     return {
       sync: (request) => handle.execute(request),
       sweep: (tick) =>
-        Effect.flatMap(calendar.claimDue(tick, 100), (due) =>
+        Effect.flatMap(schedule.claimDue(tick, 100), (due) =>
           Effect.forEach(due, (each) => handle.start({ accountId: each.accountId, … })),
         ),
     };

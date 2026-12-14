@@ -16,7 +16,7 @@ export interface GraphNode {
   readonly title: string;
   /** True for the utility that carries queued calls. */
   readonly queue?: boolean;
-  /** A service of a manager module with several services: drawn inside the module's frame. */
+  /** A service of a module with several services: drawn inside the module's frame. */
   readonly module?: { readonly id: string; readonly title: string };
   /** What changed since the base commit, when comparing. */
   readonly change?: Change;
@@ -87,12 +87,16 @@ export const spaced = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, "$1 $
 export const capitalized = (name: string) =>
   name.replace(/[_-]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
-/** The manager module a service belongs to (`account-manager`), or undefined if not a manager. */
+/**
+ * The module a service belongs to (`account-manager`, `calendar-access`): a manager always has
+ * one, its own name when it is the module's only service; a ResourceAccess has one when its key
+ * names it. Undefined for any other service.
+ */
 export const moduleOf = (service: Pick<Service, "kind" | "name" | "module">) =>
-  service.kind === "manager" ? (service.module ?? service.name) : undefined;
+  service.module ?? (service.kind === "manager" ? service.name : undefined);
 
 /**
- * Whether a service is one of several in its manager module (`account-manager/members`), so it is
+ * Whether a service is one of several in its module (`account-manager/members`), so it is
  * drawn inside the module's frame. A module with one service is drawn as a plain box.
  */
 export const inModule = (service: Pick<Service, "kind" | "name" | "module">) => {
@@ -112,7 +116,7 @@ export const serviceTitle = (service: Pick<Service, "kind" | "name" | "module" |
     ? capitalized(service.name.slice(service.name.lastIndexOf("/") + 1))
     : spaced(service.className);
 
-/** The frame for a manager module with several services. */
+/** The frame for a module with several services. */
 export const moduleNodeId = (module: string) => `module:${module}`;
 
 /** The module a `moduleNodeId` names, or undefined for any other id. */

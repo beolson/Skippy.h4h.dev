@@ -224,6 +224,7 @@ describe("names follow the naming rules", () => {
   test("valid names", () => {
     Manager.Contract<unknown, object>()("test/welcome-manager");
     Manager.Contract<unknown, object>()("test/account-manager/members"); // a service of a module
+    ResourceAccess.Contract<unknown, object>()("test/calendar-access/events"); // so is an access's
     Engine.Contract<unknown, object>()("test/formatting-engine"); // engines may use a gerund
     ResourceAccess.Contract<unknown, object>()("test/message-access");
     Utility.Contract<unknown, object>()("id-utility");
@@ -249,11 +250,15 @@ describe("names follow the naming rules", () => {
     Manager.Contract<unknown, object>()("test/members");
     // @ts-expect-error the module must be a valid manager name
     Manager.Contract<unknown, object>()("test/account-service/members");
-    // @ts-expect-error a manager service is one word
+    // @ts-expect-error a module's service is one word
     Manager.Contract<unknown, object>()("test/account-manager/linked-accounts");
     // @ts-expect-error only engines may use a gerund in a name
     Manager.Contract<unknown, object>()("test/account-manager/billing");
-    // @ts-expect-error only managers are modules of services
+    // @ts-expect-error only managers and ResourceAccess are modules of services
     Engine.Contract<unknown, object>()("test/pricing-engine/rules");
+    // @ts-expect-error only managers and ResourceAccess are modules of services
+    Utility.Contract<unknown, object>()("test/id-utility/random");
+    // @ts-expect-error an access module's service follows a valid access name
+    ResourceAccess.Contract<unknown, object>()("test/calendar-accessor/events");
   });
 });

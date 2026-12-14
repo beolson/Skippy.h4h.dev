@@ -60,7 +60,7 @@ export class DiscoverRequest extends Schema.Class<DiscoverRequest>("DiscoverRequ
   secret: Schema.Redacted(Schema.String),
 }) {}
 
-/** The window comes from the account's sync schedule, which CalendarAccess keeps. */
+/** The window comes from the account's sync schedule, which CalendarAccessSchedule keeps. */
 export class IngestRequest extends Schema.Class<IngestRequest>("IngestRequest")({
   syncId: Schema.String, // the sync's execution id, <accountId>/<dueAt>
   accountId: Schema.Int,
@@ -164,16 +164,33 @@ export class CalendarAccessError extends Schema.TaggedError<CalendarAccessError>
 ) {}
 
 /**
- * The calendar: it reads the provider's calendars (connecting is UserAccess's) and keeps the
- * shared calendar in Postgres. Events are event-sourced: every change appends a version.
+ * The provider's side of the calendar, chosen per account by its provider (a strategy): listing an
+ * account's calendars, fetching their raw changes into landing tables, and digesting a landed
+ * batch, by the provider's format, into the shared calendar. Connecting is UserAccess's.
  */
-export class CalendarAccess extends ResourceAccess.Contract<
-  CalendarAccess,
+export class CalendarAccessProvider extends ResourceAccess.Contract<
+  CalendarAccessProvider,
   {
-    migrate(): Effect.Effect<void, CalendarAccessError>;
     discover(
       request: DiscoverRequest,
     ): Effect.Effect<ReadonlyArray<CalendarRecord>, CalendarAccessError | CredentialsRevoked>;
+    ingest(
+      request: IngestRequest,
+    ): Effect.Effect<IngestResult, CalendarAccessError | CredentialsRevoked>;
+    digest(batchId: number): Effect.Effect<DigestResult, CalendarAccessError>;
+  }
+>()("@h4hkit/skippy-calendar-access-contract/calendar-access/provider") {}
+
+/**
+ * Each account's calendars and sync schedule, the same for every provider: which calendars sync,
+ * when each account is due, how its syncs went, and removing an account's or a member's calendar
+ * data. It also migrates the module's tables.
+ */
+export class CalendarAccessSchedule extends ResourceAccess.Contract<
+  CalendarAccessSchedule,
+  {
+    /** Migrates every table of the calendar module. */
+    migrate(): Effect.Effect<void, CalendarAccessError>;
     calendars(
       accountIds: ReadonlyArray<number>,
     ): Effect.Effect<ReadonlyArray<AccountCalendarsRecord>, CalendarAccessError>;
@@ -198,34 +215,39 @@ export class CalendarAccess extends ResourceAccess.Contract<
       at: DateTime.Utc,
       reason: string,
     ): Effect.Effect<void, CalendarAccessError>;
-    ingest(
-      request: IngestRequest,
-    ): Effect.Effect<IngestResult, CalendarAccessError | CredentialsRevoked>;
-    digest(batchId: number): Effect.Effect<DigestResult, CalendarAccessError>;
+    /** Everything an account brought in: its calendars, schedule, landed batches and events. */
     removeAccount(accountId: number): Effect.Effect<void, CalendarAccessError>;
+    /** A removed member's tags on the events they are assigned to. */
     removeMember(memberId: number): Effect.Effect<void, CalendarAccessError>;
-    events(query: QueryRecord): Effect.Effect<ReadonlyArray<EventRecord>, CalendarAccessError>;
-    createEvent(
-      actorId: number,
-      event: LocalRecord,
-    ): Effect.Effect<EventRecord, CalendarAccessError>;
-    updateEvent(
+  }
+>()("@h4hkit/skippy-calendar-access-contract/calendar-access/schedule") {}
+
+/**
+ * The shared calendar's events, the same for every provider. Events are event-sourced: every
+ * change appends a version. Only events made here can be changed; synced ones only reassigned.
+ */
+export class CalendarAccessEvents extends ResourceAccess.Contract<
+  CalendarAccessEvents,
+  {
+    list(query: QueryRecord): Effect.Effect<ReadonlyArray<EventRecord>, CalendarAccessError>;
+    create(actorId: number, event: LocalRecord): Effect.Effect<EventRecord, CalendarAccessError>;
+    update(
       actorId: number,
       eventId: number,
       event: LocalRecord,
     ): Effect.Effect<Option.Option<EventRecord>, CalendarAccessError | EventReadOnly>;
-    deleteEvent(
+    delete(
       actorId: number,
       eventId: number,
     ): Effect.Effect<boolean, CalendarAccessError | EventReadOnly>;
-    restoreEvent(
+    restore(
       actorId: number,
       eventId: number,
     ): Effect.Effect<Option.Option<EventRecord>, CalendarAccessError>;
-    assignEvent(
+    assign(
       actorId: number,
       eventId: number,
       memberIds: ReadonlyArray<number>,
     ): Effect.Effect<Option.Option<EventRecord>, CalendarAccessError>;
   }
->()("@h4hkit/skippy-calendar-access-contract/calendar-access") {}
+>()("@h4hkit/skippy-calendar-access-contract/calendar-access/events") {}

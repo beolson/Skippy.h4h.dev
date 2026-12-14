@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@h4hkit/service-ifx": "workspace:*",
-    "@h4hkit/skippy-calendar-access-base": "workspace:*",
     "@h4hkit/skippy-calendar-access-contract": "workspace:*",
+    "@h4hkit/skippy-calendar-access-postgres": "workspace:*",
     "@h4hkit/skippy-database-utility-contract": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

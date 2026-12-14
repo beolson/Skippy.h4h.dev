@@ -1,4 +1,8 @@
-import { CalendarAccess, SyncCounts } from "@h4hkit/skippy-calendar-access-contract";
+import {
+  CalendarAccessProvider,
+  CalendarAccessSchedule,
+  SyncCounts,
+} from "@h4hkit/skippy-calendar-access-contract";
 import {
   IntegrationFailed,
   IntegrationManagerCleanup,
@@ -66,15 +70,16 @@ const emptyOutcome = (status: SyncOutcome["status"]) =>
 
 /**
  * Syncing, in the worker. `sync` is the durable workflow; `sweep` starts the ones that are due.
- * Ingest and digest reach a provider's format, so they choose the CalendarAccess implementation by
- * the account's provider.
+ * Ingest and digest reach a provider's format, so they choose the CalendarAccessProvider
+ * implementation by the account's provider; the schedule is the same for every provider.
  */
 export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSync, {
   workflow: Sync,
   body: (payload) =>
     Effect.gen(function* () {
       const { accountId } = payload;
-      const providers = yield* Strategy.of(CalendarAccess);
+      const providers = yield* Strategy.of(CalendarAccessProvider);
+      const schedule = yield* CalendarAccessSchedule;
       const users = yield* UserAccess;
 
       // 1. Is the account still connected? A failed or removed one ends the sync here.
@@ -112,7 +117,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
           execute: Effect.gen(function* () {
             const account = yield* users.open(accountId);
             if (Option.isNone(account)) return { _tag: "revoked" as const };
-            const result = yield* CalendarAccess.use((access) =>
+            const result = yield* CalendarAccessProvider.use((access) =>
               access.ingest({
                 syncId: syncId(payload),
                 accountId,
@@ -140,7 +145,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
           name: "digest",
           success: Digested,
           error: SyncFailed,
-          execute: CalendarAccess.use((access) => access.digest(ingested.batchId)).pipe(
+          execute: CalendarAccessProvider.use((access) => access.digest(ingested.batchId)).pipe(
             Effect.provide(provider),
             Effect.map(({ upserted, removed, skipped }) => ({ upserted, removed, skipped })),
             Effect.mapError(failed(accountId, "The account's changes could not be applied.")),
@@ -158,9 +163,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
               upserted: digested.upserted,
               removed: digested.removed,
             });
-            yield* CalendarAccess.use((access) => access.recordSync(accountId, at, counts)).pipe(
-              Effect.provide(provider),
-            );
+            yield* schedule.recordSync(accountId, at, counts);
           }).pipe(Effect.mapError(failed(accountId, "The sync could not be recorded."))),
         });
 
@@ -171,9 +174,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
             name: "record-failure",
             execute: Effect.gen(function* () {
               const at = yield* DateTime.now;
-              yield* CalendarAccess.use((access) =>
-                access.recordSyncFailure(accountId, at, failureReason(error)),
-              ).pipe(Effect.provide(provider));
+              yield* schedule.recordSyncFailure(accountId, at, failureReason(error));
             }).pipe(
               // Recording is best effort: the sync's own failure is what the workflow reports.
               Effect.catch((cause) =>
@@ -186,7 +187,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
     }),
   make: (handle) =>
     Effect.gen(function* () {
-      const calendar = yield* CalendarAccess;
+      const calendar = yield* CalendarAccessSchedule;
 
       return {
         sweep: Effect.fn("IntegrationManagerSync.sweep")(function* (tick: DateTime.Utc) {
@@ -211,7 +212,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
 export const IntegrationManagerCleanupLive = Manager.layer(
   IntegrationManagerCleanup,
   Effect.gen(function* () {
-    const calendar = yield* CalendarAccess;
+    const calendar = yield* CalendarAccessSchedule;
     const users = yield* UserAccess;
 
     /** The account's calendar rows refer to it, so they go first. */

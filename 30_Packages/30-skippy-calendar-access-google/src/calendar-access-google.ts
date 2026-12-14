@@ -1,6 +1,9 @@
 import { ResourceAccess } from "@h4hkit/service-ifx";
-import { CalendarAccessBase } from "@h4hkit/skippy-calendar-access-base";
-import { CalendarAccess, CalendarAccessError } from "@h4hkit/skippy-calendar-access-contract";
+import { CalendarAccessProviderBase } from "@h4hkit/skippy-calendar-access-postgres";
+import {
+  CalendarAccessProvider,
+  CalendarAccessError,
+} from "@h4hkit/skippy-calendar-access-contract";
 import { DatabaseUtility } from "@h4hkit/skippy-database-utility-contract";
 import type { EffectPgDatabase } from "drizzle-orm/effect-postgres";
 import { Config, DateTime, Effect, type Layer, Option, Result, Schema } from "effect";
@@ -60,7 +63,7 @@ const notConfigured = Effect.fail(
 );
 
 /** Google Calendar, over its REST API. */
-class GoogleCalendar extends CalendarAccessBase {
+class GoogleCalendar extends CalendarAccessProviderBase {
   protected readonly provider = "google" as const;
   private readonly api: GoogleApi | undefined;
 
@@ -74,13 +77,13 @@ class GoogleCalendar extends CalendarAccessBase {
     this.api = credentials === undefined ? undefined : new GoogleApi(http, credentials, options);
   }
 
-  protected listCalendars(login: CalendarAccessBase.Login) {
+  protected listCalendars(login: CalendarAccessProviderBase.Login) {
     const api = this.api;
     if (api === undefined) return notConfigured;
     return Effect.gen(function* () {
       const token = yield* api.accessToken(login.secret);
       const entries = yield* api.calendarList(token);
-      return entries.map((entry): CalendarAccessBase.ProviderCalendar => ({
+      return entries.map((entry): CalendarAccessProviderBase.ProviderCalendar => ({
         providerCalendarId: entry.id,
         name: entry.summaryOverride ?? entry.summary ?? entry.id,
         ...(entry.backgroundColor === undefined ? {} : { color: entry.backgroundColor }),
@@ -88,7 +91,7 @@ class GoogleCalendar extends CalendarAccessBase {
     }).pipe(Effect.withSpan("GoogleCalendar.listCalendars"));
   }
 
-  protected fetchChanges(request: CalendarAccessBase.FetchRequest) {
+  protected fetchChanges(request: CalendarAccessProviderBase.FetchRequest) {
     const api = this.api;
     if (api === undefined) return notConfigured;
     return Effect.gen(function* () {
@@ -111,7 +114,7 @@ class GoogleCalendar extends CalendarAccessBase {
       return {
         full: isFull,
         cursor: result.nextSyncToken,
-        changes: result.items.map((item): CalendarAccessBase.RawChange => ({
+        changes: result.items.map((item): CalendarAccessProviderBase.RawChange => ({
           providerEventId: item.id,
           change: "upserted",
           payload: item.json,
@@ -120,7 +123,7 @@ class GoogleCalendar extends CalendarAccessBase {
     }).pipe(Effect.withSpan("GoogleCalendar.fetchChanges"));
   }
 
-  protected parse(row: CalendarAccessBase.LandingRow): CalendarAccessBase.Parsed {
+  protected parse(row: CalendarAccessProviderBase.LandingRow): CalendarAccessProviderBase.Parsed {
     const decoded = decodeEvent(row.payload);
     if (Result.isFailure(decoded)) return { _tag: "unparseable", reason: String(decoded.failure) };
     const event = decoded.success;
@@ -155,8 +158,8 @@ class GoogleCalendar extends CalendarAccessBase {
 /** For tests: the class itself, which the package does not export. */
 export const GoogleCalendarForTest = GoogleCalendar;
 
-export const CalendarAccessGoogle = ResourceAccess.layer(
-  CalendarAccess,
+export const CalendarAccessProviderGoogle = ResourceAccess.layer(
+  CalendarAccessProvider,
   Effect.gen(function* () {
     const { drizzle: db } = yield* DatabaseUtility;
     const clientId = yield* Config.option(Config.String("GOOGLE_CLIENT_ID"));

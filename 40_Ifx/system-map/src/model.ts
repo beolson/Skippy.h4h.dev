@@ -100,9 +100,9 @@ export interface Service extends Location {
    */
   readonly name: string;
   /**
-   * Managers only: the module the service belongs to, such as `account-manager`. A manager is a
-   * module of services, one for each family of use cases; a module with one service has the
-   * service's own name.
+   * Managers and ResourceAccess: the module the service belongs to, such as `account-manager` or
+   * `calendar-access`. A module groups services; a module with one service has the service's own
+   * name.
    */
   readonly module?: string;
   /** The contract's class, such as `WelcomeManager`. */

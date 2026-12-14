@@ -1,4 +1,4 @@
-import type { CalendarAccessBase } from "@h4hkit/skippy-calendar-access-base";
+import type { CalendarAccessProviderBase } from "@h4hkit/skippy-calendar-access-postgres";
 import { DateTime, Effect, Layer, Redacted } from "effect";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 import { describe, expect, test } from "vite-plus/test";
@@ -56,9 +56,9 @@ const isToken = (r: Seen) => r.url.href.startsWith("https://oauth2.googleapis.co
 
 /** Exposes the protected hooks. */
 class Harness extends GoogleCalendarForTest {
-  list = (login: CalendarAccessBase.Login) => this.listCalendars(login);
-  fetch = (request: CalendarAccessBase.FetchRequest) => this.fetchChanges(request);
-  read = (row: CalendarAccessBase.LandingRow) => this.parse(row);
+  list = (login: CalendarAccessProviderBase.Login) => this.listCalendars(login);
+  fetch = (request: CalendarAccessProviderBase.FetchRequest) => this.fetchChanges(request);
+  read = (row: CalendarAccessProviderBase.LandingRow) => this.parse(row);
 }
 
 const credentials = {

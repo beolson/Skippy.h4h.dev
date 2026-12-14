@@ -9,7 +9,7 @@ export const exportsRule = "service-package-exports";
 /** Each ResourceAccess keeps its tables in one schema of its own. */
 export const schemaRule = "resource-access-schema";
 
-/** A contract package declares one service, or the services of one manager module. */
+/** A contract package declares one service, or the services of one module. */
 export const moduleRule = "service-module";
 
 /** A table's own key is an auto-numbered integer. */
@@ -227,7 +227,7 @@ export const servicePackageOf = (
 /** A ResourceAccess, as the schema rule needs it. */
 export interface SchemaOwner {
   readonly className: string;
-  /** The service name, such as `calendar-access`. */
+  /** The service's module, or its name when it has none, such as `calendar-access`. */
   readonly name: string;
 }
 
@@ -271,10 +271,10 @@ export const checkTableSchemas = (
 };
 
 /**
- * A contract package declares one service, except a manager module's: a manager is a module of
- * services, one for each family of use cases, declared together in the module's contract package.
- * A module of several services names each one (`account-manager/members`), and a package holds
- * the services of one module only.
+ * A contract package declares one service, except a module's: a manager, or a ResourceAccess, may
+ * be a module of services, declared together in the module's contract package. A module of several
+ * services names each one (`account-manager/members`), and a package holds the services of one
+ * module only.
  */
 export const checkServiceModules = (
   services: ReadonlyArray<Omit<M.Service, "implementations">>,
@@ -288,10 +288,10 @@ export const checkServiceModules = (
     if (declared.length < 2) continue;
     const report = (message: string, at: M.Location) =>
       diagnostics.push({ level: "error", rule: moduleRule, message, file: at.file, line: at.line });
-    const others = declared.filter((service) => service.kind !== "manager");
+    const others = declared.filter((service) => service.module === undefined);
     for (const service of others) {
       report(
-        `${packageName} declares ${declared.map((each) => each.className).join(", ")}: a contract package declares one service, unless they are the services of one manager module`,
+        `${packageName} declares ${declared.map((each) => each.className).join(", ")}: a contract package declares one service, unless they are the services of one module`,
         service,
       );
     }
@@ -299,7 +299,7 @@ export const checkServiceModules = (
     const modules = [...new Set(declared.map((service) => service.module))];
     if (modules.length > 1) {
       report(
-        `${packageName} declares services of the modules ${modules.join(", ")}: a contract package holds one manager module`,
+        `${packageName} declares services of the modules ${modules.join(", ")}: a contract package holds one module`,
         declared[0]!,
       );
       continue;

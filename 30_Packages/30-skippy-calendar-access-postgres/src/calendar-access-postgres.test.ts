@@ -1,6 +1,8 @@
 /** Needs `DB_URI` (for example from a running `just dev`); skipped without it. */
 import { fileURLToPath } from "node:url";
 import {
+  CalendarAccessEvents,
+  CalendarAccessSchedule,
   EventReadOnly,
   LocalRecord,
   QueryRecord,
@@ -12,9 +14,13 @@ import { DatabaseUtility } from "@h4hkit/skippy-database-utility-contract";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/effect-postgres/migrator";
-import { DateTime, Effect, Option, Redacted } from "effect";
+import { DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { expect, test } from "vite-plus/test";
-import { CalendarAccessBase } from "./calendar-access-base";
+import {
+  CalendarAccessEventsPostgres,
+  CalendarAccessProviderBase,
+  CalendarAccessSchedulePostgres,
+} from "./index";
 
 interface FakeEvent {
   readonly title: string;
@@ -24,17 +30,17 @@ interface FakeEvent {
 }
 
 /** A provider whose calendars and changes the test scripts. */
-class FakeCalendar extends CalendarAccessBase {
+class FakeCalendar extends CalendarAccessProviderBase {
   protected readonly provider = "apple" as const;
-  calendarsAtProvider: Array<CalendarAccessBase.ProviderCalendar> = [];
+  calendarsAtProvider: Array<CalendarAccessProviderBase.ProviderCalendar> = [];
   /** What the next fetch of each calendar returns. */
-  next = new Map<string, CalendarAccessBase.FetchResult>();
-  requests: Array<CalendarAccessBase.FetchRequest> = [];
+  next = new Map<string, CalendarAccessProviderBase.FetchResult>();
+  requests: Array<CalendarAccessProviderBase.FetchRequest> = [];
 
   protected listCalendars() {
     return Effect.succeed(this.calendarsAtProvider);
   }
-  protected fetchChanges(request: CalendarAccessBase.FetchRequest) {
+  protected fetchChanges(request: CalendarAccessProviderBase.FetchRequest) {
     this.requests.push(request);
     return Effect.succeed(
       this.next.get(request.providerCalendarId) ?? {
@@ -44,7 +50,7 @@ class FakeCalendar extends CalendarAccessBase {
       },
     );
   }
-  protected parse(row: CalendarAccessBase.LandingRow): CalendarAccessBase.Parsed {
+  protected parse(row: CalendarAccessProviderBase.LandingRow): CalendarAccessProviderBase.Parsed {
     try {
       const event = JSON.parse(row.payload) as FakeEvent;
       if (event.status === "cancelled") return { _tag: "cancelled" };
@@ -86,8 +92,11 @@ test.skipIf(process.env["DB_URI"] === undefined)(
       Effect.gen(function* () {
         const { drizzle: db } = yield* DatabaseUtility;
         yield* migrate(db, { migrationsFolder: userMigrations, migrationsSchema: "user" });
+        // The provider's side is the fake's; the schedule and the events are the module's own.
         const access = new FakeCalendar(db);
-        yield* access.migrate();
+        const schedule = yield* CalendarAccessSchedule;
+        const events = yield* CalendarAccessEvents;
+        yield* schedule.migrate();
 
         // UserAccess's rows, written directly: this package doesn't import its tables.
         const id = (result: { readonly rows: ReadonlyArray<Record<string, unknown>> }) => ({
@@ -124,7 +133,7 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         const home = found.find((c) => c.name === "Home")!;
 
         // Configure: due now, claimed once.
-        yield* access.configure(
+        yield* schedule.configure(
           ann.id,
           account.id,
           new SetupRecord({
@@ -135,30 +144,30 @@ test.skipIf(process.env["DB_URI"] === undefined)(
           }),
         );
         const now = yield* DateTime.now;
-        const claimed = yield* access.claimDue(DateTime.add(now, { seconds: 1 }), 100);
+        const claimed = yield* schedule.claimDue(DateTime.add(now, { seconds: 1 }), 100);
         expect(claimed.map((due) => due.accountId)).toContain(account.id);
-        const again = yield* access.claimDue(DateTime.add(now, { seconds: 1 }), 100);
+        const again = yield* schedule.claimDue(DateTime.add(now, { seconds: 1 }), 100);
         expect(again.map((due) => due.accountId)).not.toContain(account.id);
 
         // A failed sync shows until the next one finishes; the last finished sync's counts stay.
-        const schedule = () =>
-          access.calendars([account.id]).pipe(Effect.map((records) => records[0]?.schedule));
-        yield* access.recordSync(
+        const lastSync = () =>
+          schedule.calendars([account.id]).pipe(Effect.map((records) => records[0]?.schedule));
+        yield* schedule.recordSync(
           account.id,
           now,
           new SyncCounts({ landed: 5, upserted: 2, removed: 1 }),
         );
-        yield* access.recordSyncFailure(account.id, now, "iCloud didn't answer.");
-        expect(yield* schedule()).toMatchObject({
+        yield* schedule.recordSyncFailure(account.id, now, "iCloud didn't answer.");
+        expect(yield* lastSync()).toMatchObject({
           lastSync: { landed: 5, upserted: 2, removed: 1 },
           lastFailure: "iCloud didn't answer.",
         });
-        yield* access.recordSync(
+        yield* schedule.recordSync(
           account.id,
           now,
           new SyncCounts({ landed: 6, upserted: 0, removed: 0 }),
         );
-        const recovered = yield* schedule();
+        const recovered = yield* lastSync();
         expect(recovered?.lastSync).toMatchObject({ landed: 6, upserted: 0, removed: 0 });
         expect(recovered?.lastFailedAt).toBeUndefined();
         expect(recovered?.lastFailure).toBeUndefined();
@@ -193,19 +202,19 @@ test.skipIf(process.env["DB_URI"] === undefined)(
           to: DateTime.add(now, { days: 30 }),
         });
         const mine = { range, memberIds: [ann.id] };
-        const synced = yield* access.events(new QueryRecord({ ...mine, providers: ["apple"] }));
+        const synced = yield* events.list(new QueryRecord({ ...mine, providers: ["apple"] }));
         expect(synced.map((e) => e.title)).toEqual(["Dentist", "Swim", "Swim"]);
         expect(synced.every((e) => e.ownerId === ann.id && e.provider === "apple")).toBe(true);
         const dentist = synced[0]!;
 
         // Assigning Ben survives the next sync.
-        const assigned = yield* access.assignEvent(ben.id, dentist.id, [ben.id]);
+        const assigned = yield* events.assign(ben.id, dentist.id, [ben.id]);
         expect(Option.getOrThrow(assigned).members).toEqual(
           [ann.id, ben.id].toSorted((a, b) => a - b),
         );
         // Synced events are read-only.
         const refused = yield* Effect.flip(
-          access.updateEvent(
+          events.update(
             ben.id,
             dentist.id,
             new LocalRecord({ title: "x", start: now, end: now, allDay: false, members: [] }),
@@ -237,17 +246,17 @@ test.skipIf(process.env["DB_URI"] === undefined)(
           skipped: 0,
         });
 
-        const [moved] = yield* access.events(new QueryRecord({ ids: [dentist.id], history: true }));
+        const [moved] = yield* events.list(new QueryRecord({ ids: [dentist.id], history: true }));
         expect(moved?.title).toBe("Dentist (moved)");
         expect(moved?.members).toContain(ben.id);
         expect(moved?.history?.map((h) => h.version)).toEqual([1, 2, 3]);
         expect(moved?.history?.[2]?.changes.map((c) => c.field)).toEqual(["title", "start", "end"]);
         expect(moved?.history?.[2]?.updatedBy).toBeUndefined();
-        const after = yield* access.events(new QueryRecord({ ...mine, providers: ["apple"] }));
+        const after = yield* events.list(new QueryRecord({ ...mine, providers: ["apple"] }));
         expect(after.map((e) => e.title)).toEqual(["Dentist (moved)", "Swim"]);
 
         // A local event: created, edited, deleted and restored, each a version.
-        const created = yield* access.createEvent(
+        const created = yield* events.create(
           ben.id,
           new LocalRecord({
             title: "Pizza",
@@ -263,7 +272,7 @@ test.skipIf(process.env["DB_URI"] === undefined)(
           ownerId: ben.id,
           members: [ann.id],
         });
-        yield* access.updateEvent(
+        yield* events.update(
           ann.id,
           created.id,
           new LocalRecord({
@@ -274,16 +283,16 @@ test.skipIf(process.env["DB_URI"] === undefined)(
             members: [ann.id, ben.id],
           }),
         );
-        expect(yield* access.deleteEvent(ann.id, created.id)).toBe(true);
-        expect(yield* access.events(new QueryRecord({ ids: [created.id] }))).toEqual([]);
-        const restored = yield* access.restoreEvent(ben.id, created.id);
+        expect(yield* events.delete(ann.id, created.id)).toBe(true);
+        expect(yield* events.list(new QueryRecord({ ids: [created.id] }))).toEqual([]);
+        const restored = yield* events.restore(ben.id, created.id);
         expect(Option.getOrThrow(restored)).toMatchObject({
           title: "Pizza night",
           deleted: false,
           version: 4,
         });
         expect(
-          yield* access.updateEvent(
+          yield* events.update(
             ann.id,
             999_999_999,
             new LocalRecord({ title: "x", start: now, end: now, allDay: false, members: [] }),
@@ -291,7 +300,7 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         ).toEqual(Option.none());
 
         // Deselecting the calendar removes its events; removing the account removes everything.
-        yield* access.configure(
+        yield* schedule.configure(
           ann.id,
           account.id,
           new SetupRecord({
@@ -301,18 +310,18 @@ test.skipIf(process.env["DB_URI"] === undefined)(
             lookAheadDays: 60,
           }),
         );
-        expect((yield* access.events(new QueryRecord(mine))).map((e) => e.title)).toEqual([
+        expect((yield* events.list(new QueryRecord(mine))).map((e) => e.title)).toEqual([
           "Pizza night",
         ]);
-        yield* access.removeAccount(account.id);
-        expect(yield* access.calendars([account.id])).toMatchObject([
+        yield* schedule.removeAccount(account.id);
+        expect(yield* schedule.calendars([account.id])).toMatchObject([
           { accountId: account.id, calendars: [] },
         ]);
         yield* db.execute(sql`delete from "user".accounts where id = ${account.id}`);
 
         // A removed member: their tag leaves shared events; an event of theirs alone is deleted,
         // and can be brought back from its history. A second run changes nothing.
-        const solo = yield* access.createEvent(
+        const solo = yield* events.create(
           ann.id,
           new LocalRecord({
             title: "Ben's swim",
@@ -322,16 +331,22 @@ test.skipIf(process.env["DB_URI"] === undefined)(
             members: [ben.id],
           }),
         );
-        yield* access.removeMember(ben.id);
-        yield* access.removeMember(ben.id);
-        const [shared] = yield* access.events(new QueryRecord({ ids: [created.id] }));
+        yield* schedule.removeMember(ben.id);
+        yield* schedule.removeMember(ben.id);
+        const [shared] = yield* events.list(new QueryRecord({ ids: [created.id] }));
         expect(shared).toMatchObject({ title: "Pizza night", members: [ann.id], version: 5 });
-        const [gone] = yield* access.events(
+        const [gone] = yield* events.list(
           new QueryRecord({ ids: [solo.id], deleted: true, history: true }),
         );
         expect(gone).toMatchObject({ deleted: true, version: 2, members: [ben.id] });
         expect(gone?.history?.[1]?.updatedBy).toBeUndefined();
-      }).pipe(Effect.provide(DatabaseUtilityPostgres)),
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(CalendarAccessSchedulePostgres, CalendarAccessEventsPostgres).pipe(
+            Layer.provideMerge(DatabaseUtilityPostgres),
+          ),
+        ),
+      ),
     );
   },
   60_000,

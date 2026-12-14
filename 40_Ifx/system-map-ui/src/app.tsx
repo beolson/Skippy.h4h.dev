@@ -151,6 +151,7 @@ const toFlow = (
       const members = membersOf(id);
       const data = {
         title: members[0]?.module?.title ?? id,
+        kind: members[0]?.kind ?? "manager",
         dimmed: id !== selected && members.every((node) => nodeDimmed(node.id)),
         selected: id === selected,
         change: moduleChange(members.map((node) => node.change)),
@@ -1126,15 +1127,18 @@ const Details = ({
   if (module !== undefined) {
     const found = managerModules(map.services).find((each) => each.module === module);
     const services = found?.services ?? [];
+    const kind = services[0]?.kind ?? "manager";
     return (
       <div className="panel">
-        <span className="chip manager">«{stereotype.manager}»</span>
+        <span className={`chip ${kind}`}>«{stereotype[kind]}»</span>
         <h2>
           {moduleTitle(module)}{" "}
           <ChangeBadge change={moduleChange(services.map((each) => change(each.id)))} />
         </h2>
         <p className="muted">
-          A manager module of {services.length} services, one for each family of use cases.
+          {kind === "manager"
+            ? `A manager module of ${services.length} services, one for each family of use cases.`
+            : `A module of ${services.length} services, each over its own part of the module's resources.`}
         </p>
         <h3>Services</h3>
         <ul className="plain">

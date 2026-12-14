@@ -1,6 +1,8 @@
 import {
   AccountCalendarsRecord,
-  CalendarAccess,
+  CalendarAccessEvents,
+  CalendarAccessProvider,
+  CalendarAccessSchedule,
   CalendarRecord,
   CredentialsRevoked,
   EventReadOnly,
@@ -87,9 +89,8 @@ const event = (
   });
 
 /** One stand-in per provider; each records what it was asked, under its name. */
-const calendarStub = (name: string, calls: Array<string>, scheduled: Set<number>) =>
-  ResourceAccess.succeed(CalendarAccess, {
-    migrate: () => Effect.void,
+const providerStub = (name: string, calls: Array<string>) =>
+  ResourceAccess.succeed(CalendarAccessProvider, {
     discover: (request) =>
       Effect.suspend(() => {
         calls.push(`${name} discover ${request.accountId} ${Redacted.value(request.secret)}`);
@@ -97,6 +98,14 @@ const calendarStub = (name: string, calls: Array<string>, scheduled: Set<number>
           ? Effect.fail(new CredentialsRevoked({ message: "no" }))
           : Effect.succeed([]);
       }),
+    ingest: () => Effect.die("unused"),
+    digest: () => Effect.die("unused"),
+  });
+
+/** The schedule, the same for every provider. */
+const scheduleStub = (calls: Array<string>, scheduled: Set<number>) =>
+  ResourceAccess.succeed(CalendarAccessSchedule, {
+    migrate: () => Effect.void,
     calendars: (ids) =>
       Effect.succeed(
         ids.map(
@@ -133,44 +142,41 @@ const calendarStub = (name: string, calls: Array<string>, scheduled: Set<number>
       ),
     configure: (_actor, accountId, setup) =>
       Effect.sync(() => {
-        calls.push(`${name} configure ${accountId} ${setup.calendarIds.join()}`);
+        calls.push(`configure ${accountId} ${setup.calendarIds.join()}`);
         scheduled.add(accountId);
         return new AccountCalendarsRecord({ accountId, calendars: [] });
       }),
     claimDue: () => Effect.succeed([]),
     recordSync: () => Effect.void,
     recordSyncFailure: () => Effect.void,
-    ingest: () => Effect.die("unused"),
-    digest: () => Effect.die("unused"),
     removeAccount: () => Effect.void,
     removeMember: () => Effect.void,
-    events: (query) =>
-      Effect.succeed(
-        (query.ids ?? [])
-          .filter((id) => id < 100)
-          .map((id) => event(id, id === 2 ? "google" : "local", id === 3)),
-      ),
-    createEvent: (actorId, local) => Effect.succeed(event(5, "local", false, local.title, actorId)),
-    updateEvent: (_actor, id) =>
-      id === 2 ? Effect.fail(new EventReadOnly({ id })) : Effect.succeed(Option.none()),
-    deleteEvent: (_actor, id) => Effect.succeed(id === 1),
-    restoreEvent: (_actor, id) => Effect.succeed(Option.some(event(id, "local"))),
-    assignEvent: () => Effect.succeed(Option.none()),
   });
+
+const eventsStub = ResourceAccess.succeed(CalendarAccessEvents, {
+  list: (query) =>
+    Effect.succeed(
+      (query.ids ?? [])
+        .filter((id) => id < 100)
+        .map((id) => event(id, id === 2 ? "google" : "local", id === 3)),
+    ),
+  create: (actorId, local) => Effect.succeed(event(5, "local", false, local.title, actorId)),
+  update: (_actor, id) =>
+    id === 2 ? Effect.fail(new EventReadOnly({ id })) : Effect.succeed(Option.none()),
+  delete: (_actor, id) => Effect.succeed(id === 1),
+  restore: (_actor, id) => Effect.succeed(Option.some(event(id, "local"))),
+  assign: () => Effect.succeed(Option.none()),
+});
 
 const run = async <A, E>(
   effect: Effect.Effect<A, E, Calendars | Events>,
   calls: Array<string> = [],
 ) => {
   const scheduled = new Set<number>([10]);
-  const strategy = Strategy.layer(
-    CalendarAccess,
-    {
-      google: calendarStub("google", calls, scheduled),
-      apple: calendarStub("apple", calls, scheduled),
-    },
-    { default: "google" },
-  );
+  const providers = Strategy.layer(CalendarAccessProvider, {
+    google: providerStub("google", calls),
+    apple: providerStub("apple", calls),
+  });
   return Effect.runPromise(
     Effect.gen(function* () {
       const result = yield* effect;
@@ -183,7 +189,13 @@ const run = async <A, E>(
     }).pipe(
       Effect.provide(
         Layer.mergeAll(CalendarManagerCalendarsLive, CalendarManagerEventsLive).pipe(
-          Layer.provide([usersStub, strategy, Job.client(SyncAccountJob)]),
+          Layer.provide([
+            usersStub,
+            providers,
+            scheduleStub(calls, scheduled),
+            eventsStub,
+            Job.client(SyncAccountJob),
+          ]),
           Layer.provideMerge(Job.queueMemory),
         ),
       ),

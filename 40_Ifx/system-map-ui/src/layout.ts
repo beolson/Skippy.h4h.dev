@@ -89,8 +89,8 @@ const place = (
 };
 
 /**
- * Lays out the diagram. A manager module with several services is placed as one wide box in the
- * managers' row, then opened into a frame with a box for each service inside it.
+ * Lays out the diagram. A module with several services is placed as one wide box in its services'
+ * row, then opened into a frame with a box for each service inside it.
  */
 export const layout = (
   full: Graph,
@@ -109,7 +109,8 @@ export const layout = (
       ...full.nodes.filter((node) => !unitOf.has(node.id)),
       ...[...members.entries()].map(([id, list]): GraphNode => ({
         id,
-        kind: "manager",
+        // A module sits in its services' row: managers', or accesses'.
+        kind: list[0]?.kind ?? "manager",
         title: list[0]?.module?.title ?? id,
       })),
     ],

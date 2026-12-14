@@ -223,7 +223,11 @@ class Analyzer {
       const services = [...keys]
         .map((key) => this.contracts.get(key)?.service)
         .filter((service) => service?.kind === "resource-access")
-        .map((service) => ({ className: service?.className ?? "", name: service?.name ?? "" }));
+        // A module's services share its schema: `calendar-access/events` keeps its tables in `calendar`.
+        .map((service) => ({
+          className: service?.className ?? "",
+          name: service?.module ?? service?.name ?? "",
+        }));
       if (services.length > 0) owners.set(packageName, services);
     }
     return owners;
@@ -1006,7 +1010,19 @@ class Analyzer {
       if (member) visit(member, label);
     } else if (is.isFunctionDeclaration(target) && target.body) {
       visit(target.body, label);
+    } else if (is.isMethodDeclaration(target) && target.body && !this.isOwnMember(node)) {
+      // `this.store.latest(…)`: a method of a same-package object the implementation holds, such
+      // as a store several services share. (`this.x` and `super.x` are `memberStep`'s.)
+      visit(target.body, label);
     }
+  }
+
+  /** `this.x` or `super.x`: a member of the implementation itself. */
+  private isOwnMember(node: Node): boolean {
+    const parent = node.parent;
+    if (!parent || !is.isPropertyAccessExpression(parent) || parent.name !== node) return false;
+    const target = unwrap(parent.expression);
+    return is.isThisExpression(target) || is.isSuperExpression(target);
   }
 
   /** The job, if `initializer` is `yield* SomeJob.Client`. */

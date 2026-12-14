@@ -1,5 +1,5 @@
 import {
-  CalendarAccess,
+  CalendarAccessEvents,
   type EventRecord,
   LocalRecord,
   QueryRecord,
@@ -79,10 +79,10 @@ const notFound = (id: number) => Effect.fail(new EventNotFound({ id }));
 export const CalendarManagerEventsLive = Manager.layer(
   CalendarManagerEvents,
   Effect.gen(function* () {
-    const calendar = yield* CalendarAccess;
+    const calendar = yield* CalendarAccessEvents;
 
     const one = (eventId: number) =>
-      calendar.events(new QueryRecord({ ids: [eventId], deleted: true })).pipe(
+      calendar.list(new QueryRecord({ ids: [eventId], deleted: true })).pipe(
         Effect.orDie,
         Effect.map((records) => records[0]),
       );
@@ -91,7 +91,7 @@ export const CalendarManagerEventsLive = Manager.layer(
       // No query reads the whole calendar: it needs ids or a range.
       if (!query.ids && !query.range) return [];
       const records = yield* calendar
-        .events(
+        .list(
           new QueryRecord({
             ...(query.ids ? { ids: query.ids } : {}),
             ...(query.range
@@ -112,7 +112,7 @@ export const CalendarManagerEventsLive = Manager.layer(
       draft: EventDraft,
     ) {
       yield* check(draft);
-      return toEvent(yield* calendar.createEvent(actorId, toLocal(draft)).pipe(Effect.orDie));
+      return toEvent(yield* calendar.create(actorId, toLocal(draft)).pipe(Effect.orDie));
     });
 
     const update = Effect.fn("CalendarManagerEvents.update")(function* (
@@ -121,7 +121,7 @@ export const CalendarManagerEventsLive = Manager.layer(
       draft: EventDraft,
     ) {
       yield* check(draft);
-      const updated = yield* calendar.updateEvent(actorId, eventId, toLocal(draft)).pipe(
+      const updated = yield* calendar.update(actorId, eventId, toLocal(draft)).pipe(
         Effect.catchTag("EventReadOnly", () => Effect.fail(readOnly())),
         Effect.catchTag("CalendarAccessError", (error) => Effect.die(error)),
       );
@@ -132,7 +132,7 @@ export const CalendarManagerEventsLive = Manager.layer(
       actorId: number,
       eventId: number,
     ) {
-      const deleted = yield* calendar.deleteEvent(actorId, eventId).pipe(
+      const deleted = yield* calendar.delete(actorId, eventId).pipe(
         Effect.catchTag("EventReadOnly", () => Effect.fail(readOnly())),
         Effect.catchTag("CalendarAccessError", (error) => Effect.die(error)),
       );
@@ -147,7 +147,7 @@ export const CalendarManagerEventsLive = Manager.layer(
       const record = yield* one(eventId);
       if (!record) return yield* notFound(eventId);
       if (record.provider !== "local") return yield* readOnly();
-      const restored = yield* calendar.restoreEvent(actorId, eventId).pipe(Effect.orDie);
+      const restored = yield* calendar.restore(actorId, eventId).pipe(Effect.orDie);
       return Option.isSome(restored) ? toEvent(restored.value) : yield* notFound(eventId);
     });
 
@@ -156,7 +156,7 @@ export const CalendarManagerEventsLive = Manager.layer(
       eventId: number,
       memberIds: ReadonlyArray<number>,
     ) {
-      const assigned = yield* calendar.assignEvent(actorId, eventId, memberIds).pipe(Effect.orDie);
+      const assigned = yield* calendar.assign(actorId, eventId, memberIds).pipe(Effect.orDie);
       return Option.isSome(assigned) ? toEvent(assigned.value) : yield* notFound(eventId);
     });
 

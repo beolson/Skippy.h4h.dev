@@ -63,8 +63,8 @@ uat`), a dev-only sign-in takes its place.
   keeps the members (`memberByObjectId`, `members`, `addMember`, `updateMember`, `inviteGuest`,
   `recordSignIn`, `removeMember`) and reaches the Entra directory. Removing events is the
   `remove-member` job, run in the worker by IntegrationManager's `cleanup.removeMember`, which calls
-  `CalendarAccess.removeAccount` and `UserAccess.removeAccount` for each of the member's accounts
-  and then `CalendarAccess.removeMember` for the tags. The job's id is the member's id, and every
+  `CalendarAccessSchedule.removeAccount` and `UserAccess.removeAccount` for each of the member's accounts
+  and then `CalendarAccessSchedule.removeMember` for the tags. The job's id is the member's id, and every
   step is safe to repeat.
 - **Signing in.** `/auth/login` sends the browser to Entra (the OIDC authorization code flow, with
   PKCE, as a confidential client, `prompt=select_account`). What the callback must check (state,

@@ -68,7 +68,8 @@ A ResourceAccess encapsulates **how a resource is reached**: which database or A
 - One contract can have several implementations, one per backend (`MessageAccessMemory`, `MessageAccessPostgres`).
 - A ResourceAccess may call only utilities. It reaches its resource through a utility that wraps the driver (`DatabaseUtility`).
 - A ResourceAccess whose resource has storage exposes `migrate()`, which `StartupManager` calls at startup.
-- A ResourceAccess on Postgres owns **one schema**, named after its prefix (`CalendarAccess` → `calendar`, `UserAccess` → `user`), and every table it owns is in it, including those its base package declares. Implementations of the same contract share its schema; no two contracts share one. Its migration journal lives there too.
+- A ResourceAccess on Postgres owns **one schema**, named after its prefix (`calendar-access` → `calendar`, `UserAccess` → `user`), and every table it owns is in it. Implementations of the same contract share its schema; so do the services of one [module](#a-resourceaccess-module); no two modules share one. Its migration journal lives there too.
+- A ResourceAccess with many verbs over one resource may be a **module** of services, each over one part of it; see [a ResourceAccess module](#a-resourceaccess-module).
 - A ResourceAccess never calls another ResourceAccess, an engine or a manager.
 
 ### Resources
@@ -96,7 +97,7 @@ Jobs run on `JobQueue`, a port `service-ifx` defines but doesn't implement. It i
 
 ## Contracts and packages
 
-Each service is defined by a **contract**, which lives in its own package, separate from its implementations. A manager module's services are the exception: their contracts live together in the module's contract package, and their implementations in its implementation package, one layer each (`AccountManagerMembersLive`, `AccountManagerLinksLive`, `AccountManagerSessionLive`). `system-map check` holds a contract package to one service, or to one manager module's services.
+Each service is defined by a **contract**, which lives in its own package, separate from its implementations. A manager module's services are the exception: their contracts live together in the module's contract package, and their implementations in its implementation package, one layer each (`AccountManagerMembersLive`, `AccountManagerLinksLive`, `AccountManagerSessionLive`). A [ResourceAccess module](#a-resourceaccess-module)'s contracts live together the same way. `system-map check` holds a contract package to one service, or to one module's services.
 
 - An implementation package depends on its own contract and on the contracts of the services it calls, **never on another implementation package**. Only apps choose implementations and assemble them. The one exception is a [base package](#base-classes) of the same contract.
 - Each contract owns its data types and errors. `WelcomeManager` returns `Welcome`; `MessageAccess` returns `MessageRecord`. The manager maps between them, so clients never see a resource's model.
@@ -115,19 +116,35 @@ Each service is defined by a **contract**, which lives in its own package, separ
 | `database-utility-contract` | `database-utility-postgres`                                            |
 | `queue-utility-contract`    | `queue-utility-postgres` (tests run jobs on `Job.queueMemory` instead) |
 
+### A ResourceAccess module
+
+A ResourceAccess with many verbs over one resource may be split, like a manager, into a **module** of services, each over one part of the resource. The calendar is one: `calendar-access` has three services, whose contracts live together in `30-skippy-calendar-access-contract`.
+
+| Service                    | Contract                 | What it covers                                                      | Implementations                                                                                                         |
+| -------------------------- | ------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `calendar-access/provider` | `CalendarAccessProvider` | the provider's side: listing calendars, landing changes, digesting  | one per provider, chosen per account by a [strategy](building-services.md#choosing-an-implementation-per-call-strategy) |
+| `calendar-access/schedule` | `CalendarAccessSchedule` | which calendars sync, when, how it went; removing an account's data | `CalendarAccessSchedulePostgres`                                                                                        |
+| `calendar-access/events`   | `CalendarAccessEvents`   | the shared calendar's events and members' changes to them           | `CalendarAccessEventsPostgres`                                                                                          |
+
+- The split follows what varies: only the provider's side differs by provider, so only it is a strategy. A caller asks for the service it needs, and no caller has to choose a provider to read the schedule.
+- The services share one schema and its migrations; one of them migrates it (`schedule.migrate()`).
+- They share code by **composition**, not by being one class: each holds the module's store (`CalendarStore`, private to the package), which reads and writes the events' versions. An implementation is one class serving one contract.
+- Name a module's services as a manager module's: one word after the module, `calendar-access/events` (class `CalendarAccessEvents`).
+
 ### Base classes
 
-When several implementations of one contract share most of their code, such as a `CalendarAccess` that keeps events in Postgres the same way whether they come from Google or Apple, the shared code goes in a **base class** and each implementation is a subclass that fills in what differs.
+When several implementations of one contract share most of their code, such as a `CalendarAccessProvider` that lands and digests changes in Postgres the same way whether they come from Google or Apple, the shared code goes in a **base class** and each implementation is a subclass that fills in what differs.
 
 ```text
 30_Packages/
-├── 30-skippy-calendar-access-contract/   the contract
-├── 30-skippy-calendar-access-base/       abstract class CalendarAccessBase: storage, the edit log, …
-├── 30-skippy-calendar-access-google/     class GoogleCalendar extends CalendarAccessBase → CalendarAccessGoogle
-└── 30-skippy-calendar-access-apple/      class AppleCalendar extends CalendarAccessBase → CalendarAccessApple
+├── 30-skippy-calendar-access-contract/   the module's contracts
+├── 30-skippy-calendar-access-postgres/   abstract class CalendarAccessProviderBase: landing, digest rules, …
+│                                         and the schedule's and events' implementations
+├── 30-skippy-calendar-access-google/     class GoogleCalendar extends CalendarAccessProviderBase → CalendarAccessProviderGoogle
+└── 30-skippy-calendar-access-apple/      class AppleCalendar extends CalendarAccessProviderBase → CalendarAccessProviderApple
 ```
 
-- The base package is named `<service>-base`. It depends on the contract, and it exports one thing: the base class, declared with `<Kind>.Base(contract)`.
+- The base class lives in a package of the backend it shares, named `<service>-<backend>` (`calendar-access-postgres`), or `<service>-base` when the package holds nothing else. It depends on the contract and declares the class with `<Kind>.Base(contract)`; it may also export implementations of its own.
 - A subclass package depends on its contract and its base package. It exports its implementation as a layer, as any implementation package does; the subclass itself stays inside the package.
 - Each subclass is a separate implementation of the contract. A subclass may not be given a dependency its own kind may not call: the layer that constructs it is checked as any other.
 
@@ -147,7 +164,7 @@ These rules come from a C# method, where names are written in Pascal case. In Ja
 
 ### Service names
 
-1. **A service name has two parts.** One word for the prefix, then the service's type as the suffix: `welcome-manager` (class `WelcomeManager`). `background-welcome-manager` breaks the rule. A manager module's service adds one more word, a noun for its family of use cases, after the module: `account-manager/members` (class `AccountManagerMembers`).
+1. **A service name has two parts.** One word for the prefix, then the service's type as the suffix: `welcome-manager` (class `WelcomeManager`). `background-welcome-manager` breaks the rule. A module's service adds one more word, a noun for its family of use cases or its part of the resource, after the module: `account-manager/members` (class `AccountManagerMembers`), `calendar-access/events` (class `CalendarAccessEvents`). Only managers and ResourceAccess form modules.
 2. **The suffix is always the type:** `manager`, `engine`, `access` (for ResourceAccess) or `utility`.
 3. **The prefix depends on the type:**
    - **Managers:** a noun for the volatility the manager encapsulates in its use cases: `welcome-manager`, `delivery-manager`, `startup-manager`. A module's service: a noun for the family of use cases, `account-manager/members`, `integration-manager/cleanup`.
@@ -188,7 +205,7 @@ export class MessageAccess extends ResourceAccess.Contract<
 >()("@h4hkit/skippy-message-access-contract/message-access") {}
 ```
 
-`Manager.Contract`, `Engine.Contract` and `Utility.Contract` work the same way. A contract is an ordinary Effect service: you can `yield*` it and call `.use`. It also carries its layer, and the last segment of its key must follow the [naming rules](#service-names); for a manager module's service, the last two: `…/account-manager/members`.
+`Manager.Contract`, `Engine.Contract` and `Utility.Contract` work the same way. A contract is an ordinary Effect service: you can `yield*` it and call `.use`. It also carries its layer, and the last segment of its key must follow the [naming rules](#service-names); for a module's service, the last two: `…/account-manager/members`.
 
 Contract methods must return `Effect<A, E, never>`. A method can't require a service, so dependencies are taken when the implementation is built, where they are checked.
 
@@ -272,7 +289,7 @@ A service package exports its service and nothing else. From its entry (`"."`, t
 
 - a **contract package** exports the contract class, and the data and errors in its signatures: interfaces, type aliases, `Schema` classes and values (including `Schema.TaggedError`s) and `Job.make` jobs. It may add `"./testing"` for a conformance suite every implementation runs;
 - an **implementation package** exports its implementations (`WelcomeManagerGreetingsLive`, `MessageAccessPostgres`) and the types they need;
-- a **base package** exports its [base class](#base-classes) (`CalendarAccessBase`).
+- a **base package** exports its [base class](#base-classes) (`CalendarAccessProviderBase`), and any implementations it has (`CalendarAccessSchedulePostgres`).
 
 No helper functions, constants or tables. Logic another package needs is a service of its own (an engine for a business rule, a utility for a technical one), so it shows up in the call chains and obeys the layer rules. Something only tests need stays inside the package. A file a tool reads by path, such as the Drizzle schema `drizzle-kit` loads, may export what the tool needs, as long as the package entry doesn't re-export it.
 
@@ -285,9 +302,9 @@ The compiler (through `40_Ifx/service-ifx`) rejects:
   "layer rule broken": "ResourceAccess may not depend on Engine @h4hkit/skippy-formatting-engine-contract/formatting-engine"
   ```
 - a contract method that requires a service, which would hide a dependency from those checks;
-- a service name that breaks naming rules 1, 2 or 4, with errors such as `"\"greeting-manager\": only engines may use a gerund as the prefix"`, or a manager module's service named by more than one word (`account-manager/linked-accounts`). The gerund check flags any prefix, or module service, ending in "-ing".
+- a service name that breaks naming rules 1, 2 or 4, with errors such as `"\"greeting-manager\": only engines may use a gerund as the prefix"`, or a module's service named by more than one word (`account-manager/linked-accounts`). The gerund check flags any prefix, or module service, ending in "-ing".
 
-`system-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service** (see [what a service package exports](#what-a-service-package-exports)), **a contract package that declares more than one service**, unless they are one manager module's services, and **a table outside its ResourceAccess's schema**: one in `public`, one in another schema, or one in a package that implements no ResourceAccess. A [reference table](persistence.md#tables-and-migrations), declared only so a foreign key can name another access's table, is not the package's own and isn't reported.
+`system-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service** (see [what a service package exports](#what-a-service-package-exports)), **a contract package that declares more than one service**, unless they are one module's services, and **a table outside its ResourceAccess's schema**: one in `public`, one in another schema, or one in a package that implements no ResourceAccess. A [reference table](persistence.md#tables-and-migrations), declared only so a foreign key can name another access's table, is not the package's own and isn't reported.
 
 Code review covers what neither can judge:
 

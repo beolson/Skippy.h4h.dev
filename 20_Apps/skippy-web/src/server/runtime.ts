@@ -4,9 +4,13 @@ import {
   AccountManagerMembersLive,
   AccountManagerSessionLive,
 } from "@h4hkit/skippy-account-manager";
-import { CalendarAccessApple } from "@h4hkit/skippy-calendar-access-apple";
-import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
-import { CalendarAccessGoogle } from "@h4hkit/skippy-calendar-access-google";
+import { CalendarAccessProviderApple } from "@h4hkit/skippy-calendar-access-apple";
+import { CalendarAccessProvider } from "@h4hkit/skippy-calendar-access-contract";
+import { CalendarAccessProviderGoogle } from "@h4hkit/skippy-calendar-access-google";
+import {
+  CalendarAccessEventsPostgres,
+  CalendarAccessSchedulePostgres,
+} from "@h4hkit/skippy-calendar-access-postgres";
 import {
   CalendarManagerCalendarsLive,
   CalendarManagerEventsLive,
@@ -23,11 +27,17 @@ import { UserAccessPostgres } from "@h4hkit/skippy-user-access-postgres";
 import { Client, Job, RuntimeLayer, Strategy } from "@h4hkit/service-ifx";
 import { Effect, Exit, Layer } from "effect";
 
-/** CalendarAccess, chosen per account by its provider; the default for what they all share. */
-const Calendar = Strategy.layer(
-  CalendarAccess,
-  { google: CalendarAccessGoogle, apple: CalendarAccessApple },
-  { default: "google" },
+/**
+ * The calendar module: the provider's side chosen per account by its provider; the schedule and
+ * the events, the same for every provider.
+ */
+const Calendar = Layer.mergeAll(
+  Strategy.layer(CalendarAccessProvider, {
+    google: CalendarAccessProviderGoogle,
+    apple: CalendarAccessProviderApple,
+  }),
+  CalendarAccessSchedulePostgres,
+  CalendarAccessEventsPostgres,
 );
 
 /** The managers this app calls, with the implementations it chooses for each contract they need. */

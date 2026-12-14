@@ -1,10 +1,8 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { CalendarAccessApple } from "@h4hkit/skippy-calendar-access-apple";
-import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
-import { CalendarAccessGoogle } from "@h4hkit/skippy-calendar-access-google";
+import { CalendarAccessSchedulePostgres } from "@h4hkit/skippy-calendar-access-postgres";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
-import { Client, RuntimeLayer, Strategy } from "@h4hkit/service-ifx";
+import { Client, RuntimeLayer } from "@h4hkit/service-ifx";
 import { StartupManagerLive } from "@h4hkit/skippy-startup-manager";
 import { StartupManager } from "@h4hkit/skippy-startup-manager-contract";
 import { UserAccessPostgres } from "@h4hkit/skippy-user-access-postgres";
@@ -22,12 +20,8 @@ const WorkflowStorageMigrations = Layer.mergeAll(
   SqlRunnerStorage.layerMigrations({}),
 );
 
-/** CalendarAccess's tables belong to its base class, so startup migrates through the default. */
-const Calendar = Strategy.layer(
-  CalendarAccess,
-  { google: CalendarAccessGoogle, apple: CalendarAccessApple },
-  { default: "google" },
-);
+/** The calendar module's tables are migrated by its schedule service. */
+const Calendar = CalendarAccessSchedulePostgres;
 
 /**
  * `skippy startup`: runs the system startup tasks. A client of `StartupManager`. All schema
