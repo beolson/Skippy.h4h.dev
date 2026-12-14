@@ -58,7 +58,7 @@ function SignIn() {
       ) : (
         !options.dev && (
           <p className="text-sm text-muted-foreground">
-            Sign-in isn't set up yet. See 10_Docs/sign-in.md.
+            Sign-in isn't set up yet. See 10_Docs/features/sign-in.md.
           </p>
         )
       )}

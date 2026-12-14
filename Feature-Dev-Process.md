@@ -117,8 +117,9 @@ written down during design and never left in the chat.
    are in the right place and stops if not; it never signs in for you. Secrets go straight into
    Aspire secrets, never through a pipe or the terminal. If a step can only be done by hand, it is
    documented in [SystemSetup.md](SystemSetup.md), and Claude tries it before handing it over.
-5. Runs `just ci` and `just uat`. If `just uat` would stop your running `just dev`, Claude asks
-   before running it rather than skipping it.
+5. Runs `just ci` and `just uat`. The two can't run at once: if `just dev` is running, Claude asks
+   you to stop it, runs `just uat`, and tells you when to start `just dev` again. It never skips
+   `just uat` instead.
 6. Hands over with a **requirements checklist**: every requirement in `FunctionalRequirements.md`
    marked **built**, **deferred** (with the decision that deferred it) or **built differently**
    (and how). This answers "is there anything else in this feature?" before you need to ask, and
@@ -208,6 +209,6 @@ What happened while we built the calendar, and what this process does about it.
 | Google failed with a 403 that the log reported as just "HTTP 403".                                                                                                                                       | Errors from external services keep the provider's reason. When a cause was hard to find, the fix includes a better log line.           |
 | The setup steps in the sign-in doc were wrong (`aspire secret set` won't read a pipe), and the first manager email was never set.                                                                        | Setup is a `just` script with `setup` and `teardown` that checks what it depends on and fails loudly; Claude tries manual steps first. |
 | `just uat` sent real Entra invitations to fake addresses.                                                                                                                                                | UAT never calls a real external service, and the code refuses test addresses.                                                          |
-| `just uat` wasn't rerun before a push because it would have stopped your `just dev`.                                                                                                                     | Claude asks before running it, rather than skipping it.                                                                                |
+| `just uat` wasn't rerun before a push because it would have stopped your `just dev`.                                                                                                                     | Claude asks you to stop `just dev` for it, rather than skipping it.                                                                    |
 | Open questions were buried in long reports ("say if you'd rather…").                                                                                                                                     | Every design round ends with a numbered **Open questions** list.                                                                       |
 | The sign-in requirements were given only in chat.                                                                                                                                                        | Claude writes chat requirements to `FunctionalRequirements.md` and asks you to confirm them first.                                     |

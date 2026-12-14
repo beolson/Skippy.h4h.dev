@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets up, or tears down, Skippy's sign-in in the Entra tenant, and the apphost's Aspire secrets
-# for it. See 10_Docs/sign-in.md for what each step is for.
+# for it. See 10_Docs/features/sign-in.md for what each step is for.
 #
 #   just entra setup --manager-email you@example.com   # create or update everything
 #   just entra setup --rotate-secret                   # also replace the client secret
@@ -171,7 +171,7 @@ setup() {
   cat <<EOF
 
 Done. Restart \`just dev\`, open http://localhost:5180 and sign in.
-Still yours to do once: Google federation (10_Docs/sign-in.md, step 3), so Gmail guests can
+Still yours to do once: Google federation (10_Docs/features/sign-in.md, step 3), so Gmail guests can
 sign in with Google instead of an emailed code.
 EOF
 }
