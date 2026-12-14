@@ -6,23 +6,25 @@ comes from the shared household calendar, with the changes we learned from it bu
 ([what we changed and why](#lessons-from-the-calendar-feature)).
 
 ```text
-1. Requirements ─▶ 2. Design ─▶ 3. Refine ─▶ 4. Build ─▶ 5. Review ─▶ 6. Close out
-   you write        Claude asks,   together,     Claude      you test,    as-is doc replaces
-   FunctionalReq.   then drafts    in just map   builds      until you    the requirements;
-                    the design                   to design   sign off     design is deleted
-        ✔ you approve the design ──┘                            ✔ you sign off ──┘
+1. Requirements ─▶ 2. UI design ─▶ 3. Design ─▶ 4. Refine ─▶ 5. Build ─▶ 6. Review ─▶ 7. Close out
+   you decide,      screens and     Claude asks,  together,    Claude      you test,    as-is doc
+   Claude writes    prototypes      then drafts   in just map  builds      until you    replaces the
+   them down        (if it has UI)  the design                 to design   sign off     plan
+        ✔ requirements ready  ✔ UI approved          ✔ design approved          ✔ signed off
 ```
 
 ## Skills
 
-Three project skills (in `.claude/skills/`) run the process. Each starts a fresh session's worth of
-work, so `/clear` between them:
+Five project skills (in `.claude/skills/`) run the process. `/clear` between them: each starts from
+the files, not the chat.
 
-| Skill                         | Phases                               | Start it with                              |
-| ----------------------------- | ------------------------------------ | ------------------------------------------ |
-| `/feature-design <feature>`   | 1–3: requirements, design, refine    | requirements written, or described in chat |
-| `/feature-build <feature>`    | 4–5: build, hand over, review        | the design approved                        |
-| `/feature-closeout <feature>` | 6: as-is doc, delete the plan, merge | the feature signed off                     |
+| Skill                             | Phases                               | Start it with                         |
+| --------------------------------- | ------------------------------------ | ------------------------------------- |
+| `/feature-requirements <feature>` | 1: requirements, by interview        | an idea, or a description in chat     |
+| `/feature-ui-design <feature>`    | 2: screens, prototypes, review       | the requirements ready (if it has UI) |
+| `/feature-design <feature>`       | 3–4: technical design, refine        | the requirements (and UI) approved    |
+| `/feature-build <feature>`        | 5–6: build, hand over, review        | the design approved                   |
+| `/feature-closeout <feature>`     | 7: as-is doc, delete the plan, merge | the feature signed off                |
 
 Claude also picks the right one when you describe the step in your own words.
 
@@ -32,14 +34,18 @@ While a feature is being built, everything about it sits in one folder:
 
 ```text
 10_Docs/designs/<feature>/
-  FunctionalRequirements.md      what it must do (you write it; Claude records decisions in it)
+  FunctionalRequirements.md      what it must do: numbered requirements, and the decisions log
+  UIDesign.md                    the screens, flows, states and words (features with a UI)
   <feature>.design.json          the proposed services, contracts, calls and tables
 ```
+
+A feature with a UI also has clickable prototypes, with made-up data, at `/prototypes/<feature>`
+(`20_Apps/skippy-web/src/prototypes/<feature>/`).
 
 `just map` finds designs in these feature folders (and still in `10_Docs/designs/` itself), and
 `just design 10_Docs/designs/<feature>/<feature>.design.json` checks one.
 
-When the feature is done, that folder goes away and one document replaces it:
+When the feature is done, that folder and the prototypes go away, and one document replaces them:
 
 ```text
 10_Docs/features/<feature>.md   how the feature works today (the as-is doc)
@@ -49,18 +55,39 @@ When the feature is done, that folder goes away and one document replaces it:
 
 ## 1. Requirements
 
-**You:** write `10_Docs/designs/<feature>/FunctionalRequirements.md`: the overview, what is in and
-out of scope, the concepts, the behaviour and the rules. It describes what the feature does, not
-which services do it.
+**You** decide what the feature must do; **Claude** (`/feature-requirements`) interviews you, at most
+two questions at a time, and writes it down as `10_Docs/designs/<feature>/FunctionalRequirements.md`.
+Or you write it yourself and Claude reviews it for gaps.
 
-**If you describe a feature in chat instead** (as we did for sign-in), Claude writes it down as
-`FunctionalRequirements.md` first and asks you to confirm it before designing anything. Otherwise
-the requirements only exist in a conversation that `/clear` will throw away.
+- It covers the overview, what is in and out of scope, the concepts and roles, each flow, the edge
+  cases, and open questions. It describes what the feature does, never which services do it.
+- **Requirements are numbered** `R1`, `R2` …, each one testable. The build's checklist and later
+  changes refer to these numbers, so they never change.
+- A feature described in chat is written down the same way before anything is designed (as the
+  sign-in requirements should have been). Otherwise the requirements live only in a conversation
+  that `/clear` throws away.
 
-**Claude:** creates the branch `feature/<feature>` from an up-to-date `main`. Design and build go on
-this one branch and ship as one PR, so the branch is named for the feature, not for the design.
+**Claude** creates the branch `feature/<feature>` from an up-to-date `main`. Every phase goes on this
+one branch and ships as one PR, so the branch is named for the feature.
 
-## 2. Design
+## 2. UI design
+
+For a feature with screens (`/feature-ui-design`). It comes before the technical design, because what
+the screens show decides what the services must answer.
+
+**Claude:**
+
+1. Asks which surfaces (the wall screen, a phone, or both), where the feature lives in the app, and
+   whether to offer alternative layouts.
+2. Writes `UIDesign.md`: each screen with the requirements it covers, the flows, every screen's
+   empty, loading, failed and refused states, the words on it, and what it needs from the system.
+3. Builds clickable prototypes with made-up data at `/prototypes/<feature>`, using the shared
+   components, and checks them in screenshots at both sizes.
+
+**You** click through them in `just dev` and give feedback until you approve the UI in so many
+words. The alternatives not chosen are dropped.
+
+## 3. Design
 
 Start with a prompt like:
 
@@ -69,8 +96,9 @@ Start with a prompt like:
 
 **Claude:**
 
-1. **Reads** the requirements, the [service taxonomy](10_Docs/system-taxonomy.md), the
-   [design checklist](#design-checklist) below and the current map.
+1. **Reads** the requirements, the UI design's "what each screen needs" (if there is one), the
+   [service taxonomy](10_Docs/system-taxonomy.md), the [design checklist](#design-checklist) below
+   and the current map. The contracts must answer what the screens need.
 2. **Asks** the technical questions that change the design, at most two per round, each with a
    recommended option. Typical ones: what is in v1 and what waits, where the identity comes from,
    how scheduled work runs, what external accounts or credentials are needed.
@@ -86,7 +114,7 @@ Start with a prompt like:
      (you can start on these while the design is reviewed);
    - **Open questions:** numbered, so you can answer "1: yes, 2: no".
 
-## 3. Refine
+## 4. Refine
 
 **You:** open `just map`, pick the design under **Compare with**, and give feedback. The page
 reloads within 2 seconds of each edit.
@@ -108,13 +136,14 @@ so the PR stays readable. If the fix is big, Claude says so and offers a separat
 **You approve the design** in so many words ("the design is approved"). Claude then commits the
 requirements, decisions and design together.
 
-## 4. Build
+## 5. Build
 
 Start a fresh session (`/clear`) with a prompt like:
 
 > Implement 10_Docs/designs/<feature>/ as specified in its requirements and design.
 
-The requirements, the decisions and the design are the whole handoff, which is why decisions are
+The requirements, the decisions, the UI design with its prototypes, and the design are the whole
+handoff, which is why decisions are
 written down during design and never left in the chat.
 
 **Claude:**
@@ -138,7 +167,7 @@ written down during design and never left in the chat.
    (and how). This answers "is there anything else in this feature?" before you need to ask, and
    it becomes the outline of the as-is doc.
 
-## 5. Review
+## 6. Review
 
 **You:** run `just dev`, use the feature, and report what you see.
 
@@ -155,17 +184,18 @@ Changes of scope found here ("I'll want bulk changes for testing") go into `## D
 
 **You sign off** in so many words ("the feature is done").
 
-## 6. Close out
+## 7. Close out
 
 On the same branch, before merging, Claude:
 
 1. **Writes the as-is doc** `10_Docs/features/<feature>.md`, from the code as built: what the feature
    does, how it works (services, jobs, tables by schema, the main flows), its configuration and
-   setup (linking to SystemSetup.md), what is deliberately not supported, and the known gaps. It
+   setup (linking to SystemSetup.md), what is deliberately not supported, and the known gaps. For a feature with a UI, it describes the
+   screens as built. It
    describes the system as it is, never as it was planned, and keeps the decisions that still
    explain why it works the way it does.
-2. **Deletes** `10_Docs/designs/<feature>/`: the requirements and the design. The git history keeps
-   them, and the PR links to them.
+2. **Deletes** `10_Docs/designs/<feature>/` (the requirements, UI design and design) and the
+   feature's prototypes. The git history keeps them, and the PR links to them.
 3. **Updates** the docs that point at them (building-services.md, system-taxonomy.md, overview.md,
    SystemSetup.md).
 4. Runs `just ci` and `just uat`, pushes, and updates the PR description: what the feature does,

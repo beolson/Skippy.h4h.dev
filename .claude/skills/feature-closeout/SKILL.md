@@ -5,7 +5,7 @@ description: Close out a finished Skippy feature after the user signs off. Write
 
 # Feature close-out: as-is doc → delete the plan → merge
 
-You run phase 6 of [Feature-Dev-Process.md](../../../Feature-Dev-Process.md). Work on the feature's
+You run phase 7 of [Feature-Dev-Process.md](../../../Feature-Dev-Process.md). Work on the feature's
 branch, `feature/<feature>`, before it is merged, so `main` never holds a stale design. Only start
 once the user has signed off on the feature in so many words.
 
@@ -16,7 +16,7 @@ requirements and design only as a checklist of what to look for: where the code 
 wins. Use these sections (see `10_Docs/features/calendar.md` for an example):
 
 1. `# <Feature>` and a 2–3 sentence summary.
-2. `## What <users> can do`: the behaviour users see, by page or flow.
+2. `## What <users> can do`: the behaviour users see, by page or flow, as built.
 3. `## How it works`: the services (kind, package, what each does, its operations), the jobs and
    workflows (trigger and steps), the main flows.
 4. `## Data`: the tables by schema, one line each.
@@ -32,8 +32,10 @@ you keep it.
 
 ## 2. Delete the plan
 
-1. `git rm -r 10_Docs/designs/<feature>/`: the requirements and the design. Git history and the PR
-   keep them.
+1. `git rm -r 10_Docs/designs/<feature>/`: the requirements, the UI design and the design. Also
+   delete the feature's prototypes, `20_Apps/skippy-web/src/prototypes/<feature>/` and
+   `src/routes/prototypes/<feature>/`, now that the real screens exist. Git history and the PR keep
+   them.
 2. Search for links to them, and to any older doc the new one replaces:
    `grep -rn "<feature>" --include=*.md --include=*.ts --include=*.tsx --include=*.mts --include=*.sh .`
    Point them at `10_Docs/features/<feature>.md`, including messages in code and scripts. Typical

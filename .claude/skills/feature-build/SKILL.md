@@ -5,9 +5,10 @@ description: Build an approved Skippy feature from 10_Docs/designs/<feature>/ (i
 
 # Feature build: implement → hand over → review until sign-off
 
-You run phases 4–5 of [Feature-Dev-Process.md](../../../Feature-Dev-Process.md). Read it first. The
+You run phases 5–6 of [Feature-Dev-Process.md](../../../Feature-Dev-Process.md). Read it first. The
 feature's folder, `10_Docs/designs/<feature>/`, is the whole handoff: the requirements, their
-`## Decisions` section and the design. If the folder isn't named, ask which feature.
+`## Decisions` section, `UIDesign.md` with its prototypes (for a feature with screens), and the
+design. If the folder isn't named, ask which feature.
 
 ## 1. Prepare
 
@@ -34,6 +35,10 @@ feature's folder, `10_Docs/designs/<feature>/`, is the whole handoff: the requir
   and never signs in for them. Secrets go straight into Aspire secrets, never through a pipe or the
   terminal. Steps that can only be done by hand go in [SystemSetup.md](../../../SystemSetup.md); try
   them yourself first where you can.
+- **Screens:** build the real pages from the approved prototypes and `UIDesign.md`, with the same
+  layout, words and states (empty, loading, failed, refused), on real data through server
+  functions. Reuse the prototypes' markup; don't import from `src/prototypes`. Add `just uat`
+  tests for the main flows.
 - Commit in coherent steps. Map or framework fixes go in commits of their own.
 
 ## 3. Verify
@@ -47,7 +52,8 @@ instead.
 Report:
 
 - **Results:** `just ci`, `just uat` and `just design`.
-- **Requirements checklist:** every requirement in `FunctionalRequirements.md`, marked **built**,
+- **Requirements checklist:** every requirement in `FunctionalRequirements.md`, by its number,
+  marked **built**,
   **deferred** (naming the decision that deferred it) or **built differently** (and how).
 - **What to set up:** anything left for the user, with links to SystemSetup.md or the script.
 - **How to try it:** the pages to open and what to do on them.

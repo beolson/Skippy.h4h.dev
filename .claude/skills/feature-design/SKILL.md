@@ -3,9 +3,9 @@ name: feature-design
 description: Start a new Skippy feature, from its functional requirements to an approved design (*.design.json) reviewed in `just map`. Use when the user hands over requirements, describes a new feature, or asks for a design or proposed services, contracts or tables. Does not implement anything.
 ---
 
-# Feature design: requirements → questions → design → refine → approval
+# Feature design: questions → technical design → refine → approval
 
-You run phases 1–3 of [Feature-Dev-Process.md](../../../Feature-Dev-Process.md). Read it first, and
+You run phases 3–4 of [Feature-Dev-Process.md](../../../Feature-Dev-Process.md). Read it first, and
 its **Design checklist** in full. The user owns the requirements and every sign-off; you do the
 analysis and the design. **Write no implementation code in this skill.**
 
@@ -16,12 +16,13 @@ analysis and the design. **Write no implementation code in this skill.**
    as one PR.
 3. The feature's folder is `10_Docs/designs/<feature>/`.
 
-## 2. Requirements
+## 2. Requirements and UI
 
-- **If `10_Docs/designs/<feature>/FunctionalRequirements.md` exists**, read it.
-- **If the user described the feature in chat**, write what they said into that file first: overview,
-  in and out of scope, concepts, behaviour, rules. Describe what the feature does, not which
-  services do it. Ask them to confirm it before you go on.
+- Read `10_Docs/designs/<feature>/FunctionalRequirements.md`. If it doesn't exist, or the feature
+  was only described in chat, run `/feature-requirements` first.
+- If the feature has screens, read `UIDesign.md` and the prototypes at `/prototypes/<feature>`. Its
+  "what each screen needs" is what the contracts must answer. If the feature has screens but no UI
+  design yet, offer `/feature-ui-design` first.
 
 ## 3. Questions
 
