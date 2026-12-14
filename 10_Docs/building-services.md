@@ -2,7 +2,7 @@
 
 How to add a service, from an empty folder to a running app. [system-taxonomy.md](system-taxonomy.md) says _what_ goes where and why; this page says _how_ to build it. Read the taxonomy first.
 
-The examples use the **welcome sample**: `WelcomeManager` welcomes someone now or later, `FormattingEngine` and `PunctuationEngine` build the text, `MessageAccess` stores it and `DeliveryManager` delivers it later in a durable workflow. They are examples, not services in this repo. The sample's code is kept, analyzed but never run, in [`40_Ifx/system-map/test/__fixtures__/sample`](../40_Ifx/system-map/test/__fixtures__/sample), where you can read whole files.
+The examples use the **welcome sample**: `WelcomeManager` welcomes someone now or later (in the sample's code, a module of two services, `greetings` and `history`; the examples below show it as one), `FormattingEngine` and `PunctuationEngine` build the text, `MessageAccess` stores it and `DeliveryManager` delivers it later in a durable workflow. They are examples, not services in this repo. The sample's code is kept, analyzed but never run, in [`40_Ifx/system-map/test/__fixtures__/sample`](../40_Ifx/system-map/test/__fixtures__/sample), where you can read whole files.
 
 ## The order of work
 
@@ -20,9 +20,9 @@ The infrastructure every system needs, and the shared household calendar ([featu
 | Package                                       | What it is                                                                         |
 | --------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `10-skippy-startup-manager-contract`, `…`     | `StartupManager`: the startup steps, run by `skippy startup` before the apps start |
-| `10-skippy-account-manager-contract`, `…`     | `AccountManager`: members, and the Google and iCloud accounts they link            |
-| `10-skippy-calendar-manager-contract`, `…`    | `CalendarManager`: which calendars sync, and the shared calendar's events          |
-| `10-skippy-integration-manager-contract`, `…` | `IntegrationManager`: the durable `sync` workflow, the sweep, account removal      |
+| `10-skippy-account-manager-contract`, `…`     | `AccountManager`: `members`, the accounts they `links`, and sign-in (`session`)    |
+| `10-skippy-calendar-manager-contract`, `…`    | `CalendarManager`: which `calendars` sync, and the shared calendar's `events`      |
+| `10-skippy-integration-manager-contract`, `…` | `IntegrationManager`: `sync` (the durable workflow, the sweep) and `cleanup`       |
 | `30-skippy-user-access-contract`, `-postgres` | `UserAccess`: members and accounts in `user.*`; credentials encrypted; OAuth       |
 | `30-skippy-calendar-access-contract`          | `CalendarAccess`: calendars, schedules, events and the sync's landing tables       |
 | `30-skippy-calendar-access-base`              | `CalendarAccessBase`: everything but the provider: `calendar.*`, the sync rules    |
@@ -32,7 +32,7 @@ The infrastructure every system needs, and the shared household calendar ([featu
 | `40-skippy-queue-utility-contract`            | `QueueUtility`: durable queues, which jobs run on                                  |
 | `40-skippy-queue-utility-postgres`            | `QueueUtilityPostgres`: the queues in Postgres                                     |
 
-`skippy-web` calls `AccountManager` and `CalendarManager` from its server functions (`src/server/functions.ts`), `skippy-worker` runs IntegrationManager's jobs, workflow and sweep (`src/worker.ts`), and `skippy-cli` runs `StartupManager`. [SystemSetup.md](../SystemSetup.md) lists the secrets they need.
+`skippy-web` calls `AccountManager`'s and `CalendarManager`'s services from its server functions (`src/server/functions.ts`), `skippy-worker` runs IntegrationManager's jobs, workflow and sweep (`src/worker.ts`), and `skippy-cli` runs `StartupManager`. [SystemSetup.md](../SystemSetup.md) lists the secrets they need.
 
 ## A new package
 
@@ -153,11 +153,48 @@ export class WelcomeManager extends Manager.Contract<
 ```
 
 - The key is `<package>/<service-name>`, and the service name follows [the naming rules](system-taxonomy.md#service-names). The compiler rejects most bad names.
+- A manager is a module of services, one per family of use cases (see [a manager module](#a-manager-module)); this one has a single service, so it is named after the module.
 - Use `Engine.Contract`, `ResourceAccess.Contract` or `Utility.Contract` for the other kinds.
 - Every operation returns `Effect.Effect<A, E>` and requires nothing.
 - Errors are `Schema.TaggedError`s. Split them by what the caller does about them: an **expected** failure the caller handles (`InvalidName`, with a reason fit to show), and an **unavailable** one wrapping whatever failed below (`WelcomeUnavailable`, with the original as `cause`).
 - Data that crosses the contract is a `Schema`, so it can be validated, encoded for a job and shown in the system map.
 - A ResourceAccess contract speaks in atomic business verbs (`store`, `markDelivered`, `listRecent`), and one with storage has `migrate(): Effect.Effect<void, …Error>`.
+
+### A manager module
+
+When a manager runs more than one family of use cases, give each family its own service, declared together in the module's contract package. Each method is one use case, with its own arguments, result and errors; a method never takes a command union that hides several:
+
+```ts
+/** The household's members. Every change needs an active manager. */
+export class AccountManagerMembers extends Manager.Contract<
+  AccountManagerMembers,
+  {
+    list(): Effect.Effect<ReadonlyArray<Member>>;
+    add(actorId: number, member: NewMember): Effect.Effect<Member, MemberRejected>;
+    invite(actorId: number, memberId: number, email: string): Effect.Effect<Member, MemberRejected>;
+    remove(
+      actorId: number,
+      memberId: number,
+      events: RemovedEvents,
+    ): Effect.Effect<Member, MemberRejected>;
+  }
+>()("@h4hkit/skippy-account-manager-contract/account-manager/members") {}
+
+/** The accounts a member links to Google and Apple. */
+export class AccountManagerLinks extends Manager.Contract<
+  AccountManagerLinks,
+  {
+    begin(memberId: number, provider: Provider): Effect.Effect<LinkStart, LinkRejected>;
+    unlink(memberId: number, accountId: number): Effect.Effect<void, AccountNotFound>;
+  }
+>()("@h4hkit/skippy-account-manager-contract/account-manager/links") {}
+```
+
+- The key ends with the module, then one noun for the family of use cases: `account-manager/members`. The class joins them: `AccountManagerMembers`.
+- The data types and errors belong to the module: its services share them.
+- The implementation package exports one layer per service (`AccountManagerMembersLive`, `AccountManagerLinksLive`), each in its own file. What they share, such as configuration or mapping a record to the contract's type, is a private module in the package (`src/shared.ts`), which the entry doesn't export.
+- The services never call each other. An app provides each one it uses: `Layer.mergeAll(AccountManagerMembersLive, AccountManagerLinksLive)`.
+- A job is handled by one service: the worker's `Job.worker(RemoveMemberJob, …)` calls `IntegrationManagerCleanup.removeMember`.
 
 ## The implementation
 

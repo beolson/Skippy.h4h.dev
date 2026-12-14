@@ -1,1 +1,1 @@
-export { WelcomeManagerLive } from "./welcome-manager-live";
+export { WelcomeManagerGreetingsLive, WelcomeManagerHistoryLive } from "./welcome-manager-live";

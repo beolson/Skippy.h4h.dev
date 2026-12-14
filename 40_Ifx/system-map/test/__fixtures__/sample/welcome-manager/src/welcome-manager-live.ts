@@ -11,7 +11,8 @@ import { Manager } from "@h4hkit/service-ifx";
 import {
   InvalidName,
   type Welcome,
-  WelcomeManager,
+  WelcomeManagerGreetings,
+  WelcomeManagerHistory,
   WelcomeUnavailable,
 } from "@sample/welcome-manager-contract";
 import { Effect } from "effect";
@@ -33,8 +34,8 @@ const toWelcome = (message: MessageRecord): Welcome => ({
  * punctuation), a utility and a ResourceAccess, and reaches `DeliveryManager` only by queueing a
  * job.
  */
-export const WelcomeManagerLive = Manager.layer(
-  WelcomeManager,
+export const WelcomeManagerGreetingsLive = Manager.layer(
+  WelcomeManagerGreetings,
   Effect.gen(function* () {
     const formatting = yield* FormattingEngine;
     const punctuation = yield* PunctuationEngine;
@@ -42,7 +43,7 @@ export const WelcomeManagerLive = Manager.layer(
     const messages = yield* MessageAccess;
     const deliveries = yield* DeliveryJob.Client;
 
-    const greet = Effect.fn("WelcomeManager.greet")(function* (name: string) {
+    const greet = Effect.fn("WelcomeManagerGreetings.greet")(function* (name: string) {
       const greeting = yield* formatting
         .format(name)
         .pipe(
@@ -51,7 +52,7 @@ export const WelcomeManagerLive = Manager.layer(
       return yield* punctuation.punctuate(greeting);
     });
 
-    const create = Effect.fn("WelcomeManager.create")(function* (
+    const create = Effect.fn("WelcomeManagerGreetings.create")(function* (
       name: string,
       status: MessageStatus,
     ) {
@@ -63,17 +64,27 @@ export const WelcomeManagerLive = Manager.layer(
 
     return {
       greet,
-      welcome: Effect.fn("WelcomeManager.welcome")(function* (name: string) {
+      welcome: Effect.fn("WelcomeManagerGreetings.welcome")(function* (name: string) {
         return toWelcome(yield* create(name, "delivered"));
       }),
-      welcomeLater: Effect.fn("WelcomeManager.welcomeLater")(function* (name: string) {
+      welcomeLater: Effect.fn("WelcomeManagerGreetings.welcomeLater")(function* (name: string) {
         const record = yield* create(name, "pending");
         yield* deliveries
           .enqueue({ messageId: record.id }, { id: record.id })
           .pipe(Effect.mapError(unavailable));
         return toWelcome(record);
       }),
-      recent: Effect.fn("WelcomeManager.recent")(function* () {
+    };
+  }),
+);
+
+/** The latest welcomes, mapped from the access contract's records as greetings maps them. */
+export const WelcomeManagerHistoryLive = Manager.layer(
+  WelcomeManagerHistory,
+  Effect.gen(function* () {
+    const messages = yield* MessageAccess;
+    return {
+      recent: Effect.fn("WelcomeManagerHistory.recent")(function* () {
         const recent = yield* messages.listRecent(10).pipe(Effect.mapError(unavailable));
         return recent.map(toWelcome);
       }),

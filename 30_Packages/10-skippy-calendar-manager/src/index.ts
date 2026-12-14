@@ -1,1 +1,2 @@
-export { CalendarManagerLive } from "./calendar-manager-live";
+export { CalendarManagerCalendarsLive } from "./calendars-live";
+export { CalendarManagerEventsLive } from "./events-live";

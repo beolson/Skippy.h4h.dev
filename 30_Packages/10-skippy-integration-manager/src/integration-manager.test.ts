@@ -6,13 +6,17 @@ import {
   DueRecord,
   IngestResult,
 } from "@h4hkit/skippy-calendar-access-contract";
-import { IntegrationManager, SyncRequest } from "@h4hkit/skippy-integration-manager-contract";
+import {
+  IntegrationManagerCleanup as Cleanup,
+  IntegrationManagerSync as Sync,
+  SyncRequest,
+} from "@h4hkit/skippy-integration-manager-contract";
 import { ResourceAccess, Strategy } from "@h4hkit/service-ifx";
 import { AccountRecord, OpenAccount, UserAccess } from "@h4hkit/skippy-user-access-contract";
 import { DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { WorkflowEngine } from "effect/workflow";
 import { describe, expect, test } from "vite-plus/test";
-import { IntegrationManagerLive } from "./integration-manager-live";
+import { IntegrationManagerCleanupLive, IntegrationManagerSyncLive } from "./index";
 
 const dueAt = DateTime.makeUnsafe("2026-12-12T10:00:00Z");
 const account = (id: number, provider: "google" | "apple") =>
@@ -103,7 +107,7 @@ const setup = (
       restoreEvent: () => Effect.die("unused"),
       assignEvent: () => Effect.die("unused"),
     });
-  return IntegrationManagerLive.pipe(
+  return Layer.mergeAll(IntegrationManagerSyncLive, IntegrationManagerCleanupLive).pipe(
     Layer.provide([
       users,
       Strategy.layer(
@@ -117,15 +121,15 @@ const setup = (
 };
 
 const run = <A, E>(
-  effect: Effect.Effect<A, E, IntegrationManager>,
-  layer: Layer.Layer<IntegrationManager>,
+  effect: Effect.Effect<A, E, Sync | Cleanup>,
+  layer: Layer.Layer<Sync | Cleanup>,
 ) => Effect.runPromise(effect.pipe(Effect.provide(layer)));
 
-describe("IntegrationManagerLive", () => {
+describe("integration-manager", () => {
   test("a sync ingests then digests with the account's provider, then records it", async () => {
     const calls: Array<string> = [];
     const outcome = await run(
-      IntegrationManager.use((m) => m.sync(new SyncRequest({ accountId: 11, dueAt }))),
+      Sync.use((m) => m.sync(new SyncRequest({ accountId: 11, dueAt }))),
       setup(calls),
     );
     expect(outcome).toMatchObject({ status: "synced", landed: 3, upserted: 2, removed: 1 });
@@ -139,7 +143,7 @@ describe("IntegrationManagerLive", () => {
   test("a failed sync records why on the schedule, then fails", async () => {
     const calls: Array<string> = [];
     const result = await Effect.runPromise(
-      IntegrationManager.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))).pipe(
+      Sync.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))).pipe(
         Effect.provide(setup(calls, { digestFails: true })),
         Effect.flip,
       ),
@@ -155,7 +159,7 @@ describe("IntegrationManagerLive", () => {
   test("a revoked credential marks the account failed and stops", async () => {
     const calls: Array<string> = [];
     const outcome = await run(
-      IntegrationManager.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))),
+      Sync.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))),
       setup(calls, { revoked: true }),
     );
     expect(outcome.status).toBe("credentials-revoked");
@@ -168,7 +172,7 @@ describe("IntegrationManagerLive", () => {
   test("an account that isn't connected ends the sync at once", async () => {
     const calls: Array<string> = [];
     const outcome = await run(
-      IntegrationManager.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))),
+      Sync.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))),
       setup(calls, { connected: false }),
     );
     expect(outcome.status).toBe("account-removed");
@@ -178,7 +182,7 @@ describe("IntegrationManagerLive", () => {
   test("sweep starts every due sync", async () => {
     const calls: Array<string> = [];
     const outcome = await run(
-      IntegrationManager.use((m) => Effect.tap(m.sweep(dueAt), () => Effect.sleep("50 millis"))),
+      Sync.use((m) => Effect.tap(m.sweep(dueAt), () => Effect.sleep("50 millis"))),
       setup(calls),
     );
     expect(outcome.started).toBe(2);
@@ -191,7 +195,7 @@ describe("IntegrationManagerLive", () => {
   test("removing an account removes its calendar data first", async () => {
     const calls: Array<string> = [];
     await run(
-      IntegrationManager.use((m) => m.removeAccount(10)),
+      Cleanup.use((m) => m.removeAccount(10)),
       setup(calls),
     );
     expect(calls).toEqual(["calendar remove 10", "user remove 10"]);
@@ -200,7 +204,7 @@ describe("IntegrationManagerLive", () => {
   test("removing a member removes each of their accounts, then their tags", async () => {
     const calls: Array<string> = [];
     await run(
-      IntegrationManager.use((m) => m.removeMember(1)),
+      Cleanup.use((m) => m.removeMember(1)),
       setup(calls),
     );
     expect(calls).toEqual([

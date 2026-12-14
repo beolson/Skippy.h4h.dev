@@ -1,6 +1,7 @@
 export {
   IntegrationFailed,
-  IntegrationManager,
+  IntegrationManagerCleanup,
+  IntegrationManagerSync,
   RemoveAccountJob,
   RemoveMemberJob,
   SweepOutcome,

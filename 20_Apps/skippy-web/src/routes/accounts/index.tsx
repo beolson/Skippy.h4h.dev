@@ -1,9 +1,10 @@
 import { Button } from "@h4hkit/skippy-ui/components/button";
 import { Input } from "@h4hkit/skippy-ui/components/input";
 import { Label } from "@h4hkit/skippy-ui/components/label";
-import { AccountResult, type Account } from "@h4hkit/skippy-account-manager-contract";
+import { type Account, LinkStart, LinkUpdate } from "@h4hkit/skippy-account-manager-contract";
 import type { AccountCalendars, SyncSummary } from "@h4hkit/skippy-calendar-manager-contract";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { Schema } from "effect";
 import { useMemo, useState } from "react";
 import { Header } from "@/components/header";
 import { useSession } from "@/lib/session";
@@ -46,6 +47,9 @@ const syncSummaryLabel = (sync: SyncSummary) => {
   return `${events(sync.fetched)} fetched, ${changes.length > 0 ? changes.join(", ") : "no changes"}`;
 };
 
+/** What beginLink (where to go) or updateLink (where to go, or nothing missing) answers. */
+const LinkNext = Schema.Union([LinkStart, LinkUpdate]);
+
 /** Follows a link's first step: Google's consent page, or the Apple password form. */
 const useLinking = () => {
   const [apple, setApple] = useState<{ instructionsUrl: string }>();
@@ -53,10 +57,11 @@ const useLinking = () => {
   const start = async (outcome: Outcome<unknown>) => {
     setError(undefined);
     if (!outcome.ok) return setError(outcome.message);
-    const result = decode(AccountResult, outcome.value);
-    if (result._tag !== "linkStarted") return;
-    if (result.start._tag === "redirect") window.location.assign(result.start.url);
-    else setApple({ instructionsUrl: result.start.instructionsUrl });
+    const next = decode(LinkNext, outcome.value);
+    if (next._tag === "upToDate") return;
+    const start = next._tag === "linkStarted" ? next.start : next;
+    if (start._tag === "redirect") window.location.assign(start.url);
+    else setApple({ instructionsUrl: start.instructionsUrl });
   };
   return { apple, setApple, error, setError, start };
 };

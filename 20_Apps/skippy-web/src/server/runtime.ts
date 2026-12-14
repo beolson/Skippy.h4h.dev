@@ -1,9 +1,16 @@
 import "@tanstack/react-start/server-only";
-import { AccountManagerLive } from "@h4hkit/skippy-account-manager";
+import {
+  AccountManagerLinksLive,
+  AccountManagerMembersLive,
+  AccountManagerSessionLive,
+} from "@h4hkit/skippy-account-manager";
 import { CalendarAccessApple } from "@h4hkit/skippy-calendar-access-apple";
 import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
 import { CalendarAccessGoogle } from "@h4hkit/skippy-calendar-access-google";
-import { CalendarManagerLive } from "@h4hkit/skippy-calendar-manager";
+import {
+  CalendarManagerCalendarsLive,
+  CalendarManagerEventsLive,
+} from "@h4hkit/skippy-calendar-manager";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
 import {
   RemoveAccountJob,
@@ -24,7 +31,13 @@ const Calendar = Strategy.layer(
 );
 
 /** The managers this app calls, with the implementations it chooses for each contract they need. */
-const Managers = Layer.mergeAll(AccountManagerLive, CalendarManagerLive).pipe(
+const Managers = Layer.mergeAll(
+  AccountManagerMembersLive,
+  AccountManagerLinksLive,
+  AccountManagerSessionLive,
+  CalendarManagerCalendarsLive,
+  CalendarManagerEventsLive,
+).pipe(
   Layer.provide([UserAccessPostgres, Calendar]),
   Layer.provide([
     Job.client(SyncAccountJob),

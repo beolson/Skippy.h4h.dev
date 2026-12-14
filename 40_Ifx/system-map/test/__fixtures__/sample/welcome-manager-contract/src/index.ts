@@ -1,1 +1,7 @@
-export { InvalidName, Welcome, WelcomeManager, WelcomeUnavailable } from "./welcome-manager";
+export {
+  InvalidName,
+  Welcome,
+  WelcomeManagerGreetings,
+  WelcomeManagerHistory,
+  WelcomeUnavailable,
+} from "./welcome-manager";

@@ -55,13 +55,14 @@ uat`), a dev-only sign-in takes its place.
 ## How it works
 
 - **The services.** `AccountManager` ([10-skippy-account-manager](../../30_Packages/10-skippy-account-manager))
-  holds the rules: `signIn(identity)` (called by the web app's callback), `manageMembers(actorId,
-  command)` with the commands `add`, `update`, `invite` and `remove`, and `queryMembers()`, which
-  returns removed members too, so their tags on kept events still show a name and color.
+  holds the rules in two of its services: `session.signIn(identity)` (called by the web app's
+  callback), and `members`, with `add`, `update`, `invite` and `remove`, each taking the actor's
+  id, and `list()`, which returns removed members too, so their tags on kept events still show a
+  name and color.
   `UserAccess` ([30-skippy-user-access-postgres](../../30_Packages/30-skippy-user-access-postgres))
   keeps the members (`memberByObjectId`, `members`, `addMember`, `updateMember`, `inviteGuest`,
   `recordSignIn`, `removeMember`) and reaches the Entra directory. Removing events is the
-  `remove-member` job, run in the worker by `IntegrationManager.removeMember`, which calls
+  `remove-member` job, run in the worker by IntegrationManager's `cleanup.removeMember`, which calls
   `CalendarAccess.removeAccount` and `UserAccess.removeAccount` for each of the member's accounts
   and then `CalendarAccess.removeMember` for the tags. The job's id is the member's id, and every
   step is safe to repeat.
@@ -71,7 +72,7 @@ uat`), a dev-only sign-in takes its place.
   minutes. Entra sends the browser back to `/auth/callback`, where the web server redeems the code,
   validates the ID token (signature, issuer, audience, expiry, nonce, and that `tid` is our tenant),
   and drops the tokens. The identity is the token's `oid`, its `email` (or `preferred_username`) and
-  `name`. `AccountManager.signIn` finds the member bound to that object id and records the sign-in;
+  `name`. `AccountManagerSession.signIn` finds the member bound to that object id and records the sign-in;
   a removed one is refused. The code is in [40_Ifx/auth](../../40_Ifx/auth) (OIDC and sealing,
   nothing about the household) and `20_Apps/skippy-web/src/server/auth.ts`.
 - **The session cookie.** The browser gets one cookie, `skippy-session`: `HttpOnly`,
@@ -79,11 +80,11 @@ uat`), a dev-only sign-in takes its place.
   with `SESSION_KEY`, holding only the member's id and Entra object id, for 30 days.
 - **Every request is checked on the server.** A global server-function middleware
   (`20_Apps/skippy-web/src/server/middleware.ts`) reads the session and, through
-  `AccountManager.queryMembers`, refuses every server function, except the public `getSession` and
+  `AccountManagerMembers.list`, refuses every server function, except the public `getSession` and
   `getSignInOptions`, unless the session's member is still active. The root route sends anyone not
   signed in to `/sign-in`, but that only decides what to show: the middleware is what protects the
-  data. `manageMembers` is passed the signed-in member's id as the actor, and AccountManager
-  refuses every command unless that actor is an active manager.
+  data. Each change to the household is passed the signed-in member's id as the actor, and
+  AccountManager refuses it unless that actor is an active manager.
 - **The first manager.** Anyone whose email is in `BOOTSTRAP_MANAGER_EMAILS` (compared without case)
   becomes a manager the first time they sign in, without an invitation: a member is made on the
   spot, bound to their object id, with the first unused color. If an active member already has the
@@ -300,7 +301,7 @@ Without all four `ENTRA_*` settings, sign-in with Entra is off and the directory
   the household from the app, and Entra only answers who signed in.
 - **Skippy deletes only guests it invited**, and checks `userType` before it does: the Graph
   permission it needs (`User.ReadWrite.All`) would let it delete anyone in the tenant.
-- **Actor ids are passed explicitly** (`manageMembers(actorId, …)`, and on to UserAccess), not read
+- **Actor ids are passed explicitly** (`members.add(actorId, …)`, and on to UserAccess), not read
   from an ambient session: the services know nothing about cookies, check the actor's role
   themselves, and record who made each change.
 - **OIDC and the cookie are plumbing** in `40_Ifx/auth` and the web app, not services: they hold no

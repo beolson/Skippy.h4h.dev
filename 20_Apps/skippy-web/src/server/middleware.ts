@@ -1,5 +1,5 @@
 import type { Member } from "@h4hkit/skippy-account-manager-contract";
-import { AccountManager } from "@h4hkit/skippy-account-manager-contract";
+import { AccountManagerMembers } from "@h4hkit/skippy-account-manager-contract";
 import { createMiddleware, createServerOnlyFn } from "@tanstack/react-start";
 import { Effect } from "effect";
 import { readSession } from "./auth";
@@ -32,7 +32,7 @@ const resolveViewer = createServerOnlyFn((): Promise<Viewer> =>
     Effect.gen(function* () {
       const session = yield* Effect.promise(readSession);
       if (!session) return { member: undefined, members: [] };
-      const members = yield* AccountManager.use((m) => m.queryMembers());
+      const members = yield* AccountManagerMembers.use((m) => m.list());
       const member = members.find(
         (each) => each.id === session.memberId && each.status === "active",
       );

@@ -4,17 +4,20 @@ import { Label } from "@h4hkit/skippy-ui/components/label";
 import {
   type Member,
   MemberColor,
-  type MemberCommand,
+  type MemberEdit,
   type MemberRole,
+  type NewMember,
+  type RemovedEvents,
 } from "@h4hkit/skippy-account-manager-contract";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Schema } from "effect";
+import type { Schema } from "effect";
 import { useState } from "react";
 import { Header } from "@/components/header";
 import { MemberSwatch } from "@/components/member-swatch";
 import { memberColors } from "@/lib/colors";
 import { useSession } from "@/lib/session";
-import { manageMembers } from "@/server/functions";
+import type { Outcome } from "@/lib/wire";
+import { addMember, inviteMember, removeMember, updateMember } from "@/server/functions";
 
 /** The household's members. Managers add, invite, change and remove them; others only see them. */
 export const Route = createFileRoute("/household")({
@@ -28,17 +31,40 @@ const signInLabel = {
   active: "Signed in",
 } as const;
 
-/** The command, as the server function takes it: it holds only strings and numbers, so is JSON. */
-const encodeCommand = (command: MemberCommand) => command as unknown as Schema.Json;
+/** A change's input, as the server function takes it: it holds only strings and numbers, so is JSON. */
+const asJson = (input: object) => input as Schema.Json;
 
-/** Sends a command; the error message to show, if it was refused. */
+/** A change to the household: a call to the server function that makes it. */
+type Change = () => Promise<Outcome<unknown>>;
+
+/** The changes a manager makes, each through its own server function. */
+const changes = {
+  add:
+    (member: NewMember): Change =>
+    () =>
+      addMember({ data: asJson({ member }) }),
+  update:
+    (memberId: number, edit: MemberEdit): Change =>
+    () =>
+      updateMember({ data: asJson({ memberId, edit }) }),
+  invite:
+    (memberId: number, email: string): Change =>
+    () =>
+      inviteMember({ data: asJson({ memberId, email }) }),
+  remove:
+    (memberId: number, events: RemovedEvents): Change =>
+    () =>
+      removeMember({ data: asJson({ memberId, events }) }),
+};
+
+/** Makes a change; the error message to show, if it was refused. */
 const useSend = () => {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const send = async (command: MemberCommand): Promise<string | undefined> => {
+  const send = async (change: Change): Promise<string | undefined> => {
     setBusy(true);
     try {
-      const result = await manageMembers({ data: encodeCommand(command) });
+      const result = await change();
       if (!result.ok) return result.message;
       await router.invalidate();
       return undefined;
@@ -151,8 +177,8 @@ function Household() {
 }
 
 /**
- * Changes several members at once: one command per member, in turn, through the same
- * manageMembers as the edit panel, so every rule (no removing yourself or the last manager)
+ * Changes several members at once: one change per member, in turn, through the same server
+ * functions as the edit panel, so every rule (no removing yourself or the last manager)
  * applies to each. Reports which were refused, and why.
  */
 function BulkActions({
@@ -171,16 +197,13 @@ function BulkActions({
   const [report, setReport] = useState<{ done: string; refused: ReadonlyArray<string> }>();
   const invited = members.filter((m) => m.signIn === "invited" && m.email !== undefined);
 
-  const runAll = async (
-    verb: string,
-    each: ReadonlyArray<{ member: Member; command: MemberCommand }>,
-  ) => {
+  const runAll = async (verb: string, each: ReadonlyArray<{ member: Member; change: Change }>) => {
     setBusy(true);
     setReport(undefined);
     const refused: Array<string> = [];
     try {
-      for (const { member, command } of each) {
-        const result = await manageMembers({ data: encodeCommand(command) });
+      for (const { member, change } of each) {
+        const result = await change();
         if (!result.ok) refused.push(`${member.displayName}: ${result.message}`);
       }
     } finally {
@@ -197,7 +220,7 @@ function BulkActions({
       role === "manager" ? "Made managers:" : "Made members:",
       members
         .filter((m) => m.role !== role)
-        .map((member) => ({ member, command: { _tag: "update", memberId: member.id, role } })),
+        .map((member) => ({ member, change: changes.update(member.id, { role }) })),
     );
 
   return (
@@ -240,7 +263,7 @@ function BulkActions({
               "Invitations sent:",
               invited.map((member) => ({
                 member,
-                command: { _tag: "invite", memberId: member.id, email: member.email! },
+                change: changes.invite(member.id, member.email!),
               })),
             )
           }
@@ -293,7 +316,7 @@ function BulkActions({
                   "Removed",
                   members.map((member) => ({
                     member,
-                    command: { _tag: "remove", memberId: member.id, events },
+                    change: changes.remove(member.id, events),
                   })),
                 )
               }
@@ -432,13 +455,9 @@ function AddMember({ active, onClose }: { active: ReadonlyArray<Member>; onClose
     event.preventDefault();
     setError(undefined);
     const trimmed = email.trim();
-    const message = await send({
-      _tag: "add",
-      displayName,
-      role,
-      color,
-      ...(trimmed ? { email: trimmed } : {}),
-    });
+    const message = await send(
+      changes.add({ displayName, role, color, ...(trimmed ? { email: trimmed } : {}) }),
+    );
     if (message) setError(message);
     else onClose();
   };
@@ -495,10 +514,10 @@ function EditMember({ member, me, onClose }: { member: Member; me: Member; onClo
   const [notice, setNotice] = useState<string>();
   const { busy, send } = useSend();
 
-  const run = async (command: MemberCommand, done?: string) => {
+  const run = async (change: Change, done?: string) => {
     setError(undefined);
     setNotice(undefined);
-    const message = await send(command);
+    const message = await send(change);
     if (message) setError(message);
     else if (done) setNotice(done);
     else onClose();
@@ -506,13 +525,13 @@ function EditMember({ member, me, onClose }: { member: Member; me: Member; onClo
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    void run({
-      _tag: "update",
-      memberId: member.id,
-      ...(displayName !== member.displayName ? { displayName } : {}),
-      ...(color !== member.color ? { color } : {}),
-      ...(role !== member.role ? { role } : {}),
-    });
+    void run(
+      changes.update(member.id, {
+        ...(displayName !== member.displayName ? { displayName } : {}),
+        ...(color !== member.color ? { color } : {}),
+        ...(role !== member.role ? { role } : {}),
+      }),
+    );
   };
 
   const canChangeEmail = member.signIn !== "active";
@@ -552,10 +571,7 @@ function EditMember({ member, me, onClose }: { member: Member; me: Member; onClo
               variant="outline"
               disabled={busy || email.trim() === ""}
               onClick={() =>
-                run(
-                  { _tag: "invite", memberId: member.id, email: email.trim() },
-                  `Invitation sent to ${email.trim()}.`,
-                )
+                run(changes.invite(member.id, email.trim()), `Invitation sent to ${email.trim()}.`)
               }
             >
               {member.signIn === "invited" ? "Send the invitation again" : "Invite"}
@@ -606,7 +622,7 @@ function EditMember({ member, me, onClose }: { member: Member; me: Member; onClo
                 <Button
                   variant="destructive"
                   disabled={busy}
-                  onClick={() => run({ _tag: "remove", memberId: member.id, events })}
+                  onClick={() => run(changes.remove(member.id, events))}
                 >
                   Remove
                 </Button>

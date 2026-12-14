@@ -1,4 +1,11 @@
-import type { Change, ServiceKind, SystemMap, Step, Table } from "@h4hkit/system-map/model";
+import type {
+  Change,
+  Service,
+  ServiceKind,
+  SystemMap,
+  Step,
+  Table,
+} from "@h4hkit/system-map/model";
 
 /** What a box in the diagram stands for. */
 export type BoxKind = "client" | ServiceKind | "resource";
@@ -9,6 +16,8 @@ export interface GraphNode {
   readonly title: string;
   /** True for the utility that carries queued calls. */
   readonly queue?: boolean;
+  /** A service of a manager module with several services: drawn inside the module's frame. */
+  readonly module?: { readonly id: string; readonly title: string };
   /** What changed since the base commit, when comparing. */
   readonly change?: Change;
 }
@@ -36,8 +45,11 @@ export interface ViewOptions {
    * straight from one manager to the other.
    */
   readonly showUtilities: boolean;
-  /** Managers to leave out, by contract id, with the clients that call only them. */
-  readonly hiddenManagers: ReadonlySet<string>;
+  /**
+   * Manager modules to leave out, by module name (`account-manager`), with every service in them
+   * and the clients that call only them.
+   */
+  readonly hiddenModules: ReadonlySet<string>;
 }
 
 /** A numbered line of a use case's call chain, for the side panel. */
@@ -71,8 +83,71 @@ export const stereotype: Record<BoxKind, string> = {
 /** `WelcomeManager` → `Welcome Manager`, as IDesign diagrams name boxes. */
 export const spaced = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, "$1 $2");
 
-const capitalized = (name: string) =>
+/** `account-manager` → `Account Manager`. */
+export const capitalized = (name: string) =>
   name.replace(/[_-]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+
+/** The manager module a service belongs to (`account-manager`), or undefined if not a manager. */
+export const moduleOf = (service: Pick<Service, "kind" | "name" | "module">) =>
+  service.kind === "manager" ? (service.module ?? service.name) : undefined;
+
+/**
+ * Whether a service is one of several in its manager module (`account-manager/members`), so it is
+ * drawn inside the module's frame. A module with one service is drawn as a plain box.
+ */
+export const inModule = (service: Pick<Service, "kind" | "name" | "module">) => {
+  const module = moduleOf(service);
+  return module !== undefined && service.name !== module;
+};
+
+/** A module's title: `account-manager` → `Account Manager`. */
+export const moduleTitle = (module: string) => capitalized(module);
+
+/**
+ * A service's title: a module's service by its own name (`account-manager/members` → `Members`),
+ * any other by its class (`WelcomeManager` → `Welcome Manager`).
+ */
+export const serviceTitle = (service: Pick<Service, "kind" | "name" | "module" | "className">) =>
+  inModule(service)
+    ? capitalized(service.name.slice(service.name.lastIndexOf("/") + 1))
+    : spaced(service.className);
+
+/** The frame for a manager module with several services. */
+export const moduleNodeId = (module: string) => `module:${module}`;
+
+/** The module a `moduleNodeId` names, or undefined for any other id. */
+export const moduleOfNode = (id: string) =>
+  id.startsWith("module:") ? id.slice("module:".length) : undefined;
+
+/** A manager module and its services, for lists. */
+export interface ManagerModule {
+  readonly module: string;
+  readonly title: string;
+  /** Drawn as a frame around its services; false for a module of one service. */
+  readonly framed: boolean;
+  readonly services: ReadonlyArray<Service>;
+}
+
+/** The manager modules, by title, each with its services by title. */
+export const managerModules = (services: ReadonlyArray<Service>): Array<ManagerModule> => {
+  const groups = new Map<string, Array<Service>>();
+  for (const service of services) {
+    const module = moduleOf(service);
+    if (module === undefined) continue;
+    groups.set(module, [...(groups.get(module) ?? []), service]);
+  }
+  return [...groups.entries()]
+    .map(([module, list]) => {
+      const framed = list.some(inModule);
+      return {
+        module,
+        framed,
+        title: framed ? moduleTitle(module) : serviceTitle(list[0] as Service),
+        services: list.sort((a, b) => serviceTitle(a).localeCompare(serviceTitle(b))),
+      };
+    })
+    .sort((a, b) => a.title.localeCompare(b.title));
+};
 
 /** A table's schema, as the diagram names it: dialects without schemas have one, unnamed. */
 export const schemaName = (table: Pick<Table, "schema"> | undefined) => table?.schema || "default";
@@ -174,12 +249,16 @@ class GraphBuilder {
     if (service?.name === "queue-utility") return this.queueId();
     const kind = service?.kind ?? "utility";
     if (kind === "utility" && !this.options.showUtilities) return undefined;
-    if (kind === "manager" && this.options.hiddenManagers.has(id)) return undefined;
+    const module = service && moduleOf(service);
+    if (module !== undefined && this.options.hiddenModules.has(module)) return undefined;
     if (!this.nodes.has(id)) {
       this.nodes.set(id, {
         id,
         kind,
-        title: service ? spaced(service.className) : (id.split("/").pop() ?? id),
+        title: service ? serviceTitle(service) : (id.split("/").pop() ?? id),
+        ...(service && module !== undefined && inModule(service)
+          ? { module: { id: moduleNodeId(module), title: moduleTitle(module) } }
+          : {}),
       });
     }
     return id;
@@ -276,7 +355,7 @@ export const overview = (map: SystemMap, options: ViewOptions): Graph => {
       graph.edge(graph.queueId(), graph.stepTarget(step).id, true, job.id);
     }
   }
-  return graph.build(options.hiddenManagers.size > 0);
+  return graph.build(options.hiddenModules.size > 0);
 };
 
 const describe = (map: SystemMap, step: Step): { text: string; edge: string } => {

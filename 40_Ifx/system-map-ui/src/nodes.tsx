@@ -48,6 +48,20 @@ export type SchemaNodeData = {
   proposed?: boolean | undefined;
 };
 export type FrameNode = Node<SchemaNodeData, "frame">;
+/** A manager module drawn around its services, in the Services view. */
+export type ModuleNodeData = {
+  title: string;
+  dimmed: boolean;
+  selected: boolean;
+  change?: Change | undefined;
+  proposed?: boolean | undefined;
+};
+export type ModuleNode = Node<ModuleNodeData, "module">;
+/**
+ * A module's title, a node of its own inside the frame's head: drawn above the arrows that cross
+ * the head into the services, so they pass under it rather than over it.
+ */
+export type ModuleTitleNode = Node<ModuleNodeData, "moduleTitle">;
 export type SchemaNode = Node<SchemaNodeData, "schema">;
 export type CallEdgeData = {
   queued: boolean;
@@ -213,6 +227,25 @@ export const FrameView = ({ data }: NodeProps<FrameNode>) => (
       <span className="owner">{owned(data.owners)}</span>
       <ChangeBadge change={data.change} corner />
     </div>
+  </div>
+);
+
+/** A manager module drawn around its services: «Manager» and the module's name over them. */
+export const ModuleView = ({ data }: NodeProps<ModuleNode>) => (
+  <div className={className("module-frame", data)}>
+    <div className="module-head">
+      <ChangeBadge change={data.change} corner />
+    </div>
+  </div>
+);
+
+/** The title in a module's head, over the arrows. */
+export const ModuleTitleView = ({ data }: NodeProps<ModuleTitleNode>) => (
+  <div className={`module-title${data.dimmed ? " dimmed" : ""}`}>
+    <span className={data.change === "removed" ? "change-removed" : ""}>
+      <span className="stereotype">«{stereotype.manager}»</span>{" "}
+      <span className="title">{data.title}</span>
+    </span>
   </div>
 );
 
@@ -384,5 +417,12 @@ export const KeyEdgeView = ({
   );
 };
 
-export const nodeTypes = { box: BoxView, table: TableView, frame: FrameView, schema: SchemaView };
+export const nodeTypes = {
+  box: BoxView,
+  table: TableView,
+  frame: FrameView,
+  schema: SchemaView,
+  module: ModuleView,
+  moduleTitle: ModuleTitleView,
+};
 export const edgeTypes = { call: CallEdgeView, key: KeyEdgeView };

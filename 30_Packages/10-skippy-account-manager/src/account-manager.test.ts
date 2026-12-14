@@ -1,4 +1,9 @@
-import { AccountManager, Identity } from "@h4hkit/skippy-account-manager-contract";
+import {
+  AccountManagerLinks as Links,
+  AccountManagerMembers as Members,
+  AccountManagerSession as Session,
+  Identity,
+} from "@h4hkit/skippy-account-manager-contract";
 import {
   RemoveAccountJob,
   RemoveMemberJob,
@@ -15,7 +20,11 @@ import {
 } from "@h4hkit/skippy-user-access-contract";
 import { ConfigProvider, DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { describe, expect, test } from "vite-plus/test";
-import { AccountManagerLive } from "./account-manager-live";
+import {
+  AccountManagerLinksLive,
+  AccountManagerMembersLive,
+  AccountManagerSessionLive,
+} from "./index";
 
 const ann = new MemberRecord({
   id: 1,
@@ -136,7 +145,7 @@ const usersStub = (
   });
 
 const run = <A, E>(
-  effect: Effect.Effect<A, E, AccountManager>,
+  effect: Effect.Effect<A, E, Members | Links | Session>,
   users: Layer.Layer<UserAccess>,
   features = "calendar.read",
   bootstrap = "",
@@ -157,7 +166,11 @@ const run = <A, E>(
       return { result, queued };
     }).pipe(
       Effect.provide(
-        AccountManagerLive.pipe(
+        Layer.mergeAll(
+          AccountManagerMembersLive,
+          AccountManagerLinksLive,
+          AccountManagerSessionLive,
+        ).pipe(
           Layer.provide([
             users,
             Job.client(SyncAccountJob),
@@ -180,28 +193,23 @@ const run = <A, E>(
     ),
   );
 
-describe("AccountManagerLive", () => {
-  test("beginLink asks UserAccess for the required features", async () => {
+describe("links", () => {
+  test("begin asks UserAccess for the required features", async () => {
     const calls: Array<string> = [];
     const { result } = await run(
-      AccountManager.use((m) => m.manageAccount(1, { _tag: "beginLink", provider: "google" })),
+      Links.use((m) => m.begin(1, "google")),
       usersStub(calls),
     );
-    expect(result).toMatchObject({ _tag: "linkStarted", start: { _tag: "redirect" } });
+    expect(result).toMatchObject({ _tag: "redirect" });
     expect(calls).toEqual(["authorize google calendar.read "]);
   });
 
-  test("completeLink connects, then queues a first sync", async () => {
+  test("complete connects, then queues a first sync", async () => {
     const { result, queued } = await run(
-      AccountManager.use((m) =>
-        m.manageAccount(1, {
-          _tag: "completeLink",
-          proof: { _tag: "oauth", state: "s", code: "c" },
-        }),
-      ),
+      Links.use((m) => m.complete(1, { _tag: "oauth", state: "s", code: "c" })),
       usersStub([]),
     );
-    expect(result).toMatchObject({ _tag: "linked", account: { id: 10, missing: [] } });
+    expect(result).toMatchObject({ id: 10, missing: [] });
     expect(queued).toHaveLength(1);
     expect(queued[0]).toContain("sync-account");
   });
@@ -209,11 +217,8 @@ describe("AccountManagerLive", () => {
   test("rejected credentials are LinkRejected", async () => {
     const error = await run(
       Effect.flip(
-        AccountManager.use((m) =>
-          m.manageAccount(1, {
-            _tag: "completeLink",
-            proof: { _tag: "password", appleId: "a", appPassword: Redacted.make("wrong") },
-          }),
+        Links.use((m) =>
+          m.complete(1, { _tag: "password", appleId: "a", appPassword: Redacted.make("wrong") }),
         ),
       ),
       usersStub([]),
@@ -221,12 +226,10 @@ describe("AccountManagerLive", () => {
     expect(error.result).toMatchObject({ _tag: "LinkRejected", reason: "bad-credentials" });
   });
 
-  test("a feature the release adds shows as missing, and updateLink asks for it", async () => {
+  test("a feature the release adds shows as missing, and update asks for it", async () => {
     const calls: Array<string> = [];
     const { result } = await run(
-      AccountManager.use((m) =>
-        Effect.zip(m.queryAccount(1), m.manageAccount(1, { _tag: "updateLink", accountId: 10 })),
-      ),
+      Links.use((m) => Effect.zip(m.get(1), m.update(1, 10))),
       usersStub(calls),
       "calendar.read",
     );
@@ -234,7 +237,7 @@ describe("AccountManagerLive", () => {
     expect(result[1]).toMatchObject({ _tag: "upToDate" });
 
     const missing = await run(
-      AccountManager.use((m) => m.manageAccount(1, { _tag: "updateLink", accountId: 10 })),
+      Links.use((m) => m.update(1, 10)),
       usersStub(calls, googleAccount([])),
     );
     expect(missing.result).toMatchObject({ _tag: "linkStarted" });
@@ -244,43 +247,23 @@ describe("AccountManagerLive", () => {
   test("unlink disconnects at once and queues the removal; others' accounts are not found", async () => {
     const calls: Array<string> = [];
     const { result, queued } = await run(
-      AccountManager.use((m) => m.manageAccount(1, { _tag: "unlink", accountId: 10 })),
+      Links.use((m) => m.unlink(1, 10)),
       usersStub(calls),
     );
-    expect(result).toEqual({ _tag: "unlinked", accountId: 10 });
+    expect(result).toBeUndefined();
     expect(calls).toEqual(["disconnect 10"]);
     expect(queued).toEqual(['remove-account {"accountId":10}']);
 
-    const other = await run(
-      Effect.flip(AccountManager.use((m) => m.manageAccount(2, { _tag: "unlink", accountId: 10 }))),
-      usersStub([]),
-    );
+    const other = await run(Effect.flip(Links.use((m) => m.unlink(2, 10))), usersStub([]));
     expect(other.result).toMatchObject({ _tag: "AccountNotFound", id: 10 });
-  });
-
-  test("members are listed and added, with the first unused color", async () => {
-    const calls: Array<string> = [];
-    const { result } = await run(
-      AccountManager.use((m) =>
-        Effect.zip(
-          m.queryMembers(),
-          m.manageMembers(1, { _tag: "add", displayName: " Ben ", role: "member" }),
-        ),
-      ),
-      usersStub(calls),
-    );
-    expect(result[0].map((member) => member.displayName)).toEqual(["Ann"]);
-    expect(result[0][0]).toMatchObject({ color: "teal", role: "manager", signIn: "active" });
-    expect(result[1]).toMatchObject({ id: 2, displayName: "Ben", color: "tomato", signIn: "none" });
-    expect(calls).toEqual(["addMember Ben member tomato"]);
   });
 });
 
-describe("signIn", () => {
+describe("session", () => {
   test("a member bound to the object id signs in, and it is recorded", async () => {
     const calls: Array<string> = [];
     const { result } = await run(
-      AccountManager.use((m) => m.signIn(new Identity({ objectId: "oid-ann" }))),
+      Session.use((m) => m.signIn(new Identity({ objectId: "oid-ann" }))),
       usersStub(calls),
     );
     expect(result).toMatchObject({ id: 1, displayName: "Ann", signIn: "active" });
@@ -291,7 +274,7 @@ describe("signIn", () => {
     const calls: Array<string> = [];
     const members: Array<MemberRecord> = [];
     const { result } = await run(
-      AccountManager.use((m) =>
+      Session.use((m) =>
         m.signIn(new Identity({ objectId: "oid-boss", email: "Boss@Example.com", name: "Boss" })),
       ),
       usersStub(calls, undefined, members),
@@ -303,7 +286,7 @@ describe("signIn", () => {
 
     const stranger = await run(
       Effect.flip(
-        AccountManager.use((m) =>
+        Session.use((m) =>
           m.signIn(new Identity({ objectId: "oid-x", email: "stranger@example.com" })),
         ),
       ),
@@ -317,7 +300,7 @@ describe("signIn", () => {
   test("a removed member is turned away", async () => {
     const removed = changed(ann, { id: 2, objectId: "oid-gone", status: "removed" });
     const { result } = await run(
-      Effect.flip(AccountManager.use((m) => m.signIn(new Identity({ objectId: "oid-gone" })))),
+      Effect.flip(Session.use((m) => m.signIn(new Identity({ objectId: "oid-gone" })))),
       usersStub([], undefined, [ann, removed]),
     );
     expect(result).toMatchObject({ _tag: "SignInRejected", reason: "removed" });
@@ -327,7 +310,7 @@ describe("signIn", () => {
     const gone = changed(ann, { id: 2, objectId: "oid-boss", status: "removed", role: "manager" });
     const members = [ann, gone];
     const { result } = await run(
-      AccountManager.use((m) =>
+      Session.use((m) =>
         m.signIn(new Identity({ objectId: "oid-boss", email: "boss@example.com", name: "Boss" })),
       ),
       usersStub([], undefined, members),
@@ -339,7 +322,7 @@ describe("signIn", () => {
   });
 });
 
-describe("manageMembers", () => {
+describe("members", () => {
   const kid = new MemberRecord({
     id: 2,
     displayName: "Kid",
@@ -348,13 +331,21 @@ describe("manageMembers", () => {
     status: "active",
   });
 
+  test("members are listed and added, with the first unused color", async () => {
+    const calls: Array<string> = [];
+    const { result } = await run(
+      Members.use((m) => Effect.zip(m.list(), m.add(1, { displayName: " Ben ", role: "member" }))),
+      usersStub(calls),
+    );
+    expect(result[0].map((member) => member.displayName)).toEqual(["Ann"]);
+    expect(result[0][0]).toMatchObject({ color: "teal", role: "manager", signIn: "active" });
+    expect(result[1]).toMatchObject({ id: 2, displayName: "Ben", color: "tomato", signIn: "none" });
+    expect(calls).toEqual(["addMember Ben member tomato"]);
+  });
+
   test("only a manager may manage members", async () => {
     const { result } = await run(
-      Effect.flip(
-        AccountManager.use((m) =>
-          m.manageMembers(2, { _tag: "update", memberId: 1, color: "lime" }),
-        ),
-      ),
+      Effect.flip(Members.use((m) => m.update(2, 1, { color: "lime" }))),
       usersStub([], undefined, [ann, kid]),
     );
     expect(result).toMatchObject({ _tag: "MemberRejected", reason: "forbidden" });
@@ -364,9 +355,8 @@ describe("manageMembers", () => {
     const calls: Array<string> = [];
     const members = [ann];
     const { result } = await run(
-      AccountManager.use((m) =>
-        m.manageMembers(1, {
-          _tag: "add",
+      Members.use((m) =>
+        m.add(1, {
           displayName: "Ben",
           email: "ben@example.com",
           role: "member",
@@ -380,9 +370,8 @@ describe("manageMembers", () => {
 
     const refused = await run(
       Effect.flip(
-        AccountManager.use((m) =>
-          m.manageMembers(1, {
-            _tag: "add",
+        Members.use((m) =>
+          m.add(1, {
             displayName: "Cy",
             email: "cy@refused.test",
             role: "member",
@@ -396,9 +385,8 @@ describe("manageMembers", () => {
 
     const taken = await run(
       Effect.flip(
-        AccountManager.use((m) =>
-          m.manageMembers(1, {
-            _tag: "add",
+        Members.use((m) =>
+          m.add(1, {
             displayName: "Ben again",
             email: "ben@example.com",
             role: "member",
@@ -412,15 +400,7 @@ describe("manageMembers", () => {
 
   test("updates a member's color, name and role", async () => {
     const { result } = await run(
-      AccountManager.use((m) =>
-        m.manageMembers(1, {
-          _tag: "update",
-          memberId: 2,
-          color: "amber",
-          displayName: "Kiddo",
-          role: "manager",
-        }),
-      ),
+      Members.use((m) => m.update(1, 2, { color: "amber", displayName: "Kiddo", role: "manager" })),
       usersStub([], undefined, [ann, kid]),
     );
     expect(result).toMatchObject({ color: "amber", displayName: "Kiddo", role: "manager" });
@@ -428,20 +408,12 @@ describe("manageMembers", () => {
 
   test("the last manager can't be demoted or removed, and no one removes themselves", async () => {
     const demote = await run(
-      Effect.flip(
-        AccountManager.use((m) =>
-          m.manageMembers(1, { _tag: "update", memberId: 1, role: "member" }),
-        ),
-      ),
+      Effect.flip(Members.use((m) => m.update(1, 1, { role: "member" }))),
       usersStub([], undefined, [ann, kid]),
     );
     expect(demote.result).toMatchObject({ reason: "last-manager" });
     const self = await run(
-      Effect.flip(
-        AccountManager.use((m) =>
-          m.manageMembers(1, { _tag: "remove", memberId: 1, events: "keep" }),
-        ),
-      ),
+      Effect.flip(Members.use((m) => m.remove(1, 1, "keep"))),
       usersStub([], undefined, [ann, kid]),
     );
     expect(self.result).toMatchObject({ reason: "self-remove" });
@@ -450,9 +422,7 @@ describe("manageMembers", () => {
   test("removing keeps the events, or queues their removal", async () => {
     const calls: Array<string> = [];
     const kept = await run(
-      AccountManager.use((m) =>
-        m.manageMembers(1, { _tag: "remove", memberId: 2, events: "keep" }),
-      ),
+      Members.use((m) => m.remove(1, 2, "keep")),
       usersStub(calls, undefined, [ann, kid]),
     );
     expect(kept.result).toMatchObject({ id: 2, status: "removed" });
@@ -460,19 +430,13 @@ describe("manageMembers", () => {
     expect(calls).toEqual(["removeMember 2 keep"]);
 
     const removed = await run(
-      AccountManager.use((m) =>
-        m.manageMembers(1, { _tag: "remove", memberId: 2, events: "remove" }),
-      ),
+      Members.use((m) => m.remove(1, 2, "remove")),
       usersStub([], undefined, [ann, kid]),
     );
     expect(removed.queued).toEqual(['remove-member {"memberId":2}']);
 
     const gone = await run(
-      Effect.flip(
-        AccountManager.use((m) =>
-          m.manageMembers(1, { _tag: "remove", memberId: 9, events: "keep" }),
-        ),
-      ),
+      Effect.flip(Members.use((m) => m.remove(1, 9, "keep"))),
       usersStub([], undefined, [ann, kid]),
     );
     expect(gone.result).toMatchObject({ reason: "not-found" });

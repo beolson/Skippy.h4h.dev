@@ -1,8 +1,10 @@
 import { basename } from "node:path";
 import type * as M from "../model";
 import { schemaVersion } from "../model";
+import { serviceNaming } from "../naming";
 import { type PendingReference, parseTable } from "./drizzle";
 import {
+  checkServiceModules,
   checkServicePackages,
   checkTableConventions,
   checkTableSchemas,
@@ -184,6 +186,7 @@ class Analyzer {
           bases: new Set(this.bases.keys()),
         },
       ),
+      ...checkServiceModules([...this.services.values()].map(({ service }) => service)),
       ...checkTableSchemas(tableResult, this.schemaOwners()),
       ...checkTableConventions(tableResult),
     );
@@ -313,7 +316,7 @@ class Analyzer {
         }
         const service: Omit<M.Service, "implementations"> = {
           id,
-          name: id.split("/").pop() ?? id,
+          ...serviceNaming(id, kind),
           className: node.name.text,
           ...this.contractType(node.name),
           kind,

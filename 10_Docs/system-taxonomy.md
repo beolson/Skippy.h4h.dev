@@ -43,11 +43,13 @@ Clients are the system's entry points: the web app's server functions, the worke
 
 A manager encapsulates the **sequence** of a family of use cases: which steps happen, in what order and when. When the business changes _what we do_, the change belongs in a manager.
 
+- A manager is a **module** of services, one for each family of use cases it runs: `AccountManager` is its `members`, `links` and `session` services. Each service has its own contract with one method per use case (`members.add`, `members.invite`, `members.remove`), so the system map shows every use case, and no method takes a command that hides several. A manager with one family of use cases is a module of one service, named after the module: `StartupManager`.
+- The services of a module never call each other: like managers, they are separate entry points. What they share (configuration, mapping records to the contract's types) is private code in the module's implementation package.
 - Managers orchestrate; they don't hold business rules (those go in engines) or know how data is stored (that goes in ResourceAccess).
 - A manager may call engines, ResourceAccess and utilities.
 - A manager **never calls another manager directly**. To hand work on, it queues a job that the other manager runs later. This is how long-running work, such as background jobs, leaves the request that started it.
 - A manager whose sequence must survive restarts, or that waits a long time, is a **durable workflow**. Others are plain managers, including `StartupManager`, which runs before there is a database to hold workflow state.
-- Examples: `StartupManager` (what must happen before the apps start); in the sample, `WelcomeManager` (welcoming someone now or later) and `DeliveryManager` (delivering a message after a delay).
+- Examples: `StartupManager` (what must happen before the apps start), `AccountManager` (`members`, `links`, `session`); in the sample, `WelcomeManager` (`greetings`, now or later, and `history`) and `DeliveryManager` (delivering a message after a delay).
 
 ### Engines
 
@@ -94,7 +96,7 @@ Jobs run on `JobQueue`, a port `service-ifx` defines but doesn't implement. It i
 
 ## Contracts and packages
 
-Each service is defined by a **contract**, which lives in its own package, separate from its implementations.
+Each service is defined by a **contract**, which lives in its own package, separate from its implementations. A manager module's services are the exception: their contracts live together in the module's contract package, and their implementations in its implementation package, one layer each (`AccountManagerMembersLive`, `AccountManagerLinksLive`, `AccountManagerSessionLive`). `system-map check` holds a contract package to one service, or to one manager module's services.
 
 - An implementation package depends on its own contract and on the contracts of the services it calls, **never on another implementation package**. Only apps choose implementations and assemble them. The one exception is a [base package](#base-classes) of the same contract.
 - Each contract owns its data types and errors. `WelcomeManager` returns `Welcome`; `MessageAccess` returns `MessageRecord`. The manager maps between them, so clients never see a resource's model.
@@ -145,10 +147,10 @@ These rules come from a C# method, where names are written in Pascal case. In Ja
 
 ### Service names
 
-1. **A service name has two parts.** One word for the prefix, then the service's type as the suffix: `welcome-manager` (class `WelcomeManager`). `background-welcome-manager` breaks the rule.
+1. **A service name has two parts.** One word for the prefix, then the service's type as the suffix: `welcome-manager` (class `WelcomeManager`). `background-welcome-manager` breaks the rule. A manager module's service adds one more word, a noun for its family of use cases, after the module: `account-manager/members` (class `AccountManagerMembers`).
 2. **The suffix is always the type:** `manager`, `engine`, `access` (for ResourceAccess) or `utility`.
 3. **The prefix depends on the type:**
-   - **Managers:** a noun for the volatility the manager encapsulates in its use cases: `welcome-manager`, `delivery-manager`, `startup-manager`.
+   - **Managers:** a noun for the volatility the manager encapsulates in its use cases: `welcome-manager`, `delivery-manager`, `startup-manager`. A module's service: a noun for the family of use cases, `account-manager/members`, `integration-manager/cleanup`.
    - **Engines:** a noun for the activity the engine encapsulates: `formatting-engine`, `punctuation-engine`.
    - **ResourceAccess:** a noun for the resource, or for the data it provides to the use cases: `message-access`.
    - **Utilities:** a noun for what it provides: `id-utility`, `queue-utility`.
@@ -168,7 +170,7 @@ Folders in `30_Packages` start with a number for the service's type, so they sor
 
 ### Implementations
 
-The exported implementation is named after the contract plus what makes it distinct: `MessageAccessPostgres`, `DeliveryManagerWorkflow`, `IdUtilityNanoid`. Use `Live` when there is a single implementation: `WelcomeManagerLive`.
+The exported implementation is named after the contract plus what makes it distinct: `MessageAccessPostgres`, `DeliveryManagerWorkflow`, `IdUtilityNanoid`. Use `Live` when there is a single implementation: `WelcomeManagerGreetingsLive`.
 
 ## Building services
 
@@ -186,7 +188,7 @@ export class MessageAccess extends ResourceAccess.Contract<
 >()("@h4hkit/skippy-message-access-contract/message-access") {}
 ```
 
-`Manager.Contract`, `Engine.Contract` and `Utility.Contract` work the same way. A contract is an ordinary Effect service: you can `yield*` it and call `.use`. It also carries its layer, and the last segment of its key must follow the [naming rules](#service-names).
+`Manager.Contract`, `Engine.Contract` and `Utility.Contract` work the same way. A contract is an ordinary Effect service: you can `yield*` it and call `.use`. It also carries its layer, and the last segment of its key must follow the [naming rules](#service-names); for a manager module's service, the last two: `…/account-manager/members`.
 
 Contract methods must return `Effect<A, E, never>`. A method can't require a service, so dependencies are taken when the implementation is built, where they are checked.
 
@@ -245,7 +247,7 @@ The app chooses the engine by providing `WorkflowEngine`: the worker uses the cl
 Apps build their runtime with `Client.runtime(layer)` in place of `ManagedRuntime.make`. Its `run` accepts only effects that require managers:
 
 ```ts
-client.run(WelcomeManager.use((m) => m.welcome("world"))); // ok
+client.run(WelcomeManagerGreetings.use((m) => m.welcome("world"))); // ok
 client.run(MessageAccess.use((a) => a.listRecent(10))); // compile error: Client may not depend on ResourceAccess
 ```
 
@@ -259,17 +261,17 @@ Before the apps start, `20_Apps/skippy-cli` runs `skippy startup`. The command i
 
 How the welcome sample's pieces fit together, as an example of a whole use case:
 
-1. `web`'s home page calls `WelcomeManager.greet("world")`, which builds the text with `FormattingEngine`, then ends it with `PunctuationEngine`, and stores nothing. `WelcomeManager.welcome` does the same, then gets an id from `IdUtility` (which wraps `nanoid`) and stores the message through `MessageAccess`.
-2. **Welcome slowly** calls `WelcomeManager.welcomeLater`. That stores a pending message and queues `DeliveryJob`.
+1. `web`'s home page calls `WelcomeManagerGreetings.greet("world")`, which builds the text with `FormattingEngine`, then ends it with `PunctuationEngine`, and stores nothing. `WelcomeManagerGreetings.welcome` does the same, then gets an id from `IdUtility` (which wraps `nanoid`) and stores the message through `MessageAccess`.
+2. **Welcome slowly** calls `WelcomeManagerGreetings.welcomeLater`. That stores a pending message and queues `DeliveryJob`.
 3. `worker` takes the job and calls `DeliveryManager.deliver`. That is a durable workflow: it waits 5 seconds, then marks the message delivered.
-4. The page polls `WelcomeManager.recent()` until the welcome shows as delivered.
+4. The page polls `WelcomeManagerHistory.recent()`, the module's other service, until the welcome shows as delivered.
 
 ## What a service package exports
 
 A service package exports its service and nothing else. From its entry (`"."`, the only path in `exports`):
 
 - a **contract package** exports the contract class, and the data and errors in its signatures: interfaces, type aliases, `Schema` classes and values (including `Schema.TaggedError`s) and `Job.make` jobs. It may add `"./testing"` for a conformance suite every implementation runs;
-- an **implementation package** exports its implementations (`WelcomeManagerLive`, `MessageAccessPostgres`) and the types they need;
+- an **implementation package** exports its implementations (`WelcomeManagerGreetingsLive`, `MessageAccessPostgres`) and the types they need;
 - a **base package** exports its [base class](#base-classes) (`CalendarAccessBase`).
 
 No helper functions, constants or tables. Logic another package needs is a service of its own (an engine for a business rule, a utility for a technical one), so it shows up in the call chains and obeys the layer rules. Something only tests need stays inside the package. A file a tool reads by path, such as the Drizzle schema `drizzle-kit` loads, may export what the tool needs, as long as the package entry doesn't re-export it.
@@ -283,9 +285,9 @@ The compiler (through `40_Ifx/service-ifx`) rejects:
   "layer rule broken": "ResourceAccess may not depend on Engine @h4hkit/skippy-formatting-engine-contract/formatting-engine"
   ```
 - a contract method that requires a service, which would hide a dependency from those checks;
-- a service name that breaks naming rules 1, 2 or 4, with errors such as `"\"greeting-manager\": only engines may use a gerund as the prefix"`. The gerund check flags any prefix ending in "-ing".
+- a service name that breaks naming rules 1, 2 or 4, with errors such as `"\"greeting-manager\": only engines may use a gerund as the prefix"`, or a manager module's service named by more than one word (`account-manager/linked-accounts`). The gerund check flags any prefix, or module service, ending in "-ing".
 
-`system-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service** (see [what a service package exports](#what-a-service-package-exports)), and **a table outside its ResourceAccess's schema**: one in `public`, one in another schema, or one in a package that implements no ResourceAccess. A [reference table](persistence.md#tables-and-migrations), declared only so a foreign key can name another access's table, is not the package's own and isn't reported.
+`system-map check` (part of `just check`) rejects what needs the whole workspace to see: **a service package that exports anything but its service** (see [what a service package exports](#what-a-service-package-exports)), **a contract package that declares more than one service**, unless they are one manager module's services, and **a table outside its ResourceAccess's schema**: one in `public`, one in another schema, or one in a package that implements no ResourceAccess. A [reference table](persistence.md#tables-and-migrations), declared only so a foreign key can name another access's table, is not the package's own and isn't reported.
 
 Code review covers what neither can judge:
 

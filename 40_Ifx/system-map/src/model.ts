@@ -3,7 +3,7 @@
  * the UI reads it from `/api/map`. Paths are relative to `root`, with forward slashes.
  */
 
-export const schemaVersion = 5;
+export const schemaVersion = 6;
 
 /**
  * A short hash of an item's code, whitespace aside. Comparing two versions of the map, an item
@@ -94,8 +94,17 @@ export interface Implementation extends Location {
 export interface Service extends Location {
   /** The contract's key, such as `@h4hkit/skippy-welcome-manager-contract/welcome-manager`. */
   readonly id: string;
-  /** The key's last segment, such as `welcome-manager`. */
+  /**
+   * The key's last segment, such as `welcome-manager`; for a service of a manager module, the
+   * module and the service, such as `account-manager/members`.
+   */
   readonly name: string;
+  /**
+   * Managers only: the module the service belongs to, such as `account-manager`. A manager is a
+   * module of services, one for each family of use cases; a module with one service has the
+   * service's own name.
+   */
+  readonly module?: string;
   /** The contract's class, such as `WelcomeManager`. */
   readonly className: string;
   /** The contract class's `TypeSource` id, to open its source. */

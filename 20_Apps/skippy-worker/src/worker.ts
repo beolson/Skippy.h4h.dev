@@ -1,9 +1,13 @@
 import { CalendarAccessApple } from "@h4hkit/skippy-calendar-access-apple";
 import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
 import { CalendarAccessGoogle } from "@h4hkit/skippy-calendar-access-google";
-import { IntegrationManagerLive } from "@h4hkit/skippy-integration-manager";
 import {
-  IntegrationManager,
+  IntegrationManagerCleanupLive,
+  IntegrationManagerSyncLive,
+} from "@h4hkit/skippy-integration-manager";
+import {
+  IntegrationManagerCleanup,
+  IntegrationManagerSync,
   RemoveAccountJob,
   RemoveMemberJob,
   SyncAccountJob,
@@ -21,7 +25,10 @@ const Calendar = Strategy.layer(
 );
 
 /** The managers this worker runs, with the implementations it chooses for their dependencies. */
-export const Managers = IntegrationManagerLive.pipe(Layer.provide([UserAccessPostgres, Calendar]));
+export const Managers = Layer.mergeAll(
+  IntegrationManagerSyncLive,
+  IntegrationManagerCleanupLive,
+).pipe(Layer.provide([UserAccessPostgres, Calendar]));
 
 /**
  * Is any syncing due? Every minute, IntegrationManager starts the syncs that are. A failed sweep
@@ -32,7 +39,7 @@ const Sweep = Layer.effectDiscard(
     Client.call(
       Effect.gen(function* () {
         const tick = yield* DateTime.now;
-        const { started } = yield* IntegrationManager.use((m) => m.sweep(tick));
+        const { started } = yield* IntegrationManagerSync.use((m) => m.sweep(tick));
         if (started > 0) yield* Effect.logInfo(`Sweep started ${started} sync(s)`);
       }).pipe(
         Effect.catchCause((cause) => Effect.logWarning("The sweep failed", cause)),
@@ -49,15 +56,15 @@ const Sweep = Layer.effectDiscard(
 export const Workers = Layer.mergeAll(
   // Sync now, and the first sync after calendars are chosen: one sync, waited for.
   Job.worker(SyncAccountJob, ({ accountId, requestedAt }) =>
-    IntegrationManager.use((m) => m.sync(new SyncRequest({ accountId, dueAt: requestedAt }))),
+    IntegrationManagerSync.use((m) => m.sync(new SyncRequest({ accountId, dueAt: requestedAt }))),
   ),
   // After an unlink: the account's calendar data, then the account.
   Job.worker(RemoveAccountJob, ({ accountId }) =>
-    IntegrationManager.use((m) => m.removeAccount(accountId)),
+    IntegrationManagerCleanup.use((m) => m.removeAccount(accountId)),
   ),
   // After a member is removed with their events: their accounts' data, then their tags.
   Job.worker(RemoveMemberJob, ({ memberId }) =>
-    IntegrationManager.use((m) => m.removeMember(memberId)),
+    IntegrationManagerCleanup.use((m) => m.removeMember(memberId)),
   ),
   Sweep,
 );

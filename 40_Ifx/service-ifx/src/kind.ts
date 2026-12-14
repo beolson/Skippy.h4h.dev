@@ -160,12 +160,43 @@ export type NameProblem<
     : `"${Name}" must be ${TwoPart<K>}`
   : `"${Name}" must be ${TwoPart<K>}`;
 
+/** The last two `/` segments of a key: `["account-manager", "members"]`, or `[never, S]` for one. */
+type LastTwo<S extends string> = S extends `${infer Head}/${infer Rest}`
+  ? Rest extends `${string}/${string}`
+    ? LastTwo<Rest>
+    : [LastSegment<Head>, Rest]
+  : [never, S];
+
+/**
+ * Why a manager's key breaks the naming rules, or `never`. A manager is a **module** of services,
+ * one for each family of use cases. A module with one service may name it after the module alone
+ * (`startup-manager`); otherwise each service's key ends with the module and then one lowercase
+ * noun for the service: `account-manager/members`. The service noun follows the prefix rules: one
+ * word, no gerund.
+ */
+export type ManagerNameProblem<Id extends string> =
+  NameProblem<"manager", LastSegment<Id>> extends never
+    ? never
+    : LastTwo<Id> extends [infer Module extends string, infer Service extends string]
+      ? NameProblem<"manager", Module> extends never
+        ? IsWord<Service> extends true
+          ? Service extends `${string}ing`
+            ? `"${Module}/${Service}": only engines may use a gerund in a name`
+            : never
+          : `"${Module}/${Service}": a manager service is named by one lowercase word after its module`
+        : NameProblem<"manager", LastSegment<Id>>
+      : NameProblem<"manager", LastSegment<Id>>;
+
+type KeyProblem<K extends ContractKind, Id extends string> = K extends "manager"
+  ? ManagerNameProblem<Id>
+  : NameProblem<K, LastSegment<Id>>;
+
 /** Resolves to `unknown` when the contract key's service name is valid, otherwise reports why. */
-export type CheckName<K extends ContractKind, Id extends string> = [
-  NameProblem<K, LastSegment<Id>>,
-] extends [never]
+export type CheckName<K extends ContractKind, Id extends string> = [KeyProblem<K, Id>] extends [
+  never,
+]
   ? unknown
-  : { readonly "naming rule broken": NameProblem<K, LastSegment<Id>> };
+  : { readonly "naming rule broken": KeyProblem<K, Id> };
 
 /** A contract: a `Context.Service` class whose instances (the service identifier) carry a kind. */
 export interface Contract<

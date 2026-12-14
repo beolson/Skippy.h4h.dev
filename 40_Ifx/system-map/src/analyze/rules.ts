@@ -9,6 +9,9 @@ export const exportsRule = "service-package-exports";
 /** Each ResourceAccess keeps its tables in one schema of its own. */
 export const schemaRule = "resource-access-schema";
 
+/** A contract package declares one service, or the services of one manager module. */
+export const moduleRule = "service-module";
+
 /** A table's own key is an auto-numbered integer. */
 export const keyRule = "table-key";
 
@@ -263,6 +266,50 @@ export const checkTableSchemas = (
         ? `${table.package}: table ${table.name} is in the public schema. ${owner.className} keeps its tables in its own schema: pgSchema("${name}").table(…)`
         : `${table.package}: table ${table.name} is in schema "${table.schema}", but ${owner.className} keeps its tables in "${name}"`,
     );
+  }
+  return diagnostics;
+};
+
+/**
+ * A contract package declares one service, except a manager module's: a manager is a module of
+ * services, one for each family of use cases, declared together in the module's contract package.
+ * A module of several services names each one (`account-manager/members`), and a package holds
+ * the services of one module only.
+ */
+export const checkServiceModules = (
+  services: ReadonlyArray<Omit<M.Service, "implementations">>,
+): Array<M.Diagnostic> => {
+  const diagnostics: Array<M.Diagnostic> = [];
+  const byPackage = new Map<string, Array<Omit<M.Service, "implementations">>>();
+  for (const service of services) {
+    byPackage.set(service.package, [...(byPackage.get(service.package) ?? []), service]);
+  }
+  for (const [packageName, declared] of byPackage) {
+    if (declared.length < 2) continue;
+    const report = (message: string, at: M.Location) =>
+      diagnostics.push({ level: "error", rule: moduleRule, message, file: at.file, line: at.line });
+    const others = declared.filter((service) => service.kind !== "manager");
+    for (const service of others) {
+      report(
+        `${packageName} declares ${declared.map((each) => each.className).join(", ")}: a contract package declares one service, unless they are the services of one manager module`,
+        service,
+      );
+    }
+    if (others.length > 0) continue;
+    const modules = [...new Set(declared.map((service) => service.module))];
+    if (modules.length > 1) {
+      report(
+        `${packageName} declares services of the modules ${modules.join(", ")}: a contract package holds one manager module`,
+        declared[0]!,
+      );
+      continue;
+    }
+    for (const service of declared.filter((each) => each.name === each.module)) {
+      report(
+        `${service.className} is named after its module, ${service.module}, which has other services: name each service of a module, as in "${service.module}/members"`,
+        service,
+      );
+    }
   }
   return diagnostics;
 };

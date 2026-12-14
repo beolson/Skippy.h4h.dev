@@ -43,18 +43,6 @@ export class AccountCalendars extends Schema.Class<AccountCalendars>("AccountCal
   lastError: Schema.optional(Schema.String), // the connection's: a revoked credential
 }) {}
 
-/** What manageCalendars is asked to do, for one of the member's connected accounts. */
-export const CalendarCommand = Schema.Union([
-  Schema.TaggedStruct("discover", { accountId: Schema.Int }),
-  Schema.TaggedStruct("configure", {
-    accountId: Schema.Int,
-    calendarIds: Schema.Array(Schema.Int),
-    settings: SyncSettings,
-  }),
-  Schema.TaggedStruct("sync", { accountId: Schema.Int }), // Sync now: queued
-]);
-export type CalendarCommand = typeof CalendarCommand.Type;
-
 export class CalendarRejected extends Schema.TaggedError<CalendarRejected>()("CalendarRejected", {
   reason: Schema.Literals([
     "not-connected",
@@ -79,16 +67,6 @@ export class EventDraft extends Schema.Class<EventDraft>("EventDraft")({
   notes: Schema.optional(Schema.String),
   members: Schema.Array(Schema.Int),
 }) {}
-
-/** What manageEvents is asked to do. */
-export const EventCommand = Schema.Union([
-  Schema.TaggedStruct("create", { draft: EventDraft }),
-  Schema.TaggedStruct("update", { eventId: Schema.Int, draft: EventDraft }),
-  Schema.TaggedStruct("delete", { eventId: Schema.Int }),
-  Schema.TaggedStruct("restore", { eventId: Schema.Int }),
-  Schema.TaggedStruct("assign", { eventId: Schema.Int, memberIds: Schema.Array(Schema.Int) }),
-]);
-export type EventCommand = typeof EventCommand.Type;
 
 /** One or many events. A query with neither ids nor a range finds nothing, so none reads the whole calendar. */
 export class EventQuery extends Schema.Class<EventQuery>("EventQuery")({
@@ -143,22 +121,62 @@ export class EventRejected extends Schema.TaggedError<EventRejected>()("EventRej
 }) {}
 
 /**
- * The shared calendar, called only from the web app: for each connected account, which of its
- * calendars to sync, and the events. It never connects an account (AccountManager) and never
- * syncs (IntegrationManager): Sync now queues IntegrationManager's `sync-account` job.
+ * For each of a member's connected accounts, which of its calendars to sync and how often, called
+ * only from the web app. It never connects an account (AccountManager) and never syncs
+ * (IntegrationManager): `sync` queues IntegrationManager's `sync-account` job.
  */
-export class CalendarManager extends Manager.Contract<
-  CalendarManager,
+export class CalendarManagerCalendars extends Manager.Contract<
+  CalendarManagerCalendars,
   {
-    manageCalendars(
+    /** Each of the member's accounts, with its calendars and sync settings. */
+    list(memberId: number): Effect.Effect<ReadonlyArray<AccountCalendars>>;
+    /** Asks the provider for the account's calendars. */
+    discover(
       memberId: number,
-      command: CalendarCommand,
+      accountId: number,
     ): Effect.Effect<AccountCalendars, AccountNotFound | CalendarRejected>;
-    queryCalendars(memberId: number): Effect.Effect<ReadonlyArray<AccountCalendars>>;
-    manageEvents(
-      actorId: number,
-      command: EventCommand,
-    ): Effect.Effect<CalendarEvent, EventNotFound | EventRejected>;
-    queryEvents(query: EventQuery): Effect.Effect<ReadonlyArray<CalendarEvent>>;
+    /** Chooses the calendars to sync, and how; the first time, queues a sync at once. */
+    configure(
+      memberId: number,
+      accountId: number,
+      calendarIds: ReadonlyArray<number>,
+      settings: SyncSettings,
+    ): Effect.Effect<AccountCalendars, AccountNotFound | CalendarRejected>;
+    /** Sync now: queues a sync of the account. */
+    sync(
+      memberId: number,
+      accountId: number,
+    ): Effect.Effect<AccountCalendars, AccountNotFound | CalendarRejected>;
   }
->()("@h4hkit/skippy-calendar-manager-contract/calendar-manager") {}
+>()("@h4hkit/skippy-calendar-manager-contract/calendar-manager/calendars") {}
+
+/**
+ * The shared calendar's events, called only from the web app. Events made here can be changed;
+ * those synced from Google or iCloud are read-only, apart from who they are assigned to.
+ */
+export class CalendarManagerEvents extends Manager.Contract<
+  CalendarManagerEvents,
+  {
+    list(query: EventQuery): Effect.Effect<ReadonlyArray<CalendarEvent>>;
+    create(actorId: number, draft: EventDraft): Effect.Effect<CalendarEvent, EventRejected>;
+    update(
+      actorId: number,
+      eventId: number,
+      draft: EventDraft,
+    ): Effect.Effect<CalendarEvent, EventNotFound | EventRejected>;
+    delete(
+      actorId: number,
+      eventId: number,
+    ): Effect.Effect<CalendarEvent, EventNotFound | EventRejected>;
+    restore(
+      actorId: number,
+      eventId: number,
+    ): Effect.Effect<CalendarEvent, EventNotFound | EventRejected>;
+    /** Who the event is for: any event, synced or not. */
+    assign(
+      actorId: number,
+      eventId: number,
+      memberIds: ReadonlyArray<number>,
+    ): Effect.Effect<CalendarEvent, EventNotFound>;
+  }
+>()("@h4hkit/skippy-calendar-manager-contract/calendar-manager/events") {}

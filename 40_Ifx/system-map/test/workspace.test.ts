@@ -40,7 +40,8 @@ describe("the sample system", () => {
   test("finds every contract, with its kind", () => {
     const kinds = Object.fromEntries(map.services.map((each) => [each.className, each.kind]));
     expect(kinds).toEqual({
-      WelcomeManager: "manager",
+      WelcomeManagerGreetings: "manager",
+      WelcomeManagerHistory: "manager",
       DeliveryManager: "manager",
       FormattingEngine: "engine",
       PunctuationEngine: "engine",
@@ -48,14 +49,32 @@ describe("the sample system", () => {
       IdUtility: "utility",
       DatabaseUtility: "utility",
     });
-    expect(service("welcome-manager").id).toBe(key("welcome-manager"));
+    expect(service("welcome-manager/greetings").id).toBe(`${key("welcome-manager")}/greetings`);
     // No analysis gaps and no rule violations, apart from the database conventions: the sample's
     // one table keeps to the smallest shape that shows a ResourceAccess on Postgres.
     expect(map.diagnostics.filter((each) => !tableRules.has(each.rule ?? ""))).toEqual([]);
   });
 
+  test("groups a manager module's services", () => {
+    const modules = map.services
+      .filter((each) => each.kind === "manager")
+      .map((each) => [each.name, each.module]);
+    expect(modules).toEqual([
+      ["delivery-manager", "delivery-manager"],
+      ["welcome-manager/greetings", "welcome-manager"],
+      ["welcome-manager/history", "welcome-manager"],
+    ]);
+    expect(service("formatting-engine").module).toBeUndefined();
+    // Each service of the module has its own implementation, in the module's one package.
+    expect(steps("welcome-manager/history", "WelcomeManagerHistoryLive", "recent")).toEqual([
+      "message-access.listRecent",
+    ]);
+  });
+
   test("follows a use case's calls in order, through helpers", () => {
-    expect(steps("welcome-manager", "WelcomeManagerLive", "welcomeLater")).toEqual([
+    expect(
+      steps("welcome-manager/greetings", "WelcomeManagerGreetingsLive", "welcomeLater"),
+    ).toEqual([
       "formatting-engine.format",
       "punctuation-engine.punctuate",
       "id-utility.next",
@@ -83,7 +102,7 @@ describe("the sample system", () => {
   });
 
   test("links a contract's signatures to the source of the workspace types they name", () => {
-    const welcomeManager = service("welcome-manager");
+    const welcomeManager = service("welcome-manager/greetings");
     const welcomeLater = welcomeManager.operations.find((each) => each.name === "welcomeLater");
     // string and Effect come from dependencies, so they are not links.
     expect(welcomeLater?.references.map((each) => each.name)).toEqual([
@@ -107,7 +126,7 @@ describe("the sample system", () => {
 
     // The contract class itself, which names the same types.
     const contract = type(welcomeManager.type);
-    expect(contract?.declarations[0]?.source).toContain("export class WelcomeManager");
+    expect(contract?.declarations[0]?.source).toContain("export class WelcomeManagerGreetings");
     expect(contract?.references.map((each) => each.name)).toEqual([
       "InvalidName",
       "Welcome",
@@ -122,19 +141,19 @@ describe("the sample system", () => {
       );
       return map.types.find((each) => each.id === found?.type);
     };
-    const live = source("welcome-manager", "WelcomeManagerLive");
+    const live = source("welcome-manager/greetings", "WelcomeManagerGreetingsLive");
     expect(live?.role).toBe("implementation");
     expect(live?.declarations[0]?.source).toContain(
-      "export const WelcomeManagerLive = Manager.layer(",
+      "export const WelcomeManagerGreetingsLive = Manager.layer(",
     );
     const database = source("database-utility", "DatabaseUtilityPostgres");
     expect(database?.package).toBe("@sample/database-utility-postgres");
     expect(database?.declarations[0]?.source).toContain(
       "export const DatabaseUtilityPostgres = Utility.layer(",
     );
-    expect(map.types.find((each) => each.id === service("welcome-manager").type)?.role).toBe(
-      "contract",
-    );
+    expect(
+      map.types.find((each) => each.id === service("welcome-manager/greetings").type)?.role,
+    ).toBe("contract");
   });
 
   test("maps the schema", () => {
@@ -151,9 +170,9 @@ describe("the sample system", () => {
     expect(map.clients.map((each) => each.name)).toEqual(["web", "worker"]);
     const web = map.clients.find((each) => each.name === "web");
     expect(web?.calls.map(short).sort()).toEqual([
-      "welcome-manager.greet",
-      "welcome-manager.recent",
-      "welcome-manager.welcomeLater",
+      "greetings.greet",
+      "greetings.welcomeLater",
+      "history.recent",
     ]);
     expect(web?.bindings).toContain("MessageAccessPostgres");
     expect(web?.bindings).toContain("DatabaseUtilityPostgres");
