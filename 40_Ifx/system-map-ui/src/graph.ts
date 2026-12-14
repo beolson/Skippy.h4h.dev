@@ -43,7 +43,8 @@ export interface Graph {
 /** What the diagram leaves out. */
 export interface ViewOptions {
   /**
-   * Modules to leave out, by module name (`account-manager`), or services in no module by id, with
+   * Boxes to leave out: clients by id, schemas by `schemaNodeId` (and, in the Schema view, tables
+   * by id), and modules by module name (`account-manager`), or services in no module by id, with
    * every service in them and the clients that call only them. A hidden service takes its calls
    * with it; with the queue utility hidden, a queued call between managers is drawn straight from
    * one manager to the other.
@@ -325,17 +326,20 @@ class GraphBuilder {
     return id;
   }
 
-  /** The box for the schema a table is in. */
-  schema(tableId: string): string {
+  /** The box for the schema a table is in, unless the schema is hidden. */
+  schema(tableId: string): string | undefined {
     const schema = schemaName(this.map.schema.tables.find((each) => each.id === tableId));
     const id = schemaNodeId(schema);
+    if (this.options.hiddenModules.has(id)) return undefined;
     if (!this.nodes.has(id)) {
       this.nodes.set(id, { id, kind: "resource", title: capitalized(schema) });
     }
     return id;
   }
 
-  client(id: string): string {
+  /** A client's box, unless it is hidden. */
+  client(id: string): string | undefined {
+    if (this.options.hiddenModules.has(id)) return undefined;
     if (!this.nodes.has(id)) {
       const client = this.map.clients.find((each) => each.id === id);
       this.nodes.set(id, { id, kind: "client", title: capitalized(client?.name ?? id) });

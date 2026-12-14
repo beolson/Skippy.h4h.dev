@@ -41,7 +41,6 @@ import {
   serviceTitle,
   tablesIn,
 } from "./graph";
-import type { DatabaseView } from "./database";
 import { ChangeBadge } from "./nodes";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -55,17 +54,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarInput,
+  SidebarMenuAction,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -414,6 +412,7 @@ const layers = [
   ["engine", "Engines"],
   ["resource-access", "Resource Access"],
   ["utility", "Utilities"],
+  ["resource", "Schemas"],
 ] as const;
 
 /**
@@ -431,6 +430,7 @@ const ServiceNav = ({
   onToggleModule,
   onUseCase,
   onSelect,
+  onShowTable,
 }: {
   map: SystemMap;
   modules: ReadonlyArray<ManagerModule>;
@@ -442,6 +442,8 @@ const ServiceNav = ({
   onToggleModule: (module: string) => void;
   onUseCase: (manager: string, operation: string) => void;
   onSelect: (id: string) => void;
+  /** Shows a table in the Schema view. */
+  onShowTable: (id: string) => void;
 }) => {
   const shown = modules.filter(
     (module) =>
@@ -459,14 +461,30 @@ const ServiceNav = ({
         matches(query, client.name) || calls.some((call) => matches(query, call.label)),
     )
     .sort((a, b) => a.client.name.localeCompare(b.client.name));
-  if (shown.length === 0 && clients.length === 0) {
+  if (shown.length === 0 && clients.length === 0 && schemasMatching(map, query).length === 0) {
     return <p className="px-4 py-2 text-sm text-muted-foreground">No use case matches.</p>;
   }
   return layers.map(([kind, heading]) => {
     const groups =
       kind === "client"
         ? clients.map(clientGroup)
-        : shown.filter((module) => module.kind === kind).map(moduleGroup);
+        : kind === "resource"
+          ? schemasMatching(map, query).map((schema) => (
+              <SchemaGroup
+                key={schema}
+                map={map}
+                schema={schema}
+                query={query}
+                selected={selected}
+                diff={diff}
+                hidden={hidden}
+                tableEyes={false}
+                onToggle={onToggleModule}
+                onSelect={onSelect}
+                onShowTable={onShowTable}
+              />
+            ))
+          : shown.filter((module) => module.kind === kind).map(moduleGroup);
     if (groups.length === 0) return null;
     return (
       <div key={kind} className="pt-2">
@@ -488,7 +506,9 @@ const ServiceNav = ({
         id={client.id}
         title={capitalized(client.name)}
         kind="client"
+        muted={hidden.has(client.id)}
         change={diff?.changes[client.id]}
+        action={eye(hidden.has(client.id), () => onToggleModule(client.id))}
       >
         <SidebarMenu>
           <SidebarMenuItem>
@@ -531,11 +551,7 @@ const ServiceNav = ({
         change={moduleChange(module.services.map((service) => serviceChange(service, diff)))}
         kind={module.kind}
         muted={isHidden}
-        action={{
-          title: isHidden ? "Show on the diagram" : "Hide from the diagram",
-          onClick: () => onToggleModule(module.module),
-          children: isHidden ? <EyeOff /> : <Eye />,
-        }}
+        action={eye(isHidden, () => onToggleModule(module.module))}
       >
         {isHidden ? (
           <p className="px-2 py-1 text-xs text-muted-foreground">Hidden from the diagram.</p>
@@ -574,43 +590,70 @@ const ServiceNav = ({
   }
 };
 
-/** The Schema view's sidebar: each schema and its tables. */
-const SchemaNav = ({
+/** The eye that hides a box, or shows it again. */
+const eye = (isHidden: boolean, onClick: () => void) => ({
+  title: isHidden ? "Show on the diagram" : "Hide from the diagram",
+  onClick,
+  children: isHidden ? <EyeOff /> : <Eye />,
+});
+
+/** The schemas, sorted, that match the search: by name or by a table's. */
+const schemasMatching = (map: SystemMap, query: string) =>
+  [...new Set(map.schema.tables.map((table) => schemaName(table)))]
+    .sort()
+    .filter(
+      (schema) =>
+        matches(query, schema) || tablesIn(map, schema).some((table) => matches(query, table.name)),
+    );
+
+/**
+ * A schema and its tables. Clicking a table shows it in the Schema view; in the Schema view
+ * itself, each table has an eye to hide it.
+ */
+const SchemaGroup = ({
   map,
+  schema,
   query,
   selected,
   diff,
+  hidden,
+  tableEyes,
+  onToggle,
   onSelect,
+  onShowTable,
 }: {
   map: SystemMap;
+  schema: string;
   query: string;
   selected: string | undefined;
   diff: SystemDiff | undefined;
+  hidden: ReadonlySet<string>;
+  tableEyes: boolean;
+  onToggle: (id: string) => void;
   onSelect: (id: string) => void;
+  onShowTable: (id: string) => void;
 }) => {
-  const schemas = [...new Set(map.schema.tables.map((table) => schemaName(table)))].sort();
-  const shown = schemas.filter(
-    (schema) =>
-      matches(query, schema) || tablesIn(map, schema).some((table) => matches(query, table.name)),
-  );
-  if (shown.length === 0) {
-    return <p className="px-4 py-2 text-sm text-muted-foreground">No table matches.</p>;
-  }
-  return shown.map((schema) => {
-    const filter = matches(query, schema) ? "" : query;
-    return (
-      <NavGroup
-        key={schema}
-        id={schemaNodeId(schema)}
-        title={schema}
-        change={diff && moduleChange(tablesIn(map, schema).map((table) => diff.changes[table.id]))}
-      >
+  const id = schemaNodeId(schema);
+  const isHidden = hidden.has(id);
+  const filter = matches(query, schema) ? "" : query;
+  return (
+    <NavGroup
+      id={id}
+      title={schema}
+      kind="resource"
+      muted={isHidden}
+      change={diff && moduleChange(tablesIn(map, schema).map((table) => diff.changes[table.id]))}
+      action={eye(isHidden, () => onToggle(id))}
+    >
+      {isHidden ? (
+        <p className="px-2 py-1 text-xs text-muted-foreground">Hidden from the diagram.</p>
+      ) : (
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              isActive={selected === schemaNodeId(schema)}
+              isActive={selected === id}
               className="text-muted-foreground"
-              onClick={() => onSelect(schemaNodeId(schema))}
+              onClick={() => onSelect(id)}
             >
               The schema
             </SidebarMenuButton>
@@ -618,26 +661,43 @@ const SchemaNav = ({
           {tablesIn(map, schema)
             .filter((table) => matches(filter, table.name))
             .sort((a, b) => a.name.localeCompare(b.name))
-            .map((table) => (
-              <SidebarMenuItem key={table.id}>
-                <SidebarMenuButton
-                  isActive={selected === table.id}
-                  className="font-mono text-xs"
-                  onClick={() => onSelect(table.id)}
-                >
-                  {table.name}
-                </SidebarMenuButton>
-                {diff?.changes[table.id] && (
-                  <SidebarMenuBadge>
-                    <ChangeBadge change={diff.changes[table.id]} />
-                  </SidebarMenuBadge>
-                )}
-              </SidebarMenuItem>
-            ))}
+            .map((table) => {
+              const tableHidden = tableEyes && hidden.has(table.id);
+              return (
+                <SidebarMenuItem key={table.id}>
+                  <SidebarMenuButton
+                    isActive={selected === table.id}
+                    className={`font-mono text-xs ${tableHidden ? "text-muted-foreground" : ""}`}
+                    onClick={() => onShowTable(table.id)}
+                  >
+                    <span>{table.name}</span>
+                    <ChangeBadge change={diff?.changes[table.id]} />
+                  </SidebarMenuButton>
+                  {tableEyes && (
+                    <SidebarMenuAction {...eye(tableHidden, () => onToggle(table.id))} />
+                  )}
+                </SidebarMenuItem>
+              );
+            })}
         </SidebarMenu>
-      </NavGroup>
-    );
-  });
+      )}
+    </NavGroup>
+  );
+};
+
+/** The Schema view's sidebar: each schema and its tables, each one to show or hide. */
+const SchemaNav = ({
+  map,
+  query,
+  ...props
+}: Omit<ComponentProps<typeof SchemaGroup>, "schema" | "tableEyes">) => {
+  const shown = schemasMatching(map, query);
+  if (shown.length === 0) {
+    return <p className="px-4 py-2 text-sm text-muted-foreground">No table matches.</p>;
+  }
+  return shown.map((schema) => (
+    <SchemaGroup key={schema} map={map} schema={schema} query={query} tableEyes {...props} />
+  ));
 };
 
 /** The sidebar group a box or table is listed in: its module's, client's or schema's. */
@@ -665,8 +725,7 @@ export const AppSidebar = ({
   selected,
   onSelect,
   diff,
-  databaseView,
-  onDatabaseView,
+  onShowTable,
   comparison,
   ...props
 }: Omit<ComponentProps<typeof Sidebar>, "onSelect"> & {
@@ -682,8 +741,8 @@ export const AppSidebar = ({
   selected: string | undefined;
   onSelect: (id: string) => void;
   diff: SystemDiff | undefined;
-  databaseView: DatabaseView;
-  onDatabaseView: (view: DatabaseView) => void;
+  /** Shows a table in the Schema view, its schema opened around it. */
+  onShowTable: (id: string) => void;
   comparison: Comparison | undefined;
 }) => {
   const [query, setQuery] = useState("");
@@ -749,6 +808,7 @@ export const AppSidebar = ({
                 onToggleModule={onToggleModule}
                 onUseCase={onUseCase}
                 onSelect={onSelect}
+                onShowTable={onShowTable}
               />
             ) : (
               <SchemaNav
@@ -756,32 +816,14 @@ export const AppSidebar = ({
                 query={query}
                 selected={selected}
                 diff={diff}
+                hidden={hiddenModules}
+                onToggle={onToggleModule}
                 onSelect={onSelect}
+                onShowTable={onShowTable}
               />
             ))}
         </OpenGroups.Provider>
       </SidebarContent>
-      {tab === "schema" && (
-        <SidebarFooter className="border-t border-sidebar-border">
-          <RadioGroup
-            value={databaseView}
-            onValueChange={(value) => onDatabaseView(value === "schemas" ? "schemas" : "tables")}
-            className="gap-1 px-2 py-1"
-          >
-            {(
-              [
-                ["tables", "Whole database"],
-                ["schemas", "Schemas only"],
-              ] as const
-            ).map(([value, label]) => (
-              <Label key={value} className="flex items-center gap-2 py-1 text-sm font-normal">
-                <RadioGroupItem value={value} />
-                {label}
-              </Label>
-            ))}
-          </RadioGroup>
-        </SidebarFooter>
-      )}
       <SidebarRail />
     </Sidebar>
   );

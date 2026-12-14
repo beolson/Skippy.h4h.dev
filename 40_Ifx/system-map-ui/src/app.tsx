@@ -59,7 +59,7 @@ import {
   type ViewOptions,
   withChanges,
 } from "./graph";
-import { databaseFlow, type DatabaseView, type Sizes, withRemovedColumns } from "./database";
+import { databaseFlow, type Sizes, withRemovedColumns } from "./database";
 import {
   ChangedFiles,
   ChangesPanel,
@@ -82,6 +82,7 @@ import {
   ChangeBadge,
   edgeTypes,
   type FrameNode,
+  type FrameToggleNode,
   type ModuleNode,
   type ModuleTitleNode,
   nodeTypes,
@@ -281,7 +282,14 @@ const obstaclesOf = (nodes: ReadonlyArray<Node>): Array<Obstacle> | undefined =>
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const obstacles: Array<Obstacle> = [];
   for (const node of nodes) {
-    if (node.type === "frame" || node.type === "module" || node.type === "moduleTitle") continue;
+    if (
+      node.type === "frame" ||
+      node.type === "frameToggle" ||
+      node.type === "module" ||
+      node.type === "moduleTitle"
+    ) {
+      continue;
+    }
     const width = node.measured?.width;
     const height = node.measured?.height;
     if (!width || !height) return undefined;
@@ -364,7 +372,6 @@ export const App = () => {
   const [selected, setSelected] = useState<string>();
   const [current, setCurrent] = useState<UseCase>();
   const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
-  const [databaseView, setDatabaseView] = useState<DatabaseView>("tables");
   /** Manager modules left out, by module name. */
   const [hiddenModules, setHiddenModules] = useState<ReadonlySet<string>>(new Set());
   /** Modules drawn open, around their services; every other module is one closed box. */
@@ -540,7 +547,7 @@ export const App = () => {
     [shown, current, chosen, options],
   );
   // Re-fit when the set of boxes changes, but not for a use case or a selection.
-  const flowKey = `${tab}|${databaseView}|${[...hiddenModules].sort().join(",")}|${[...expandedModules].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
+  const flowKey = `${tab}|${[...hiddenModules].sort().join(",")}|${[...expandedModules].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
   /** The tables' measured sizes, for the diagram they were measured in. */
   const [measured, setMeasured] = useState<{ key: string; sizes: Sizes }>();
   const sizes = measured?.key === flowKey ? measured.sizes : undefined;
@@ -548,7 +555,9 @@ export const App = () => {
   const layoutKey = `${flowKey}|${sizes ? "measured" : "estimated"}`;
   const flow = useMemo(() => {
     if (!shown || !graph) return { nodes: [], edges: [] };
-    if (tab === "schema") return databaseFlow(all ?? shown, diff, databaseView, selected, sizes);
+    if (tab === "schema") {
+      return databaseFlow(all ?? shown, diff, selected, expandedModules, hiddenModules, sizes);
+    }
     return toFlow(graph, highlight, selectedBox, proposed);
   }, [
     shown,
@@ -560,11 +569,19 @@ export const App = () => {
     selected,
     selectedBox,
     proposed,
-    databaseView,
+    expandedModules,
+    hiddenModules,
     sizes,
   ]);
 
-  type AnyNode = BoxNode | TableNode | FrameNode | SchemaNode | ModuleNode | ModuleTitleNode;
+  type AnyNode =
+    | BoxNode
+    | TableNode
+    | FrameNode
+    | FrameToggleNode
+    | SchemaNode
+    | ModuleNode
+    | ModuleTitleNode;
   const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   /** The diagram the boxes were laid out for: within it, boxes stay where they were dragged. */
@@ -593,11 +610,11 @@ export const App = () => {
     setEdges(flow.edges as Array<Edge>);
   }, [flow, layoutKey, setNodes, setEdges]);
 
-  // The whole-database view is laid out on estimated table sizes first; once every table has been
-  // measured, it is laid out again on the real ones, so no two tables overlap.
+  // The Schema view is laid out on estimated sizes first; once every table and schema box has
+  // been measured, it is laid out again on the real ones, so no two overlap.
   useEffect(() => {
-    if (sizes || tab !== "schema" || databaseView !== "tables") return;
-    const tables = nodes.filter((node) => node.type === "table");
+    if (sizes || tab !== "schema") return;
+    const tables = nodes.filter((node) => node.type === "table" || node.type === "schema");
     if (tables.length === 0 || tables.some((node) => !node.measured?.width)) return;
     setMeasured({
       key: flowKey,
@@ -608,7 +625,7 @@ export const App = () => {
         ]),
       ),
     });
-  }, [nodes, sizes, tab, databaseView, flowKey]);
+  }, [nodes, sizes, tab, flowKey]);
 
   // Routes, from libavoid once it has loaded, made again whenever a box moves or is measured.
   const [avoid, setAvoid] = useState<Awaited<ReturnType<typeof loadRouter>>>();
@@ -640,6 +657,18 @@ export const App = () => {
     if (module === undefined || expandedModules.has(module)) return;
     setExpandedModules((now) => new Set(now).add(module));
   };
+  /**
+   * Shows a table, or a schema, in the Schema view: its schema opened around it, and a table
+   * opened to its columns.
+   */
+  const showTable = (id: string) => {
+    const table = (all ?? shown)?.schema.tables.find((each) => each.id === id);
+    const open = table ? [schemaNodeId(schemaName(table)), table.id] : [id];
+    setExpandedModules((now) => new Set([...now, ...open]));
+    setTab("schema");
+    setCurrent(undefined);
+    setSelected(id);
+  };
   /** From the sidebar: a use case or a box, with its module opened. */
   const pickUseCase = (manager: string, operation: string) => {
     // A service a comparison removed has no use case to trace: show what it was.
@@ -664,7 +693,11 @@ export const App = () => {
     setHiddenModules(next);
     const inIt = (id: string | undefined) => {
       const service = shown?.services.find((each) => each.id === id);
-      return id === moduleNodeId(module) || (service !== undefined && hideKey(service) === module);
+      return (
+        id === module ||
+        id === moduleNodeId(module) ||
+        (service !== undefined && hideKey(service) === module)
+      );
     };
     if (inIt(current?.manager)) setCurrent(undefined);
     if (inIt(selected)) setSelected(undefined);
@@ -789,8 +822,7 @@ export const App = () => {
           setCurrent(undefined);
         }}
         diff={diff}
-        databaseView={databaseView}
-        onDatabaseView={setDatabaseView}
+        onShowTable={showTable}
         comparison={
           map && !fromFile && (commitList || designs.length > 0)
             ? {
@@ -913,13 +945,16 @@ export const App = () => {
                     setSelected(id === selected ? undefined : id);
                   }}
                   onNodeDoubleClick={(_, node) => {
-                    // Double-click opens a closed module, or closes an open one by its frame.
+                    // Double-click opens a closed module, or closes an open one by its frame; a
+                    // schema's box or frame opens and closes it, and a table its columns.
                     const module =
                       node.type === "box"
                         ? (node.data as BoxNode["data"]).module
                         : node.type === "module" || node.type === "moduleTitle"
                           ? (node.data as ModuleNode["data"]).module
-                          : undefined;
+                          : node.type === "schema" || node.type === "frame" || node.type === "table"
+                            ? node.id
+                            : undefined;
                     if (module !== undefined) toggleExpanded(module);
                   }}
                   onPaneClick={() => setSelected(undefined)}
@@ -986,11 +1021,7 @@ export const App = () => {
                     onSelect={setSelected}
                     onOpenType={openType}
                     onOpenFile={setDiffFile}
-                    onShowTable={(table) => {
-                      setTab("schema");
-                      setDatabaseView("tables");
-                      setSelected(table);
-                    }}
+                    onShowTable={showTable}
                   />
                 </Closable>
               )}

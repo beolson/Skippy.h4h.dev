@@ -31,6 +31,8 @@ export type BoxData = {
 export type BoxNode = Node<BoxData, "box">;
 export type TableNodeData = {
   table: Table;
+  /** Drawn with its columns; closed, it is its name alone. */
+  open?: boolean;
   dimmed: boolean;
   selected?: boolean;
   change?: Change | undefined;
@@ -52,6 +54,7 @@ export type SchemaNodeData = {
   proposed?: boolean | undefined;
 };
 export type FrameNode = Node<SchemaNodeData, "frame">;
+export type FrameToggleNode = Node<{ schema: string; dimmed: boolean }, "frameToggle">;
 /** A module drawn around its services, in the Services view. */
 export type ModuleNodeData = {
   title: string;
@@ -166,13 +169,24 @@ export const ChangeBadge = ({
     </span>
   ) : null;
 
-/** Opens or closes a module, by name: given to the diagram's boxes by the app. */
+/**
+ * Opens or closes a box, given to the diagram's boxes by the app: a module, by name; a schema, by
+ * its `schemaNodeId`; a table, by id.
+ */
 export const ToggleModule = createContext<(module: string) => void>(() => undefined);
 
 /** The button that opens a closed module, or closes an open one. */
-const ModuleToggle = ({ module, open }: { module: string; open: boolean }) => {
+const ModuleToggle = ({
+  module,
+  open,
+  what = "module",
+}: {
+  module: string;
+  open: boolean;
+  what?: string;
+}) => {
   const toggle = useContext(ToggleModule);
-  const label = open ? "Close module" : "Open module";
+  const label = open ? `Close ${what}` : `Open ${what}`;
   const Icon = open ? ChevronsDownUp : ChevronsUpDown;
   return (
     <button
@@ -265,6 +279,16 @@ export const FrameView = ({ data }: NodeProps<FrameNode>) => (
   </div>
 );
 
+/**
+ * The button that closes an open schema: a node of its own in the frame's head, above the arrows
+ * that cross the head, as a module's title is.
+ */
+export const FrameToggleView = ({ data }: NodeProps<FrameToggleNode>) => (
+  <div className="frame-toggle">
+    <ModuleToggle module={`schema:${data.schema}`} open what="schema" />
+  </div>
+);
+
 /** A module drawn around its services: its stereotype and name over them. */
 export const ModuleView = ({ data }: NodeProps<ModuleNode>) => (
   <div className={`${className("module-frame", data)} kind-${data.kind}`}>
@@ -293,6 +317,7 @@ export const SchemaView = ({ data }: NodeProps<SchemaNode>) => (
       <span className="title">{data.schema}</span>
       <span className="owner">{owned(data.owners)}</span>
       <ChangeBadge change={data.change} corner />
+      <ModuleToggle module={`schema:${data.schema}`} open={false} what="schema" />
     </div>
     <ul>
       {(data.tables ?? []).map((table) => (
@@ -315,32 +340,35 @@ export const TableView = ({ data }: NodeProps<TableNode>) => (
       <span className="title">{data.table.name}</span>
       <span className="owner">{data.table.package}</span>
       <ChangeBadge change={data.change} corner />
+      <ModuleToggle module={data.table.id} open={data.open ?? false} what="table" />
     </div>
-    <ul>
-      {data.table.columns.map((column) => (
-        <li
-          key={column.name}
-          className={
-            data.columns?.get(column.name) ? `change-${data.columns.get(column.name)}` : ""
-          }
-        >
-          <span className="column-name">
-            <ChangeBadge change={data.columns?.get(column.name)} /> {column.name}
-          </span>
-          <span className="column-type">
-            {column.type}
-            {column.enumValues ? ` (${column.enumValues.join(" | ")})` : ""}
-          </span>
-          <span className="badges">
-            {column.primaryKey && <span className="badge pk">PK</span>}
-            {column.references && <span className="badge fk">FK</span>}
-            {column.unique && !column.primaryKey && <span className="badge">unique</span>}
-            {column.notNull && !column.primaryKey && <span className="badge">not null</span>}
-            {column.hasDefault && <span className="badge">default</span>}
-          </span>
-        </li>
-      ))}
-    </ul>
+    {data.open && (
+      <ul>
+        {data.table.columns.map((column) => (
+          <li
+            key={column.name}
+            className={
+              data.columns?.get(column.name) ? `change-${data.columns.get(column.name)}` : ""
+            }
+          >
+            <span className="column-name">
+              <ChangeBadge change={data.columns?.get(column.name)} /> {column.name}
+            </span>
+            <span className="column-type">
+              {column.type}
+              {column.enumValues ? ` (${column.enumValues.join(" | ")})` : ""}
+            </span>
+            <span className="badges">
+              {column.primaryKey && <span className="badge pk">PK</span>}
+              {column.references && <span className="badge fk">FK</span>}
+              {column.unique && !column.primaryKey && <span className="badge">unique</span>}
+              {column.notNull && !column.primaryKey && <span className="badge">not null</span>}
+              {column.hasDefault && <span className="badge">default</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )}
     <Handles />
   </div>
 );
@@ -458,6 +486,7 @@ export const nodeTypes = {
   box: BoxView,
   table: TableView,
   frame: FrameView,
+  frameToggle: FrameToggleView,
   schema: SchemaView,
   module: ModuleView,
   moduleTitle: ModuleTitleView,
