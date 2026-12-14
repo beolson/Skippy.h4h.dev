@@ -1,80 +1,79 @@
 ---
 name: feature-design
-description: Start a new Skippy feature, from its functional requirements to an approved design (*.design.json) reviewed in `just map`. Use when the user hands over requirements, describes a new feature, or asks for a design or proposed services, contracts or tables. Does not implement anything.
+description: Turn a feature's approved requirements (and UI design) into a technical design (the services, contracts, calls and data it adds or changes), refined with the user until approved. Use when the user asks for a technical or system design, proposed services, contracts or tables for a feature. Does not implement anything. Steps 3–4 of the feature process.
 ---
 
 # Feature design: questions → technical design → refine → approval
 
-You run phases 3–4 of [Feature-Dev-Process.md](../../../Feature-Dev-Process.md). Read it first, and
-its **Design checklist** in full. The user owns the requirements and every sign-off; you do the
-analysis and the design. **Write no implementation code in this skill.**
+Steps 3–4 of the feature process: requirements → UI design → technical design → build and review →
+close-out. You propose and refine; the user approves. **Write no implementation code in this skill.**
 
-## 1. Set up
+## 0. Project settings
 
-1. Name the feature: short kebab case, `<feature>`. Confirm it with the user if it isn't obvious.
-2. Branch `feature/<feature>` from an up-to-date `main`. Design and build share this branch and ship
-   as one PR.
-3. The feature's folder is `10_Docs/designs/<feature>/`.
+Read the project's feature-process doc: `10_Docs/feature-process.md`, or the one CLAUDE.md names.
+From its **Project settings**, this skill uses the feature folder, the architecture docs, and the
+technical design's format, check and review tool. Read its **Design checklist** in full, then the
+architecture docs it points to (in `10_Docs/`): layers, who may call whom, naming, data conventions.
 
-## 2. Requirements and UI
+If the project has no design format of its own, write the design as `<feature folder>/Design.md`:
+the components with their responsibilities and operations, the calls between them, the data model,
+and the background jobs. Use diagrams where they help.
 
-- Read `10_Docs/designs/<feature>/FunctionalRequirements.md`. If it doesn't exist, or the feature
-  was only described in chat, run `/feature-requirements` first.
-- If the feature has screens, read `UIDesign.md` and the prototypes at `/prototypes/<feature>`. Its
-  "what each screen needs" is what the contracts must answer. If the feature has screens but no UI
-  design yet, offer `/feature-ui-design` first.
+## 1. Read
 
-## 3. Questions
+1. `<feature folder>/FunctionalRequirements.md`, decisions included. If it doesn't exist, run
+   `/feature-requirements` first.
+2. `<feature folder>/UIDesign.md`, if there is one. Its "what each screen needs from the system" is
+   what the design must provide. If the feature has screens but no UI design, offer
+   `/feature-ui-design` first.
+3. The system as it is now: the architecture docs, and the code or map of what exists.
 
-Read [system-taxonomy.md](../../../10_Docs/system-taxonomy.md),
-[persistence.md](../../../10_Docs/persistence.md#table-conventions) and the current map (`just map-json`
-or the code), then ask the technical questions whose answers change the design:
+## 2. Ask
 
-- **At most 2 questions per round**, numbered, each with a recommended option (AskUserQuestion).
-- Ask first about scope: what is in v1, and what waits.
-- Then: where identity comes from, how scheduled work runs, what outside accounts or credentials
-  are needed, anything the checklist leaves open.
+Ask the technical questions whose answers change the design:
 
-**Record every answer** at once in a `## Decisions` section at the end of
-`FunctionalRequirements.md`: one line each, with the date. Scope cuts go there too. Decisions never
-live only in the chat: the build starts from a cleared session.
+- **At most 2 questions per round**, numbered, each with a recommended option.
+- Typical ones: where identity and permissions come from, how scheduled or background work runs,
+  which outside services are involved and what credentials they need, what can wait.
 
-## 4. Draft the design
+**Record each answer** at once under `## Decisions` in `FunctionalRequirements.md`, one dated line
+each. Decisions never live only in the chat.
 
-1. Write `10_Docs/designs/<feature>/<feature>.design.json`. The format is in
-   [system-map.md](../../../10_Docs/system-map.md#designing-changes).
-2. Start from the **fewest services that do the job**, and check the draft against every point of the
-   Design checklist before showing it. Common misses: too many services, strategies at the manager
-   layer, a Utility with one caller, tables without audit columns or foreign keys.
-3. Run `just design 10_Docs/designs/<feature>/<feature>.design.json` until it reports no problems.
+## 3. Draft
 
-## 5. Report
+1. Write the design in the project's format.
+2. Start from the **fewest components that do the job**. Check the draft against every point of the
+   project's design checklist and the architecture rules before showing it.
+3. Run the project's design check until it reports no problems.
+
+## 4. Report
 
 End every design round in this shape:
 
-- **Services:** a table of each service: kind, what it does, its operations.
-- **Tables:** grouped by schema.
+- **Components:** a table of what each one is, what it does, and its operations.
+- **Data:** what is stored, grouped as the project groups it.
+- **Coverage:** each requirement (and each screen's needs) and what provides it.
 - **What you need to provide:** accounts, app registrations, keys, anything outside the repo. The
   user can start on these during the review.
-- **To review:** `just map`, then pick the design under **Compare with**. The page reloads within 2
-  seconds of each edit.
+- **To review:** how to open the design in the project's review tool.
 - **Open questions:** numbered, or "none".
 
-## 6. Refine
+## 5. Refine
 
 For each round of feedback:
 
-- When the user asks "what is X" or "why X", answer first. Change it only once they say so.
-- When you disagree, say why. Don't comply silently.
-- Edit the design, rerun `just design`, and add each decision to `## Decisions`.
+- When the user asks "what is X" or "why X", answer first, and change it only once they say so.
+- When you disagree, say why instead of complying silently.
+- Edit the design, rerun the check, and add each decision to `## Decisions`.
 - Say what changed and why, then end with the numbered **Open questions**.
-- **If the map or the framework gets in the way**, fix it on this branch in its own commit. If the fix
-  is big, offer a separate branch.
+- **When a tool or framework gets in the way**, fix it on the feature branch in a commit of its own.
+  If the fix is big, offer a separate branch.
+- **When feedback states a standing rule** (one that should hold for every future design), offer to
+  add it to the project's design checklist.
 
-## 7. Approval
+## 6. Approval
 
 The design is approved only when the user says so in so many words. Then:
 
-1. Commit `FunctionalRequirements.md` (with its decisions) and the design together, on
-   `feature/<feature>`.
-2. Tell the user the next step: clear the session (`/clear`), then run `/feature-build <feature>`.
+1. Commit the requirements (with their decisions) and the design together on the feature branch.
+2. Next: `/feature-build <feature>`, after `/clear`.

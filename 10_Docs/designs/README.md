@@ -1,6 +1,6 @@
 # Designs
 
-Each feature in progress has a folder here, `<feature>/`, holding its `FunctionalRequirements.md` and its `<feature>.design.json`. The whole cycle, from requirements to closing a feature out, is in [Feature-Dev-Process.md](../../Feature-Dev-Process.md).
+Each feature in progress has a folder here, `<feature>/`, holding its `FunctionalRequirements.md` and its `<feature>.design.json`. The whole cycle, from requirements to closing a feature out, is in [feature-process.md](../feature-process.md).
 
 A design proposes changes to the services, their contracts, the calls between them and the database schema, before any code is written. It doesn't cover how an operation does its work. The format and how a design is applied are in [system-map.md](../system-map.md#designing-changes).
 
