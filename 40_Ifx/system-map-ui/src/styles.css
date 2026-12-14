@@ -804,3 +804,8 @@ button.link.strong {
   border: 1px solid;
   border-radius: 3px;
 }
+
+/* The sidebar's list scrolls with a scroll bar you can see: shadcn's hides it. */
+.sidebar-scroll {
+  scrollbar-width: thin;
+}

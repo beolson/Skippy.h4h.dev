@@ -17,11 +17,22 @@ import {
   Network,
   Search,
 } from "lucide-react";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { designPrefix, useCaseChange } from "./changes";
 import {
   type BoxKind,
   capitalized,
+  hideKey,
+  moduleOfNode,
+  schemaOfNode,
   type ManagerModule,
   schemaName,
   schemaNodeId,
@@ -263,39 +274,53 @@ const Swatch = ({ kind, className = "" }: { kind: BoxKind; className?: string })
 );
 
 /** A collapsible group of the sidebar, as in shadcn's sidebar-02 block. */
+/** Which of the sidebar's groups are open, by id: all start closed. */
+const OpenGroups = createContext<{
+  isOpen: (id: string) => boolean;
+  setOpen: (id: string, open: boolean) => void;
+}>({ isOpen: () => false, setOpen: () => undefined });
+
 const NavGroup = ({
+  id,
   title,
   kind,
   muted = false,
-  defaultOpen = true,
   action,
   children,
 }: {
+  /** Its id among the sidebar's groups, for whether it is open. */
+  id: string;
   title: string;
   /** Colors a swatch beside the title as the diagram colors its boxes. */
   kind?: BoxKind | undefined;
   muted?: boolean;
-  defaultOpen?: boolean;
   action?: ComponentProps<typeof SidebarGroupAction>;
   children: ReactNode;
-}) => (
-  <Collapsible defaultOpen={defaultOpen} className="group/collapsible">
-    <SidebarGroup>
-      <SidebarGroupLabel
-        render={<CollapsibleTrigger />}
-        className={`group/label text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${action ? "pr-8" : ""} ${muted ? "text-muted-foreground line-through" : ""}`}
-      >
-        {kind && <Swatch kind={kind} className="mr-2" />}
-        <span className="truncate">{title}</span>
-        <ChevronRight className="ml-auto transition-transform group-data-open/collapsible:rotate-90" />
-      </SidebarGroupLabel>
-      {action && <SidebarGroupAction {...action} />}
-      <CollapsibleContent>
-        <SidebarGroupContent>{children}</SidebarGroupContent>
-      </CollapsibleContent>
-    </SidebarGroup>
-  </Collapsible>
-);
+}) => {
+  const groups = useContext(OpenGroups);
+  return (
+    <Collapsible
+      open={groups.isOpen(id)}
+      onOpenChange={(open) => groups.setOpen(id, open)}
+      className="group/collapsible"
+    >
+      <SidebarGroup>
+        <SidebarGroupLabel
+          render={<CollapsibleTrigger />}
+          className={`group/label text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${action ? "pr-8" : ""} ${muted ? "text-muted-foreground" : ""}`}
+        >
+          {kind && <Swatch kind={kind} className="mr-2" />}
+          <span className="truncate">{title}</span>
+          <ChevronRight className="ml-auto transition-transform group-data-open/collapsible:rotate-90" />
+        </SidebarGroupLabel>
+        {action && <SidebarGroupAction {...action} />}
+        <CollapsibleContent>
+          <SidebarGroupContent>{children}</SidebarGroupContent>
+        </CollapsibleContent>
+      </SidebarGroup>
+    </Collapsible>
+  );
+};
 
 /** A service's operations, each one a use case to light up on the diagram. */
 const operationItems = (
@@ -433,12 +458,7 @@ const ServiceNav = ({
   function clientGroup({ client, calls }: { client: Client; calls: ReadonlyArray<ClientCall> }) {
     const filter = matches(query, client.name) ? "" : query;
     return (
-      <NavGroup
-        key={`${client.id}${query.trim() ? "?" : ""}`}
-        title={capitalized(client.name)}
-        kind="client"
-        defaultOpen={query.trim() !== ""}
-      >
+      <NavGroup key={client.id} id={client.id} title={capitalized(client.name)} kind="client">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -474,12 +494,11 @@ const ServiceNav = ({
     const filter = matches(query, module.title) ? "" : query;
     return (
       <NavGroup
-        // Searching opens every group that matches.
-        key={`${module.module}${query.trim() ? "?" : ""}`}
+        key={module.module}
+        id={module.module}
         title={module.title}
         kind={module.kind}
         muted={isHidden}
-        defaultOpen={module.kind === "manager" || query.trim() !== ""}
         action={{
           title: isHidden ? "Show on the diagram" : "Hide from the diagram",
           onClick: () => onToggleModule(module.module),
@@ -547,7 +566,7 @@ const SchemaNav = ({
   return shown.map((schema) => {
     const filter = matches(query, schema) ? "" : query;
     return (
-      <NavGroup key={schema} title={schema}>
+      <NavGroup key={schema} id={schemaNodeId(schema)} title={schema}>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -581,6 +600,19 @@ const SchemaNav = ({
       </NavGroup>
     );
   });
+};
+
+/** The sidebar group a box or table is listed in: its module's, client's or schema's. */
+const groupOf = (map: SystemMap | undefined, id: string | undefined): string | undefined => {
+  if (!map || id === undefined) return undefined;
+  const service = map.services.find((each) => each.id === id);
+  if (service) return hideKey(service);
+  const module = moduleOfNode(id);
+  if (module !== undefined) return module;
+  if (map.clients.some((each) => each.id === id)) return id;
+  if (schemaOfNode(id) !== undefined) return id;
+  const table = map.schema.tables.find((each) => each.id === id);
+  return table ? schemaNodeId(schemaName(table)) : undefined;
 };
 
 export const AppSidebar = ({
@@ -617,6 +649,28 @@ export const AppSidebar = ({
   comparison: Comparison | undefined;
 }) => {
   const [query, setQuery] = useState("");
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
+  const searching = query.trim() !== "";
+  const groups = useMemo(
+    () => ({
+      // Searching opens every group that matches.
+      isOpen: (id: string) => searching || openGroups.has(id),
+      setOpen: (id: string, open: boolean) =>
+        setOpenGroups((now) => {
+          const next = new Set(now);
+          if (open) next.add(id);
+          else next.delete(id);
+          return next;
+        }),
+    }),
+    [searching, openGroups],
+  );
+  // What is selected, or the use case, opens the group it is listed in.
+  const holder = groupOf(map, selected ?? current?.manager);
+  useEffect(() => {
+    if (holder !== undefined)
+      setOpenGroups((now) => (now.has(holder) ? now : new Set(now).add(holder)));
+  }, [holder]);
   return (
     <Sidebar {...props}>
       <SidebarHeader>
@@ -642,30 +696,32 @@ export const AppSidebar = ({
           placeholder={tab === "services" ? "Search services and operations…" : "Search tables…"}
         />
       </SidebarHeader>
-      <SidebarContent className="gap-0">
-        {map &&
-          (tab === "services" ? (
-            <ServiceNav
-              map={map}
-              modules={modules}
-              hidden={hiddenModules}
-              query={query}
-              current={current}
-              selected={selected}
-              diff={diff}
-              onToggleModule={onToggleModule}
-              onUseCase={onUseCase}
-              onSelect={onSelect}
-            />
-          ) : (
-            <SchemaNav
-              map={map}
-              query={query}
-              selected={selected}
-              diff={diff}
-              onSelect={onSelect}
-            />
-          ))}
+      <SidebarContent className="sidebar-scroll gap-0">
+        <OpenGroups.Provider value={groups}>
+          {map &&
+            (tab === "services" ? (
+              <ServiceNav
+                map={map}
+                modules={modules}
+                hidden={hiddenModules}
+                query={query}
+                current={current}
+                selected={selected}
+                diff={diff}
+                onToggleModule={onToggleModule}
+                onUseCase={onUseCase}
+                onSelect={onSelect}
+              />
+            ) : (
+              <SchemaNav
+                map={map}
+                query={query}
+                selected={selected}
+                diff={diff}
+                onSelect={onSelect}
+              />
+            ))}
+        </OpenGroups.Provider>
       </SidebarContent>
       {tab === "schema" && (
         <SidebarFooter className="border-t border-sidebar-border">

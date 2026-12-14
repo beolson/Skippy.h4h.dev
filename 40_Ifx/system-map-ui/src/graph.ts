@@ -94,6 +94,15 @@ export interface Highlight {
   /** Edges the chain needs that the diagram does not have yet. */
   readonly extraEdges: ReadonlyArray<GraphEdge>;
   readonly lines: ReadonlyArray<ChainLine>;
+  /** What calls the operation, one step up: clients, services and the jobs that run it. */
+  readonly callers: ReadonlyArray<Caller>;
+}
+
+/** Where a use case's operation is called from. */
+export interface Caller {
+  readonly text: string;
+  readonly file: string;
+  readonly line: number;
 }
 
 export const stereotype: Record<BoxKind, string> = {
@@ -545,12 +554,55 @@ export const useCase = (
   };
 
   expand(managerId, operation, "", 0, new Set());
+
+  // One step up: whatever calls the operation, with an arrow to it named after the operation.
+  const callers = new Map<string, Caller>();
+  const called = (step: Step) =>
+    step.type === "call" && step.service === managerId && step.operation === operation;
+  const calledFrom = (text: string, step: Step) =>
+    callers.set(`${text} ${step.file}:${step.line}`, { text, file: step.file, line: step.line });
+  for (const client of map.clients) {
+    for (const step of client.calls.filter(called)) {
+      draw(graph.client(client.id), root, false, operation);
+      calledFrom(capitalized(client.name), step);
+    }
+  }
+  for (const service of map.services) {
+    for (const implementation of service.implementations) {
+      for (const each of implementation.operations) {
+        for (const step of each.steps.filter(called)) {
+          draw(graph.service(service.id), root, false, operation);
+          calledFrom(`${service.className}.${each.name}`, step);
+        }
+      }
+    }
+  }
+  for (const job of map.jobs) {
+    for (const step of (job.handler?.steps ?? []).filter(called)) {
+      const queue = graph.queueId();
+      if (queue) draw(queue, root, true, `${job.id} → ${operation}`);
+      else {
+        // No queue box: from each service that queues the job.
+        for (const service of map.services) {
+          const queues = service.implementations.some((implementation) =>
+            implementation.operations.some((each) =>
+              each.steps.some((one) => one.type === "enqueue" && one.job === job.id),
+            ),
+          );
+          if (queues) draw(graph.service(service.id), root, true, `${job.id} → ${operation}`);
+        }
+      }
+      calledFrom(`job ${job.id}`, step);
+    }
+  }
+
   const built = graph.build(false);
   return {
     nodes,
     edges: new Map(built.edges.map((edge) => [edge.id, edge.labels])),
     extraEdges: built.edges,
     lines,
+    callers: [...callers.values()],
   };
 };
 

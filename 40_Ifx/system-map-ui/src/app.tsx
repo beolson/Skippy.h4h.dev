@@ -633,6 +633,18 @@ export const App = () => {
     [edges, routes],
   );
 
+  /** Opens the module a service is in, on the diagram, so its own box shows. */
+  const reveal = (id: string) => {
+    const service = (all ?? shown)?.services.find((each) => each.id === id);
+    const module = service && inModule(service) ? moduleOf(service) : undefined;
+    if (module === undefined || expandedModules.has(module)) return;
+    setExpandedModules((now) => new Set(now).add(module));
+  };
+  /** From the sidebar: a use case or a box, with its module opened. */
+  const pickUseCase = (manager: string, operation: string) => {
+    reveal(manager);
+    openUseCase(manager, operation);
+  };
   const openUseCase = (manager: string, operation: string) => {
     setCurrent({ manager, operation });
     setChosen(new Map());
@@ -763,9 +775,10 @@ export const App = () => {
         hiddenModules={hiddenModules}
         onToggleModule={toggleModule}
         current={current}
-        onUseCase={openUseCase}
+        onUseCase={pickUseCase}
         selected={selected}
         onSelect={(id) => {
+          reveal(id);
           setSelected(id);
           setCurrent(undefined);
         }}
@@ -1199,6 +1212,19 @@ const UseCasePanel = ({
           </Select>
         </label>
       ))}
+      <h3>Called by</h3>
+      {highlight.callers.length === 0 ? (
+        <p className="muted">Nothing in the map calls this operation.</p>
+      ) : (
+        <ul className="plain">
+          {highlight.callers.map((caller) => (
+            <li key={`${caller.text} ${where(caller)}`}>
+              {caller.text}
+              <div className="where">{where(caller)}</div>
+            </li>
+          ))}
+        </ul>
+      )}
       <h3>Call chain</h3>
       {lines.length === 0 && <p className="muted">This operation calls no other service.</p>}
       <ol className="chain">
