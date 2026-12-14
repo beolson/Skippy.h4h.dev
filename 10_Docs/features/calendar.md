@@ -18,6 +18,15 @@ Signing in and managing the household's members are a separate feature: see
   again.
 - One Google and one iCloud account per member. Each account shows its status (**Connected**,
   **Needs reconnecting**, **Being removed**), its last error, and its last and next sync times.
+- **Reconnect** appears on an account that needs reconnecting. It starts the Google consent or the
+  iCloud password form again. Connecting updates the same account, so its calendars, schedule and
+  events carry on.
+- After each sync the card says what it did: "Last synced 10:32: 40 events fetched, 3 added or
+  changed, 1 removed". Fetched counts what the provider sent back, which is only the changes except
+  on a full pull.
+- When the last sync failed, the card says so, with the reason (such as the provider's refusal) and
+  when Skippy tries again. It stays until a later sync finishes; events from the last good sync stay
+  meanwhile.
 - **Find calendars** / **Refresh calendars** lists the account's calendars; the member ticks which
   ones the household sees. Calendars gone from the provider show as "no longer there".
 - Sync settings per account: every 5–1440 minutes (default 15), 0–365 days back (default 30),
@@ -70,13 +79,13 @@ provider shares use the default.
 
 ### Jobs and workflows
 
-| What                                                                                                                             | Trigger                                                                                                | Steps                                                                                                                                                                                                                                          |
-| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sweep ([worker.ts](../../20_Apps/skippy-worker/src/worker.ts))                                                                   | Every minute in the worker                                                                             | `claimDue` takes up to 100 schedules with `next_sync_at <= now` and moves each forward by its interval in the same statement (`FOR UPDATE SKIP LOCKED`); starts a `sync` for each, without waiting.                                            |
-| `sync` workflow ([integration-manager-live.ts](../../30_Packages/10-skippy-integration-manager/src/integration-manager-live.ts)) | The sweep, or the `sync-account` job                                                                   | Durable, one execution per `<accountId>/<dueAt>`. Activities: **open** (not connected: stop), **ingest** (revoked credential: mark the account failed, stop), **digest**, **record** (`last_synced_at`). A restarted sync resumes at its step. |
-| `sync-account` job                                                                                                               | Queued by CalendarManager for Sync now and the first configure; by AccountManager after `completeLink` | Runs `sync` with `dueAt` = the request time, and waits for it.                                                                                                                                                                                 |
-| `remove-account` job                                                                                                             | Queued by AccountManager on unlink, after the credential is wiped                                      | Deletes the account's calendars, events (every version), landing data and schedule, then the account.                                                                                                                                          |
-| `remove-member` job                                                                                                              | Queued when a manager removes a member and chooses to remove their events                              | `remove-account`'s work for each of the member's accounts, then removes their tags (see [Removing](#removing-accounts-and-members)).                                                                                                           |
+| What                                                                                                                             | Trigger                                                                                                | Steps                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sweep ([worker.ts](../../20_Apps/skippy-worker/src/worker.ts))                                                                   | Every minute in the worker                                                                             | `claimDue` takes up to 100 schedules with `next_sync_at <= now` and moves each forward by its interval in the same statement (`FOR UPDATE SKIP LOCKED`); starts a `sync` for each, without waiting.                                                                                                                                                                     |
+| `sync` workflow ([integration-manager-live.ts](../../30_Packages/10-skippy-integration-manager/src/integration-manager-live.ts)) | The sweep, or the `sync-account` job                                                                   | Durable, one execution per `<accountId>/<dueAt>`. Activities: **open** (not connected: stop), **ingest** (revoked credential: mark the account failed, stop), **digest**, **record** (`last_synced_at` and the counts). A failure after **open** runs **record-failure** (`last_failed_at`, `last_failure`), then the sync fails. A restarted sync resumes at its step. |
+| `sync-account` job                                                                                                               | Queued by CalendarManager for Sync now and the first configure; by AccountManager after `completeLink` | Runs `sync` with `dueAt` = the request time, and waits for it.                                                                                                                                                                                                                                                                                                          |
+| `remove-account` job                                                                                                             | Queued by AccountManager on unlink, after the credential is wiped                                      | Deletes the account's calendars, events (every version), landing data and schedule, then the account.                                                                                                                                                                                                                                                                   |
+| `remove-member` job                                                                                                              | Queued when a manager removes a member and chooses to remove their events                              | `remove-account`'s work for each of the member's accounts, then removes their tags (see [Removing](#removing-accounts-and-members)).                                                                                                                                                                                                                                    |
 
 Syncs of one account never overlap: ingest and digest take a Postgres advisory lock on the account
 id.
@@ -178,14 +187,14 @@ refers to `user.*` and never the reverse ([persistence.md](../persistence.md)).
 
 **`calendar`** ([schema.ts](../../30_Packages/30-skippy-calendar-access-base/src/schema.ts))
 
-| Table             | Purpose                                                                                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `calendars`       | An account's calendars as last discovered, with `selected` and `gone`. Unique per account and provider calendar id.                      |
-| `sync_schedules`  | One row per configured account: interval, look-back, look-ahead, `next_sync_at`, `last_synced_at`.                                       |
-| `calendar_events` | Every version of every event (see [Event versioning](#event-versioning)). Synced versions carry account, calendar and provider event id. |
-| `event_members`   | The members each version is tagged to, with origin `owner` (the synced event's member) or `assigned`.                                    |
-| `landing_batches` | One ingest per sync: account, member, login, window, cursors, full or not, `ingested`/`digested`.                                        |
-| `landing_events`  | The raw changes of a batch (`upserted`/`removed`, payload), and the digest's outcome and reason.                                         |
+| Table             | Purpose                                                                                                                                                                                                                                               |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `calendars`       | An account's calendars as last discovered, with `selected` and `gone`. Unique per account and provider calendar id.                                                                                                                                   |
+| `sync_schedules`  | One row per configured account: interval, look-back, look-ahead, `next_sync_at`, `last_synced_at`; the last finished sync's counts (`last_landed`, `last_upserted`, `last_removed`); and `last_failed_at`, `last_failure` while the last sync failed. |
+| `calendar_events` | Every version of every event (see [Event versioning](#event-versioning)). Synced versions carry account, calendar and provider event id.                                                                                                              |
+| `event_members`   | The members each version is tagged to, with origin `owner` (the synced event's member) or `assigned`.                                                                                                                                                 |
+| `landing_batches` | One ingest per sync: account, member, login, window, cursors, full or not, `ingested`/`digested`.                                                                                                                                                     |
+| `landing_events`  | The raw changes of a batch (`upserted`/`removed`, payload), and the digest's outcome and reason.                                                                                                                                                      |
 
 Every table with an identity key has audit columns (`created_at/by`, `updated_at/by`, the `…_by`
 columns referring to `user.members`); the landing tables' `…_by` stay empty, since a sync writes
@@ -225,15 +234,10 @@ From the requirements, not built:
 
 ## Known gaps
 
-- **Reconnecting from the page**: a failed account says "Link it again below", but the link button
-  for that provider is disabled while any account for it exists. Unlinking and linking again works,
-  but deletes the account's events and their history.
 - **Declined invitations on iCloud** are recognised only when the attendee address (or its `EMAIL`
   parameter) is the Apple ID itself; one sent to another address of the member's still shows. Google
   also uses the attendee's `self` flag, so aliases work there.
-- **Only revoked credentials are shown.** Other sync failures (Google refusing a request, iCloud
-  unreachable) fail the workflow and are logged; the account stays Connected, and only a stale "Last
-  synced" hints at it. The next due sync tries again.
+- A sync that fails before it opens the account (the account can't be read) is only logged.
 - Discovering calendars with a revoked credential reports it, but doesn't mark the account failed.
 - Failed accounts, and those of removed members who kept their events (`disconnected`), are still
   claimed by the sweep every interval and stop at once; a `disconnected` account is never cleaned
