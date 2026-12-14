@@ -39,6 +39,7 @@ import {
   inModule,
   moduleChange,
   type ManagerModule,
+  hideKey,
   managerModules,
   moduleNodeId,
   moduleOf,
@@ -646,15 +647,17 @@ export const App = () => {
     setHiddenModules(next);
     const inIt = (id: string | undefined) => {
       const service = shown?.services.find((each) => each.id === id);
-      return id === moduleNodeId(module) || (service !== undefined && moduleOf(service) === module);
+      return id === moduleNodeId(module) || (service !== undefined && hideKey(service) === module);
     };
     if (inIt(current?.manager)) setCurrent(undefined);
     if (inIt(selected)) setSelected(undefined);
   };
 
-  const managers = shown?.services.filter((service) => service.kind === "manager") ?? [];
-  const modules = managerModules(managers);
-  const currentManager = current ? managers.find((each) => each.id === current.manager) : undefined;
+  const services = shown?.services ?? [];
+  /** Every module, or service in none, for the sidebar. */
+  const modules = managerModules(services);
+  /** The service whose operation is the use case: a manager's, or any other service's. */
+  const currentManager = current ? services.find((each) => each.id === current.manager) : undefined;
 
   const inspecting = Boolean(
     (map && showDiagnostics) ||
@@ -1393,9 +1396,9 @@ const Details = ({
           <div className="where">{where(service)}</div>
         ) : null}
         {note(service.id)}
-        {service.kind === "manager" && (
+        {service.operations.length > 0 && (
           <>
-            <h3>Use cases</h3>
+            <h3>{service.kind === "manager" ? "Use cases" : "Operations"}</h3>
             <OperationButtons service={service} diff={diff} onUseCase={onUseCase} />
           </>
         )}

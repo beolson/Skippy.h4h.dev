@@ -1,4 +1,5 @@
 import type {
+  Client,
   CommitList,
   DesignEntry,
   Service,
@@ -18,7 +19,15 @@ import {
 } from "lucide-react";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { designPrefix, useCaseChange } from "./changes";
-import { type ManagerModule, schemaName, schemaNodeId, serviceTitle, tablesIn } from "./graph";
+import {
+  type BoxKind,
+  capitalized,
+  type ManagerModule,
+  schemaName,
+  schemaNodeId,
+  serviceTitle,
+  tablesIn,
+} from "./graph";
 import type { DatabaseView } from "./database";
 import { ChangeBadge } from "./nodes";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -249,24 +258,35 @@ const matches = (query: string, ...texts: ReadonlyArray<string>) => {
   return wanted === "" || texts.some((text) => text.toLowerCase().includes(wanted));
 };
 
+/** A small square in the diagram's color for a kind of box: yellow for a manager… */
+const Swatch = ({ kind, className = "" }: { kind: BoxKind; className?: string }) => (
+  <span aria-hidden="true" className={`swatch ${kind} ${className}`} />
+);
+
 /** A collapsible group of the sidebar, as in shadcn's sidebar-02 block. */
 const NavGroup = ({
   title,
+  kind,
   muted = false,
+  defaultOpen = true,
   action,
   children,
 }: {
   title: string;
+  /** Colors a swatch beside the title as the diagram colors its boxes. */
+  kind?: BoxKind | undefined;
   muted?: boolean;
+  defaultOpen?: boolean;
   action?: ComponentProps<typeof SidebarGroupAction>;
   children: ReactNode;
 }) => (
-  <Collapsible defaultOpen className="group/collapsible">
+  <Collapsible defaultOpen={defaultOpen} className="group/collapsible">
     <SidebarGroup>
       <SidebarGroupLabel
         render={<CollapsibleTrigger />}
         className={`group/label text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${action ? "pr-8" : ""} ${muted ? "text-muted-foreground line-through" : ""}`}
       >
+        {kind && <Swatch kind={kind} className="mr-2" />}
         <span className="truncate">{title}</span>
         <ChevronRight className="ml-auto transition-transform group-data-open/collapsible:rotate-90" />
       </SidebarGroupLabel>
@@ -278,7 +298,7 @@ const NavGroup = ({
   </Collapsible>
 );
 
-/** A manager's operations, each one a use case to light up on the diagram. */
+/** A service's operations, each one a use case to light up on the diagram. */
 const operationItems = (
   service: Service,
   query: string,
@@ -319,8 +339,40 @@ const operationItems = (
       );
     });
 
-/** The Services view's sidebar: each manager module, its services and their use cases. */
+interface ClientCall {
+  readonly service: string;
+  readonly operation: string;
+  /** `Members.add`. */
+  readonly label: string;
+}
+
+/** The operations a client calls, once each, by label. */
+const clientCalls = (map: SystemMap, client: Client): Array<ClientCall> => {
+  const calls = new Map<string, ClientCall>();
+  for (const step of client.calls) {
+    if (step.type !== "call") continue;
+    const service = map.services.find((each) => each.id === step.service);
+    const label = `${service ? serviceTitle(service) : step.service}.${step.operation}`;
+    calls.set(label, { service: step.service, operation: step.operation, label });
+  }
+  return [...calls.values()].sort((a, b) => a.label.localeCompare(b.label));
+};
+
+/** The layers the sidebar lists, in order, each with its heading. */
+const layers = [
+  ["client", "Clients"],
+  ["manager", "Managers"],
+  ["engine", "Engines"],
+  ["resource-access", "Resource Access"],
+  ["utility", "Utilities"],
+] as const;
+
+/**
+ * The Services view's sidebar: managers, engines, accesses and utilities, each module (or service in
+ * none) with its services and their operations, each a use case to trace on the diagram.
+ */
 const ServiceNav = ({
+  map,
   modules,
   hidden,
   query,
@@ -331,6 +383,7 @@ const ServiceNav = ({
   onUseCase,
   onSelect,
 }: {
+  map: SystemMap;
   modules: ReadonlyArray<ManagerModule>;
   hidden: ReadonlySet<string>;
   query: string;
@@ -350,18 +403,84 @@ const ServiceNav = ({
         ),
       ),
   );
-  if (shown.length === 0) {
+  const clients = map.clients
+    .map((client) => ({ client, calls: clientCalls(map, client) }))
+    .filter(
+      ({ client, calls }) =>
+        matches(query, client.name) || calls.some((call) => matches(query, call.label)),
+    )
+    .sort((a, b) => a.client.name.localeCompare(b.client.name));
+  if (shown.length === 0 && clients.length === 0) {
     return <p className="px-4 py-2 text-sm text-muted-foreground">No use case matches.</p>;
   }
-  return shown.map((module) => {
+  return layers.map(([kind, heading]) => {
+    const groups =
+      kind === "client"
+        ? clients.map(clientGroup)
+        : shown.filter((module) => module.kind === kind).map(moduleGroup);
+    if (groups.length === 0) return null;
+    return (
+      <div key={kind} className="pt-2">
+        <div className="flex items-center gap-2 px-4 pt-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <Swatch kind={kind} />
+          {heading}
+        </div>
+        {groups}
+      </div>
+    );
+  });
+
+  /** A client: itself, then each operation it calls, a use case of the service that has it. */
+  function clientGroup({ client, calls }: { client: Client; calls: ReadonlyArray<ClientCall> }) {
+    const filter = matches(query, client.name) ? "" : query;
+    return (
+      <NavGroup
+        key={`${client.id}${query.trim() ? "?" : ""}`}
+        title={capitalized(client.name)}
+        kind="client"
+        defaultOpen={query.trim() !== ""}
+      >
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={selected === client.id}
+              className="text-muted-foreground"
+              onClick={() => onSelect(client.id)}
+            >
+              The client
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          {calls
+            .filter((call) => matches(filter, call.label))
+            .map((call) => (
+              <SidebarMenuItem key={call.label}>
+                <SidebarMenuButton
+                  isActive={
+                    current?.manager === call.service && current.operation === call.operation
+                  }
+                  onClick={() => onUseCase(call.service, call.operation)}
+                >
+                  <span className="truncate">{call.label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+        </SidebarMenu>
+      </NavGroup>
+    );
+  }
+
+  function moduleGroup(module: ManagerModule) {
     const isHidden = hidden.has(module.module);
     // A module's own title matching shows all of its use cases.
     const filter = matches(query, module.title) ? "" : query;
     return (
       <NavGroup
-        key={module.module}
+        // Searching opens every group that matches.
+        key={`${module.module}${query.trim() ? "?" : ""}`}
         title={module.title}
+        kind={module.kind}
         muted={isHidden}
+        defaultOpen={module.kind === "manager" || query.trim() !== ""}
         action={{
           title: isHidden ? "Show on the diagram" : "Hide from the diagram",
           onClick: () => onToggleModule(module.module),
@@ -401,7 +520,7 @@ const ServiceNav = ({
         )}
       </NavGroup>
     );
-  });
+  }
 };
 
 /** The Schema view's sidebar: each schema and its tables. */
@@ -525,13 +644,14 @@ export const AppSidebar = ({
         <SearchForm
           value={query}
           onChange={setQuery}
-          placeholder={tab === "services" ? "Search use cases…" : "Search tables…"}
+          placeholder={tab === "services" ? "Search services and operations…" : "Search tables…"}
         />
       </SidebarHeader>
       <SidebarContent className="gap-0">
         {map &&
           (tab === "services" ? (
             <ServiceNav
+              map={map}
               modules={modules}
               hidden={hiddenModules}
               query={query}

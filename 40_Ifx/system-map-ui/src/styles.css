@@ -794,3 +794,13 @@ button.link.strong {
   bottom: auto;
   right: 8px;
 }
+
+/* A kind's color in the sidebar, as the diagram draws its boxes. */
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid;
+  border-radius: 3px;
+}

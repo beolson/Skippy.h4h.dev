@@ -48,8 +48,8 @@ export interface ViewOptions {
    */
   readonly showUtilities: boolean;
   /**
-   * Manager modules to leave out, by module name (`account-manager`), with every service in them
-   * and the clients that call only them.
+   * Modules to leave out, by module name (`account-manager`), or services in no module by id, with
+   * every service in them and the clients that call only them.
    */
   readonly hiddenModules: ReadonlySet<string>;
   /**
@@ -151,30 +151,38 @@ export const moduleNodeId = (module: string) => `module:${module}`;
 export const moduleOfNode = (id: string) =>
   id.startsWith("module:") ? id.slice("module:".length) : undefined;
 
-/** A manager module and its services, for lists. */
+/** A module and its services, for lists: a service in no module is a module of one. */
 export interface ManagerModule {
+  /** The module's name (`account-manager`), or the service's id when it is in no module. */
   readonly module: string;
   readonly title: string;
+  /** Its services' kind. */
+  readonly kind: ServiceKind;
   /** Drawn as a frame around its services; false for a module of one service. */
   readonly framed: boolean;
   readonly services: ReadonlyArray<Service>;
 }
 
-/** The manager modules, by title, each with its services by title. */
+/** What hides a service: its module's name, or its own id when it is in no module. */
+export const hideKey = (service: Pick<Service, "id" | "kind" | "name" | "module">) =>
+  moduleOf(service) ?? service.id;
+
+/** The modules of the services given, by title, each with its services by title. */
 export const managerModules = (services: ReadonlyArray<Service>): Array<ManagerModule> => {
   const groups = new Map<string, Array<Service>>();
   for (const service of services) {
-    const module = moduleOf(service);
-    if (module === undefined) continue;
+    const module = hideKey(service);
     groups.set(module, [...(groups.get(module) ?? []), service]);
   }
   return [...groups.entries()]
     .map(([module, list]) => {
       const framed = list.some(inModule);
+      const first = list[0] as Service;
       return {
         module,
         framed,
-        title: framed ? moduleTitle(module) : serviceTitle(list[0] as Service),
+        kind: first.kind,
+        title: framed ? moduleTitle(module) : serviceTitle(first),
         services: list.sort((a, b) => serviceTitle(a).localeCompare(serviceTitle(b))),
       };
     })
@@ -260,11 +268,12 @@ class GraphBuilder {
     private readonly options: ViewOptions,
   ) {}
 
-  /** The utility that carries jobs, or undefined when utilities are hidden. */
+  /** The utility that carries jobs, or undefined when utilities, or it, are hidden. */
   queueId(): string | undefined {
     if (!this.options.showUtilities) return undefined;
     const queue = this.map.services.find((service) => service.name === "queue-utility");
     const id = queue?.id ?? queueNodeId;
+    if (this.options.hiddenModules.has(id)) return undefined;
     if (!this.nodes.has(id)) {
       this.nodes.set(id, {
         id,
@@ -282,7 +291,7 @@ class GraphBuilder {
     const kind = service?.kind ?? "utility";
     if (kind === "utility" && !this.options.showUtilities) return undefined;
     const module = service && moduleOf(service);
-    if (module !== undefined && this.options.hiddenModules.has(module)) return undefined;
+    if (this.options.hiddenModules.has(service ? hideKey(service) : id)) return undefined;
     // A closed module: one box for all its services, so their calls merge into one arrow each way.
     const into = service && module !== undefined && collapsedInto(service, this.options);
     if (into && module !== undefined) {
@@ -385,7 +394,7 @@ export const overview = (map: SystemMap, options: ViewOptions): Graph => {
       }
       for (const operation of implementation.operations) {
         for (const step of operation.steps) {
-          if (step.type === "enqueue" && !options.showUtilities) {
+          if (step.type === "enqueue" && !graph.queueId()) {
             // No queue box: the queued call goes straight to the manager that runs the job.
             for (const handled of graph.handlerSteps(step.job)) {
               graph.edge(id, graph.stepTarget(handled).id, true, step.job);
