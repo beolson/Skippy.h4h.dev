@@ -83,7 +83,7 @@ const bootstrapEmails = [bootstrapEmail, "uat-manager@skippy.test"]
   .filter((each): each is string => typeof each === "string" && each.trim() !== "")
   .join(",");
 
-/** The Entra registration, for the web app's sign-in and UserAccess's invitations. */
+/** The Entra registration, for the web app's sign-in and UserAccessMembers's invitations. */
 const withEntra = <T extends { withEnvironment(name: string, value: unknown): T }>(resource: T) =>
   entra
     ? resource
@@ -93,7 +93,10 @@ const withEntra = <T extends { withEnvironment(name: string, value: unknown): T 
         .withEnvironment("ENTRA_REDIRECT_URI", entra.redirectUri)
     : resource;
 
-/** The settings every app that builds UserAccess or CalendarAccess needs. */
+/**
+ * The settings every app that reaches credentials needs (UserAccessCredentials, and the calendar
+ * providers): the key, Google's client, Entra and the bootstrap managers.
+ */
 const withCredentials = <T extends { withEnvironment(name: string, value: unknown): T }>(
   resource: T,
 ) => {
@@ -111,15 +114,13 @@ const withCredentials = <T extends { withEnvironment(name: string, value: unknow
 };
 
 // System startup: `skippy startup` (the CLI) runs the startup tasks, such as migrations, then
-// exits. Apps start only after it succeeds.
-const startup = withCredentials(
-  withTelemetry(
-    builder
-      .addJavaScriptApp("startup", "../../20_Apps/skippy-cli", { runScriptName: "startup" })
-      .withPnpm()
-      .withReference(db)
-      .waitFor(db),
-  ),
+// exits. Apps start only after it succeeds. It only migrates, so it gets no credential settings.
+const startup = withTelemetry(
+  builder
+    .addJavaScriptApp("startup", "../../20_Apps/skippy-cli", { runScriptName: "startup" })
+    .withPnpm()
+    .withReference(db)
+    .waitFor(db),
 );
 
 // Runs queued jobs and durable workflows: syncing calendars, removing unlinked accounts.

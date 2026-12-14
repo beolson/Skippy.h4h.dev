@@ -18,7 +18,12 @@ import {
 } from "@h4hkit/skippy-calendar-manager-contract";
 import { SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
 import { Job, JobQueue, ResourceAccess, Strategy } from "@h4hkit/service-ifx";
-import { AccountRecord, OpenAccount, UserAccess } from "@h4hkit/skippy-user-access-contract";
+import {
+  AccountRecord,
+  OpenAccount,
+  UserAccessAccounts,
+  UserAccessCredentials,
+} from "@h4hkit/skippy-user-access-contract";
 import { DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 import { CalendarManagerCalendarsLive, CalendarManagerEventsLive } from "./index";
@@ -40,31 +45,26 @@ const account = (
   });
 const accounts = [account(10, "google"), account(11, "apple"), account(12, "google", "failed")];
 
-const usersStub = ResourceAccess.succeed(UserAccess, {
-  migrate: () => Effect.void,
-  authorize: () => Effect.die("unused"),
-  connect: () => Effect.die("unused"),
-  member: () => Effect.succeed(Option.none()),
-  accounts: () => Effect.succeed(accounts),
-  account: (id) => Effect.succeed(Option.fromUndefinedOr(accounts.find((a) => a.id === id))),
-  open: (id) =>
-    Effect.succeed(
-      Option.map(
-        Option.fromUndefinedOr(accounts.find((a) => a.id === id && a.status === "connected")),
-        (a) => new OpenAccount({ account: a, secret: Redacted.make(`secret-${id}`) }),
+const usersStub = Layer.mergeAll(
+  ResourceAccess.succeed(UserAccessAccounts, {
+    list: () => Effect.succeed(accounts),
+    get: (id) => Effect.succeed(Option.fromUndefinedOr(accounts.find((a) => a.id === id))),
+    recordFailure: () => Effect.void,
+    remove: () => Effect.die("unused"),
+  }),
+  ResourceAccess.succeed(UserAccessCredentials, {
+    authorize: () => Effect.die("unused"),
+    connect: () => Effect.die("unused"),
+    open: (id) =>
+      Effect.succeed(
+        Option.map(
+          Option.fromUndefinedOr(accounts.find((a) => a.id === id && a.status === "connected")),
+          (a) => new OpenAccount({ account: a, secret: Redacted.make(`secret-${id}`) }),
+        ),
       ),
-    ),
-  disconnect: () => Effect.die("unused"),
-  recordFailure: () => Effect.void,
-  removeAccount: () => Effect.die("unused"),
-  addMember: () => Effect.die("unused"),
-  members: () => Effect.succeed([]),
-  memberByObjectId: () => Effect.die("unused"),
-  updateMember: () => Effect.die("unused"),
-  inviteGuest: () => Effect.die("unused"),
-  recordSignIn: () => Effect.die("unused"),
-  removeMember: () => Effect.die("unused"),
-});
+    disconnect: () => Effect.die("unused"),
+  }),
+);
 
 const event = (
   id: number,

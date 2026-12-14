@@ -13,7 +13,12 @@ import {
   SyncRequest,
 } from "@h4hkit/skippy-integration-manager-contract";
 import { ResourceAccess, Strategy } from "@h4hkit/service-ifx";
-import { AccountRecord, OpenAccount, UserAccess } from "@h4hkit/skippy-user-access-contract";
+import {
+  AccountRecord,
+  OpenAccount,
+  UserAccessAccounts,
+  UserAccessCredentials,
+} from "@h4hkit/skippy-user-access-contract";
 import { DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { WorkflowEngine } from "effect/workflow";
 import { describe, expect, test } from "vite-plus/test";
@@ -35,36 +40,31 @@ const setup = (
   calls: Array<string>,
   options: { connected?: boolean; revoked?: boolean; digestFails?: boolean } = {},
 ) => {
-  const users = ResourceAccess.succeed(UserAccess, {
-    migrate: () => Effect.void,
-    authorize: () => Effect.die("unused"),
-    connect: () => Effect.die("unused"),
-    member: () => Effect.succeed(Option.none()),
-    accounts: (memberId) =>
-      Effect.succeed(memberId === 1 ? [account(10, "google"), account(11, "apple")] : []),
-    account: () => Effect.succeed(Option.none()),
-    open: (id) =>
-      Effect.succeed(
-        options.connected === false
-          ? Option.none()
-          : Option.some(
-              new OpenAccount({
-                account: account(id, id === 11 ? "apple" : "google"),
-                secret: Redacted.make("s"),
-              }),
-            ),
-      ),
-    disconnect: () => Effect.die("unused"),
-    recordFailure: (id, reason) => Effect.sync(() => void calls.push(`failed ${id} ${reason}`)),
-    removeAccount: (id) => Effect.sync(() => (calls.push(`user remove ${id}`), Option.none())),
-    addMember: () => Effect.die("unused"),
-    members: () => Effect.succeed([]),
-    memberByObjectId: () => Effect.die("unused"),
-    updateMember: () => Effect.die("unused"),
-    inviteGuest: () => Effect.die("unused"),
-    recordSignIn: () => Effect.die("unused"),
-    removeMember: () => Effect.die("unused"),
-  });
+  const users = Layer.mergeAll(
+    ResourceAccess.succeed(UserAccessAccounts, {
+      list: (memberId) =>
+        Effect.succeed(memberId === 1 ? [account(10, "google"), account(11, "apple")] : []),
+      get: () => Effect.succeed(Option.none()),
+      recordFailure: (id, reason) => Effect.sync(() => void calls.push(`failed ${id} ${reason}`)),
+      remove: (id) => Effect.sync(() => (calls.push(`user remove ${id}`), Option.none())),
+    }),
+    ResourceAccess.succeed(UserAccessCredentials, {
+      authorize: () => Effect.die("unused"),
+      connect: () => Effect.die("unused"),
+      open: (id) =>
+        Effect.succeed(
+          options.connected === false
+            ? Option.none()
+            : Option.some(
+                new OpenAccount({
+                  account: account(id, id === 11 ? "apple" : "google"),
+                  secret: Redacted.make("s"),
+                }),
+              ),
+        ),
+      disconnect: () => Effect.die("unused"),
+    }),
+  );
   // The schedule is one for every provider; only ingest and digest are chosen by provider.
   const schedule = ResourceAccess.succeed(CalendarAccessSchedule, {
     migrate: () => Effect.void,

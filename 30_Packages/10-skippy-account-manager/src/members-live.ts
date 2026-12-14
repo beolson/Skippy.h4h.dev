@@ -10,7 +10,7 @@ import {
   MemberChanges,
   MemberDraft,
   type MemberRecord,
-  UserAccess,
+  UserAccessMembers,
 } from "@h4hkit/skippy-user-access-contract";
 import { Effect, Option } from "effect";
 import { emailTaken, inviteFailed, nextColor, rejected, toMember } from "./shared";
@@ -21,13 +21,13 @@ const notFound = () => rejected("not-found", "That member isn't in the household
 export const AccountManagerMembersLive = Manager.layer(
   AccountManagerMembers,
   Effect.gen(function* () {
-    const users = yield* UserAccess;
+    const userMembers = yield* UserAccessMembers;
     const memberRemovals = yield* RemoveMemberJob.Client;
 
     /** The household, once the actor is known to be an active manager. */
     const asManager = (actorId: number) =>
       Effect.gen(function* () {
-        const members = yield* users.members().pipe(Effect.orDie);
+        const members = yield* userMembers.list().pipe(Effect.orDie);
         const actor = members.find((m) => m.id === actorId);
         if (actor?.status !== "active" || actor.role !== "manager") {
           return yield* rejected("forbidden", "Only a household manager can do that.");
@@ -48,7 +48,7 @@ export const AccountManagerMembersLive = Manager.layer(
     };
 
     const sendInvite = (actorId: number, memberId: number, email: string) =>
-      users.inviteGuest(actorId, memberId, email).pipe(
+      userMembers.invite(actorId, memberId, email).pipe(
         Effect.catchTags({
           EmailTaken: (error) => Effect.fail(emailTaken(error)),
           DirectoryRejected: (error) => Effect.fail(inviteFailed(error)),
@@ -60,7 +60,7 @@ export const AccountManagerMembersLive = Manager.layer(
       );
 
     const list = Effect.fn("AccountManagerMembers.list")(function* () {
-      const members = yield* users.members().pipe(Effect.orDie);
+      const members = yield* userMembers.list().pipe(Effect.orDie);
       return members.map((each) => toMember(each));
     });
 
@@ -70,8 +70,8 @@ export const AccountManagerMembersLive = Manager.layer(
     ) {
       const members = yield* asManager(actorId);
       const email = member.email?.trim();
-      const added = yield* users
-        .addMember(
+      const added = yield* userMembers
+        .add(
           Option.some(actorId),
           new MemberDraft({
             displayName: member.displayName.trim(),
@@ -105,7 +105,7 @@ export const AccountManagerMembersLive = Manager.layer(
         ...(edit.color === undefined ? {} : { color: edit.color }),
         ...(edit.role === undefined ? {} : { role: edit.role }),
       });
-      const updated = yield* users.updateMember(actorId, member.id, changes).pipe(Effect.orDie);
+      const updated = yield* userMembers.update(actorId, member.id, changes).pipe(Effect.orDie);
       return yield* Option.match(updated, {
         onNone: () => Effect.fail(notFound()),
         onSome: (record) => Effect.succeed(toMember(record)),
@@ -135,7 +135,7 @@ export const AccountManagerMembersLive = Manager.layer(
       if (member.role === "manager" && lastManager(members, member.id)) {
         return yield* rejected("last-manager", "The household needs at least one manager.");
       }
-      const removed = yield* users.removeMember(actorId, member.id, events).pipe(
+      const removed = yield* userMembers.remove(actorId, member.id, events).pipe(
         Effect.catchTags({
           // The member is removed already; only the guest is left in Entra, to delete by hand.
           DirectoryRejected: (error) =>

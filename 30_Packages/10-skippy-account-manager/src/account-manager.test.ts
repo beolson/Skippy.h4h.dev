@@ -16,7 +16,9 @@ import {
   DirectoryRejected,
   EmailTaken,
   MemberRecord,
-  UserAccess,
+  UserAccessMembers,
+  UserAccessAccounts,
+  UserAccessCredentials,
 } from "@h4hkit/skippy-user-access-contract";
 import { ConfigProvider, DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { describe, expect, test } from "vite-plus/test";
@@ -60,93 +62,99 @@ const usersStub = (
   account = googleAccount(["calendar.read"]),
   members: Array<MemberRecord> = [ann],
 ) =>
-  ResourceAccess.succeed(UserAccess, {
-    migrate: () => Effect.void,
-    authorize: (request) =>
-      Effect.sync(() => {
-        calls.push(
-          `authorize ${request.provider} ${request.features.join()} ${request.loginHint ?? ""}`,
-        );
-        return request.provider === "google"
-          ? { _tag: "redirect" as const, url: "https://accounts.google.com/x" }
-          : { _tag: "password" as const, instructionsUrl: "https://support.apple.com/x" };
-      }),
-    connect: (_memberId, proof) =>
-      proof._tag === "password" && Redacted.value(proof.appPassword) === "wrong"
-        ? Effect.fail(new CredentialsRejected({ reason: "bad-credentials", message: "No." }))
-        : Effect.succeed(account),
-    member: (id) => Effect.succeed(id === 1 ? Option.some(ann) : Option.none()),
-    accounts: () => Effect.succeed([account]),
-    account: (id) => Effect.succeed(id === account.id ? Option.some(account) : Option.none()),
-    open: () => Effect.succeed(Option.none()),
-    disconnect: (id) => Effect.sync(() => (calls.push(`disconnect ${id}`), Option.some(account))),
-    recordFailure: () => Effect.void,
-    removeAccount: () => Effect.succeed(Option.none()),
-    addMember: (_actor, draft) =>
-      Effect.suspend(() => {
-        const taken = members.some(
-          (m) => m.status === "active" && draft.email && m.email === draft.email,
-        );
-        if (taken) return Effect.fail(new EmailTaken({ email: draft.email ?? "" }));
-        // As UserAccess does: a removed member gives up their Entra user to the new one.
-        members.forEach((m, index) => {
-          if (m.status === "removed" && draft.objectId && m.objectId === draft.objectId) {
-            const { objectId: _released, ...rest } = m;
-            members[index] = new MemberRecord(rest);
+  Layer.mergeAll(
+    ResourceAccess.succeed(UserAccessMembers, {
+      migrate: () => Effect.void,
+      get: (id) => Effect.succeed(id === 1 ? Option.some(ann) : Option.none()),
+      add: (_actor, draft) =>
+        Effect.suspend(() => {
+          const taken = members.some(
+            (m) => m.status === "active" && draft.email && m.email === draft.email,
+          );
+          if (taken) return Effect.fail(new EmailTaken({ email: draft.email ?? "" }));
+          // As UserAccess does: a removed member gives up their Entra user to the new one.
+          members.forEach((m, index) => {
+            if (m.status === "removed" && draft.objectId && m.objectId === draft.objectId) {
+              const { objectId: _released, ...rest } = m;
+              members[index] = new MemberRecord(rest);
+            }
+          });
+          const added = new MemberRecord(
+            Object.assign({ id: members.length + 1, status: "active" as const }, draft),
+          );
+          members.push(added);
+          calls.push(`addMember ${draft.displayName} ${draft.role} ${draft.color}`);
+          return Effect.succeed(added);
+        }),
+      list: () => Effect.sync(() => [...members]),
+      byObjectId: (objectId) =>
+        Effect.sync(() => Option.fromUndefinedOr(members.find((m) => m.objectId === objectId))),
+      update: (_actor, memberId, changes) =>
+        Effect.sync(() => {
+          const index = members.findIndex((m) => m.id === memberId);
+          const current = members[index];
+          if (current === undefined) return Option.none();
+          const updated = changed(
+            current,
+            Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)),
+          );
+          members[index] = updated;
+          return Option.some(updated);
+        }),
+      invite: (_actor, memberId, email) =>
+        Effect.suspend(() => {
+          calls.push(`invite ${memberId} ${email}`);
+          if (email.endsWith("@refused.test")) {
+            return Effect.fail(new DirectoryRejected({ message: "Entra said no." }));
           }
-        });
-        const added = new MemberRecord(
-          Object.assign({ id: members.length + 1, status: "active" as const }, draft),
-        );
-        members.push(added);
-        calls.push(`addMember ${draft.displayName} ${draft.role} ${draft.color}`);
-        return Effect.succeed(added);
-      }),
-    members: () => Effect.sync(() => [...members]),
-    memberByObjectId: (objectId) =>
-      Effect.sync(() => Option.fromUndefinedOr(members.find((m) => m.objectId === objectId))),
-    updateMember: (_actor, memberId, changes) =>
-      Effect.sync(() => {
-        const index = members.findIndex((m) => m.id === memberId);
-        const current = members[index];
-        if (current === undefined) return Option.none();
-        const updated = changed(
-          current,
-          Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)),
-        );
-        members[index] = updated;
-        return Option.some(updated);
-      }),
-    inviteGuest: (_actor, memberId, email) =>
-      Effect.suspend(() => {
-        calls.push(`invite ${memberId} ${email}`);
-        if (email.endsWith("@refused.test")) {
-          return Effect.fail(new DirectoryRejected({ message: "Entra said no." }));
-        }
-        const index = members.findIndex((m) => m.id === memberId);
-        const current = members[index];
-        if (current === undefined) return Effect.succeed(Option.none());
-        const invited = changed(current, { email, objectId: `dev:${email}` });
-        members[index] = invited;
-        return Effect.succeed(Option.some(invited));
-      }),
-    recordSignIn: (memberId) => Effect.sync(() => void calls.push(`signedIn ${memberId}`)),
-    removeMember: (_actor, memberId, events) =>
-      Effect.sync(() => {
-        calls.push(`removeMember ${memberId} ${events}`);
-        const index = members.findIndex((m) => m.id === memberId);
-        const current = members[index];
-        if (current === undefined) return Option.none();
-        const { email: _email, ...rest } = current;
-        const removed = new MemberRecord({ ...rest, status: "removed" });
-        members[index] = removed;
-        return Option.some(removed);
-      }),
-  });
+          const index = members.findIndex((m) => m.id === memberId);
+          const current = members[index];
+          if (current === undefined) return Effect.succeed(Option.none());
+          const invited = changed(current, { email, objectId: `dev:${email}` });
+          members[index] = invited;
+          return Effect.succeed(Option.some(invited));
+        }),
+      recordSignIn: (memberId) => Effect.sync(() => void calls.push(`signedIn ${memberId}`)),
+      remove: (_actor, memberId, events) =>
+        Effect.sync(() => {
+          calls.push(`removeMember ${memberId} ${events}`);
+          const index = members.findIndex((m) => m.id === memberId);
+          const current = members[index];
+          if (current === undefined) return Option.none();
+          const { email: _email, ...rest } = current;
+          const removed = new MemberRecord({ ...rest, status: "removed" });
+          members[index] = removed;
+          return Option.some(removed);
+        }),
+    }),
+    ResourceAccess.succeed(UserAccessAccounts, {
+      list: () => Effect.succeed([account]),
+      get: (id) => Effect.succeed(id === account.id ? Option.some(account) : Option.none()),
+      recordFailure: () => Effect.void,
+      remove: () => Effect.succeed(Option.none()),
+    }),
+    ResourceAccess.succeed(UserAccessCredentials, {
+      authorize: (request) =>
+        Effect.sync(() => {
+          calls.push(
+            `authorize ${request.provider} ${request.features.join()} ${request.loginHint ?? ""}`,
+          );
+          return request.provider === "google"
+            ? { _tag: "redirect" as const, url: "https://accounts.google.com/x" }
+            : { _tag: "password" as const, instructionsUrl: "https://support.apple.com/x" };
+        }),
+      connect: (_memberId, proof) =>
+        proof._tag === "password" && Redacted.value(proof.appPassword) === "wrong"
+          ? Effect.fail(new CredentialsRejected({ reason: "bad-credentials", message: "No." }))
+          : Effect.succeed(account),
+      open: () => Effect.succeed(Option.none()),
+      disconnect: (id) => Effect.sync(() => (calls.push(`disconnect ${id}`), Option.some(account))),
+    }),
+  );
 
 const run = <A, E>(
   effect: Effect.Effect<A, E, Members | Links | Session>,
-  users: Layer.Layer<UserAccess>,
+  users: Layer.Layer<UserAccessMembers | UserAccessAccounts | UserAccessCredentials>,
   features = "calendar.read",
   bootstrap = "",
 ) =>

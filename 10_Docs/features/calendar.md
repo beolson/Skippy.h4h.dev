@@ -59,7 +59,7 @@ Signing in and managing the household's members are a separate feature: see
 | AccountManager     | Manager (web)                      | [10-skippy-account-manager](../../30_Packages/10-skippy-account-manager)                                                                                                                                                                                     | Connects, reconnects and unlinks a member's accounts. Never touches calendars. (Also signs in and manages members: [sign-in.md](sign-in.md).)                                                                                                                                                                                                             | `links`: `get`, `begin`, `complete`, `update`, `unlink`                                                                                                                                                                                          |
 | CalendarManager    | Manager (web)                      | [10-skippy-calendar-manager](../../30_Packages/10-skippy-calendar-manager)                                                                                                                                                                                   | Which calendars each account syncs, sync settings, Sync now, and the events. Never connects or syncs.                                                                                                                                                                                                                                                     | `calendars`: `list`, `discover`, `configure`, `sync`; `events`: `list`, `create`, `update`, `delete`, `restore`, `assign`                                                                                                                        |
 | IntegrationManager | Manager (worker), durable workflow | [10-skippy-integration-manager](../../30_Packages/10-skippy-integration-manager)                                                                                                                                                                             | All syncing, and removing an unlinked account's or removed member's data.                                                                                                                                                                                                                                                                                 | `sync`: `sweep`, `sync`; `cleanup`: `removeAccount`, `removeMember`                                                                                                                                                                              |
-| UserAccess         | ResourceAccess                     | [30-skippy-user-access-postgres](../../30_Packages/30-skippy-user-access-postgres)                                                                                                                                                                           | Members and accounts; the only holder of credentials. Makes the connections (Google OAuth, iCloud login check), encrypts credentials, maps features to scopes.                                                                                                                                                                                            | `authorize`, `connect`, `account(s)`, `open`, `disconnect`, `recordFailure`, `removeAccount`, plus the member operations                                                                                                                         |
+| UserAccess         | ResourceAccess module              | [30-skippy-user-access-postgres](../../30_Packages/30-skippy-user-access-postgres)                                                                                                                                                                           | Members and accounts, as three services sharing the `user` schema. `credentials` is the only holder of credentials: it makes the connections (Google OAuth, iCloud login check), encrypts credentials and maps features to scopes. `accounts` never reads a credential.                                                                                   | `credentials`: `authorize`, `connect`, `open`, `disconnect`; `accounts`: `list`, `get`, `recordFailure`, `remove`; `members`: see [sign-in.md](sign-in.md)                                                                                       |
 | CalendarAccess     | ResourceAccess module              | [contract](../../30_Packages/30-skippy-calendar-access-contract), [postgres](../../30_Packages/30-skippy-calendar-access-postgres), [google](../../30_Packages/30-skippy-calendar-access-google), [apple](../../30_Packages/30-skippy-calendar-access-apple) | Reads providers' calendars and keeps the shared calendar in Postgres, as three services sharing the `calendar` schema. `provider` is one subclass per provider of a base class that owns landing and the digest rules; each implements three hooks. `schedule` and `events` are Postgres implementations that share the events' versions through a store. | `provider`: `discover`, `ingest`, `digest`; `schedule`: `calendars`, `configure`, `claimDue`, `recordSync`, `recordSyncFailure`, `removeAccount`, `removeMember`, `migrate`; `events`: `list`, `create`, `update`, `delete`, `restore`, `assign` |
 
 The provider hooks ([hooks.ts](../../30_Packages/30-skippy-calendar-access-postgres/src/hooks.ts)) are
@@ -143,7 +143,7 @@ can't both land: the loser is retried from the new latest (up to 3 times).
 
 ### Removing accounts and members
 
-- **Unlink**: at once, UserAccess revokes the Google token (best effort), wipes the credential and
+- **Unlink**: at once, UserAccessCredentials revokes the Google token (best effort), wipes the credential and
   scopes, and sets the account `removing`, so any sync stops. The `remove-account` job then deletes
   the account's data outright, history included.
 - **Deselecting or losing a calendar**: its events get deleted versions.
@@ -155,7 +155,7 @@ can't both land: the loser is retried from the new latest (up to 3 times).
 ### Scopes and features
 
 The app asks for **features**, never provider scopes. `REQUIRED_FEATURES` (default `calendar.read`)
-says what every connection must allow. UserAccess alone maps features to scopes
+says what every connection must allow. UserAccessCredentials alone maps features to scopes
 ([scopes.ts](../../30_Packages/30-skippy-user-access-postgres/src/scopes.ts)): Google
 `calendar.read` is `calendar.readonly` (or `calendar`), `calendar.write` is `calendar.events`; an
 Apple app-specific password is one scope, `caldav`, covering every feature. `user.account_scopes`
@@ -169,12 +169,12 @@ Google refresh tokens and Apple app-specific passwords are encrypted with AES-25
 ([crypto.ts](../../30_Packages/30-skippy-user-access-postgres/src/crypto.ts)), with a key derived by
 HKDF-SHA256 from `CREDENTIALS_KEY`. The ciphertext is `v1.<key id>.<iv>.<tag>.<data>`, so it names
 its key. The Google OAuth state (member, features, 10-minute expiry) is encrypted the same way, so it
-can't be forged. Only `UserAccess.open` decrypts, and the sync workflow never stores the credential
+can't be forged. Only `UserAccessCredentials.open` decrypts, and the sync workflow never stores the credential
 in its state.
 
 ## Data
 
-Migrations live beside each schema; UserAccess migrates before CalendarAccessSchedule, because `calendar.*`
+Migrations live beside each schema; UserAccessMembers migrates before CalendarAccessSchedule, because `calendar.*`
 refers to `user.*` and never the reverse ([persistence.md](../persistence.md)).
 
 **`user`** ([schema.ts](../../30_Packages/30-skippy-user-access-postgres/src/schema.ts))
@@ -260,8 +260,9 @@ From the requirements, not built:
   side differs by provider, so the schedule and the events are services of their own, and no
   caller picks a provider to read them. They share one schema, and code through a store, not by
   being one class.
-- **Credentials stay in UserAccess**, the one service that obtains, encrypts and decrypts them; the
-  rest of the system asks for features, not scopes.
+- **Credentials stay in UserAccessCredentials**, the one service that obtains, encrypts and
+  decrypts them, and the only one that reads `CREDENTIALS_KEY`; the rest of the system asks for
+  features, not scopes. The map shows which services can reach a secret: those that call it.
 - **Landing tables** separate fetching from applying: the raw payloads are kept for a week to
   diagnose a sync, a retried step never fetches twice, and digest rules change without touching the
   providers.

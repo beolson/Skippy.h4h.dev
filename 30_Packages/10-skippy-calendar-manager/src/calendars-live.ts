@@ -15,7 +15,11 @@ import {
 } from "@h4hkit/skippy-calendar-manager-contract";
 import { SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
 import { Manager, Strategy } from "@h4hkit/service-ifx";
-import { type AccountRecord, UserAccess } from "@h4hkit/skippy-user-access-contract";
+import {
+  type AccountRecord,
+  UserAccessAccounts,
+  UserAccessCredentials,
+} from "@h4hkit/skippy-user-access-contract";
 import { DateTime, Effect, Option } from "effect";
 
 const toCalendars = (account: AccountRecord, record: AccountCalendarsRecord | undefined) =>
@@ -65,7 +69,8 @@ const toCalendars = (account: AccountRecord, record: AccountCalendarsRecord | un
 export const CalendarManagerCalendarsLive = Manager.layer(
   CalendarManagerCalendars,
   Effect.gen(function* () {
-    const users = yield* UserAccess;
+    const userAccounts = yield* UserAccessAccounts;
+    const credentials = yield* UserAccessCredentials;
     // The schedule is the same for every provider; discovering reaches the provider, so it chooses
     // the implementation by the account's provider.
     const calendar = yield* CalendarAccessSchedule;
@@ -84,7 +89,7 @@ export const CalendarManagerCalendarsLive = Manager.layer(
     /** The account, if it is the member's and connected. */
     const connected = (memberId: number, accountId: number) =>
       Effect.gen(function* () {
-        const account = yield* users.account(accountId).pipe(Effect.orDie);
+        const account = yield* userAccounts.get(accountId).pipe(Effect.orDie);
         if (Option.isNone(account) || account.value.memberId !== memberId) {
           return yield* new AccountNotFound({ id: accountId });
         }
@@ -103,7 +108,7 @@ export const CalendarManagerCalendarsLive = Manager.layer(
       );
 
     const list = Effect.fn("CalendarManagerCalendars.list")(function* (memberId: number) {
-      const accounts = (yield* users.accounts(memberId).pipe(Effect.orDie)).filter(
+      const accounts = (yield* userAccounts.list(memberId).pipe(Effect.orDie)).filter(
         (account) => account.status !== "removing",
       );
       const records = yield* calendar
@@ -122,7 +127,7 @@ export const CalendarManagerCalendarsLive = Manager.layer(
       accountId: number,
     ) {
       const account = yield* connected(memberId, accountId);
-      const opened = yield* users.open(account.id).pipe(Effect.orDie);
+      const opened = yield* credentials.open(account.id).pipe(Effect.orDie);
       if (Option.isNone(opened)) {
         return yield* new CalendarRejected({
           reason: "not-connected",

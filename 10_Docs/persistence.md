@@ -19,7 +19,7 @@ Each ResourceAccess keeps its tables, and its migration journal, in a Postgres s
 A table may have a foreign key into another access's schema, when that access migrates first and nothing refers back: `calendar.calendars.account_id` refers to `user.accounts`. The package doesn't import the other access's tables (its package exports only its service). It declares a **reference table** instead: the other table's schema and name, with only its primary key.
 
 ```ts
-// In 30-skippy-calendar-access-postgres/src/schema.ts: UserAccess's table, as far as the key needs it.
+// In 30-skippy-calendar-access-postgres/src/schema.ts: the user module's table, as far as the key needs it.
 const accounts = pgSchema("user").table("accounts", {
   id: bigint({ mode: "number" }).primaryKey(),
 });
@@ -33,7 +33,7 @@ Migrations are applied through the layer taxonomy, as a step of system startup:
 skippy startup  (20_Apps/skippy-cli: a client)
   ├─ workflow engine tables        — app wiring: SqlMessageStorage and SqlRunnerStorage migrations
   └─ StartupManager.start()        — runs the startup steps in order
-       ├─ UserAccess.migrate()     — user.*: members, accounts (first: calendar.* refers to them)
+       ├─ UserAccessMembers.migrate() — user.*: members, accounts (first: calendar.* refers to them)
        ├─ CalendarAccessSchedule.migrate() — calendar.*, for the whole calendar-access module
        │    └─ DatabaseUtility     — Drizzle
        └─ QueueUtility.migrate()   — the job queue table

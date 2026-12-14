@@ -5,7 +5,7 @@ import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
 import { Client, RuntimeLayer } from "@h4hkit/service-ifx";
 import { StartupManagerLive } from "@h4hkit/skippy-startup-manager";
 import { StartupManager } from "@h4hkit/skippy-startup-manager-contract";
-import { UserAccessPostgres } from "@h4hkit/skippy-user-access-postgres";
+import { UserAccessMembersPostgres } from "@h4hkit/skippy-user-access-postgres";
 import { Effect, Layer } from "effect";
 import { Command } from "effect/cli";
 import { SqlMessageStorage, SqlRunnerStorage } from "effect/cluster";
@@ -36,7 +36,7 @@ const startup = Command.make("startup", {}, () =>
   Command.provide(
     StartupManagerLive.pipe(
       Layer.provide([
-        UserAccessPostgres,
+        UserAccessMembersPostgres,
         Calendar,
         QueueUtilityPostgres,
         WorkflowStorageMigrations,

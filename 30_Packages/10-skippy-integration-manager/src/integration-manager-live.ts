@@ -13,7 +13,7 @@ import {
   type SyncRequest,
 } from "@h4hkit/skippy-integration-manager-contract";
 import { Manager, Strategy } from "@h4hkit/service-ifx";
-import { UserAccess } from "@h4hkit/skippy-user-access-contract";
+import { UserAccessAccounts, UserAccessCredentials } from "@h4hkit/skippy-user-access-contract";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { Activity, Workflow } from "effect/workflow";
 
@@ -80,14 +80,15 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
       const { accountId } = payload;
       const providers = yield* Strategy.of(CalendarAccessProvider);
       const schedule = yield* CalendarAccessSchedule;
-      const users = yield* UserAccess;
+      const userAccounts = yield* UserAccessAccounts;
+      const credentials = yield* UserAccessCredentials;
 
       // 1. Is the account still connected? A failed or removed one ends the sync here.
       const opened = yield* Activity.make({
         name: "open",
         success: Opened,
         error: SyncFailed,
-        execute: users.open(accountId).pipe(
+        execute: credentials.open(accountId).pipe(
           Effect.map(
             Option.match({
               onNone: () => ({ _tag: "closed" as const }),
@@ -115,7 +116,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
           success: Ingested,
           error: SyncFailed,
           execute: Effect.gen(function* () {
-            const account = yield* users.open(accountId);
+            const account = yield* credentials.open(accountId);
             if (Option.isNone(account)) return { _tag: "revoked" as const };
             const result = yield* CalendarAccessProvider.use((access) =>
               access.ingest({
@@ -131,7 +132,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
             Effect.catchTag("CredentialsRevoked", (error) =>
               Effect.gen(function* () {
                 const at = yield* DateTime.now;
-                yield* users.recordFailure(accountId, error.message, at);
+                yield* userAccounts.recordFailure(accountId, error.message, at);
                 return { _tag: "revoked" as const };
               }),
             ),
@@ -213,7 +214,7 @@ export const IntegrationManagerCleanupLive = Manager.layer(
   IntegrationManagerCleanup,
   Effect.gen(function* () {
     const calendar = yield* CalendarAccessSchedule;
-    const users = yield* UserAccess;
+    const userAccounts = yield* UserAccessAccounts;
 
     /** The account's calendar rows refer to it, so they go first. */
     const removeOne = (accountId: number) =>
@@ -223,8 +224,8 @@ export const IntegrationManagerCleanupLive = Manager.layer(
           .pipe(
             Effect.mapError(integrationFailed("The account's calendar data could not be removed.")),
           );
-        yield* users
-          .removeAccount(accountId)
+        yield* userAccounts
+          .remove(accountId)
           .pipe(Effect.mapError(integrationFailed("The account could not be removed.")));
       });
 
@@ -238,8 +239,8 @@ export const IntegrationManagerCleanupLive = Manager.layer(
         memberId: number,
       ) {
         // Each account goes as an unlinked one does; then the member's tags.
-        const owned = yield* users
-          .accounts(memberId)
+        const owned = yield* userAccounts
+          .list(memberId)
           .pipe(Effect.mapError(integrationFailed("The member's accounts could not be read.")));
         for (const account of owned) yield* removeOne(account.id);
         yield* calendar

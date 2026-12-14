@@ -9,7 +9,12 @@ import {
 } from "@h4hkit/skippy-account-manager-contract";
 import { RemoveAccountJob, SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
 import { Manager } from "@h4hkit/service-ifx";
-import { AuthorizeRequest, UserAccess } from "@h4hkit/skippy-user-access-contract";
+import {
+  AuthorizeRequest,
+  UserAccessAccounts,
+  UserAccessCredentials,
+  UserAccessMembers,
+} from "@h4hkit/skippy-user-access-contract";
 import { DateTime, Effect, Option } from "effect";
 import { linkRejected, RequiredFeatures, toAccount } from "./shared";
 
@@ -17,7 +22,9 @@ import { linkRejected, RequiredFeatures, toAccount } from "./shared";
 export const AccountManagerLinksLive = Manager.layer(
   AccountManagerLinks,
   Effect.gen(function* () {
-    const users = yield* UserAccess;
+    const userAccounts = yield* UserAccessAccounts;
+    const credentials = yield* UserAccessCredentials;
+    const userMembers = yield* UserAccessMembers;
     const syncs = yield* SyncAccountJob.Client;
     const removals = yield* RemoveAccountJob.Client;
     const required = yield* RequiredFeatures;
@@ -25,7 +32,7 @@ export const AccountManagerLinksLive = Manager.layer(
 
     /** The account, if it is the member's. */
     const owned = (memberId: number, accountId: number) =>
-      users.account(accountId).pipe(
+      userAccounts.get(accountId).pipe(
         Effect.orDie,
         Effect.flatMap(
           Option.match({
@@ -39,7 +46,7 @@ export const AccountManagerLinksLive = Manager.layer(
       );
 
     const authorize = (request: AuthorizeRequest) =>
-      users
+      credentials
         .authorize(request)
         .pipe(
           Effect.mapError(
@@ -48,9 +55,9 @@ export const AccountManagerLinksLive = Manager.layer(
         );
 
     const get = Effect.fn("AccountManagerLinks.get")(function* (memberId: number) {
-      const member = yield* users.member(memberId).pipe(Effect.orDie);
+      const member = yield* userMembers.get(memberId).pipe(Effect.orDie);
       if (Option.isNone(member)) return yield* new AccountNotFound({ id: memberId });
-      const accounts = yield* users.accounts(memberId).pipe(Effect.orDie);
+      const accounts = yield* userAccounts.list(memberId).pipe(Effect.orDie);
       return new UserAccount({
         memberId,
         displayName: member.value.displayName,
@@ -69,7 +76,7 @@ export const AccountManagerLinksLive = Manager.layer(
       memberId: number,
       proof: LinkProof,
     ) {
-      const record = yield* users.connect(memberId, proof).pipe(
+      const record = yield* credentials.connect(memberId, proof).pipe(
         Effect.catchTag("CredentialsRejected", (error) => Effect.fail(linkRejected(error))),
         Effect.catchTag("UserAccessError", (error) => Effect.die(error)),
       );
@@ -89,17 +96,17 @@ export const AccountManagerLinksLive = Manager.layer(
       memberId: number,
       accountId: number,
     ) {
-      const linked = account(yield* owned(memberId, accountId));
+      const userAccounts = account(yield* owned(memberId, accountId));
       // Apple's app-specific password already covers everything CalDAV can do.
-      if (linked.missing.length === 0 || linked.provider === "apple") {
-        return { _tag: "upToDate", account: linked } satisfies LinkUpdate;
+      if (userAccounts.missing.length === 0 || userAccounts.provider === "apple") {
+        return { _tag: "upToDate", account: userAccounts } satisfies LinkUpdate;
       }
       const start = yield* authorize(
         new AuthorizeRequest({
           memberId,
-          provider: linked.provider,
-          features: linked.missing,
-          loginHint: linked.label,
+          provider: userAccounts.provider,
+          features: userAccounts.missing,
+          loginHint: userAccounts.label,
         }),
       );
       return { _tag: "linkStarted", start } satisfies LinkUpdate;
@@ -111,7 +118,7 @@ export const AccountManagerLinksLive = Manager.layer(
     ) {
       yield* owned(memberId, accountId);
       // At once: the credential is wiped and syncing stops. The data goes in the job.
-      yield* users.disconnect(accountId).pipe(Effect.orDie);
+      yield* credentials.disconnect(accountId).pipe(Effect.orDie);
       yield* removals.enqueue({ accountId }, { id: String(accountId) }).pipe(Effect.orDie);
     });
 

@@ -23,7 +23,7 @@ The infrastructure every system needs, and the shared household calendar ([featu
 | `10-skippy-account-manager-contract`, `…`     | `AccountManager`: `members`, the accounts they `links`, and sign-in (`session`)    |
 | `10-skippy-calendar-manager-contract`, `…`    | `CalendarManager`: which `calendars` sync, and the shared calendar's `events`      |
 | `10-skippy-integration-manager-contract`, `…` | `IntegrationManager`: `sync` (the durable workflow, the sweep) and `cleanup`       |
-| `30-skippy-user-access-contract`, `-postgres` | `UserAccess`: members and accounts in `user.*`; credentials encrypted; OAuth       |
+| `30-skippy-user-access-contract`, `-postgres` | `UserAccess`: a module of `members`, `accounts` and `credentials`, in `user.*`     |
 | `30-skippy-calendar-access-contract`          | `CalendarAccess`: a module of `provider`, `schedule` and `events`                  |
 | `30-skippy-calendar-access-postgres`          | `calendar.*`: the schedule, the events, and the providers' base class              |
 | `30-skippy-calendar-access-google`, `-apple`  | The providers: Google's REST API and iCloud's CalDAV                               |
@@ -310,7 +310,7 @@ export const CalendarAccessProviderGoogle = ResourceAccess.layer(
 
 ### Code a module's services share
 
-A [ResourceAccess module](system-taxonomy.md#a-resourceaccess-module)'s services share code by composition: put it in a class of its own, private to the package, and give each service's implementation an instance. The calendar's `CalendarStore` holds the database and the events' versions; `CalendarAccessEventsPostgres`, `CalendarAccessSchedulePostgres` and the providers' base class each build one. Don't make one class implement several contracts: each implementation serves one, so the map and the layer rules see each service on its own.
+A [ResourceAccess module](system-taxonomy.md#a-resourceaccess-module)'s services share code by composition: put it in a class of its own, private to the package, and give each service's implementation an instance. The calendar's `CalendarStore` holds the database and the events' versions; `CalendarAccessEventsPostgres`, `CalendarAccessSchedulePostgres` and the providers' base class each build one; the user module's services each build a `UserStore`. Don't make one class implement several contracts: each implementation serves one, so the map and the layer rules see each service on its own.
 
 ### Choosing an implementation per call: Strategy
 

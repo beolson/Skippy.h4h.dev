@@ -15,7 +15,10 @@ import {
   SyncRequest,
 } from "@h4hkit/skippy-integration-manager-contract";
 import { Client, Job, Strategy } from "@h4hkit/service-ifx";
-import { UserAccessPostgres } from "@h4hkit/skippy-user-access-postgres";
+import {
+  UserAccessAccountsPostgres,
+  UserAccessCredentialsPostgres,
+} from "@h4hkit/skippy-user-access-postgres";
 import { DateTime, Effect, Layer, Schedule } from "effect";
 
 /** The calendar module's services the sync needs: the provider's side, chosen per account, and the schedule. */
@@ -31,7 +34,7 @@ const Calendar = Layer.mergeAll(
 export const Managers = Layer.mergeAll(
   IntegrationManagerSyncLive,
   IntegrationManagerCleanupLive,
-).pipe(Layer.provide([UserAccessPostgres, Calendar]));
+).pipe(Layer.provide([UserAccessAccountsPostgres, UserAccessCredentialsPostgres, Calendar]));
 
 /**
  * Is any syncing due? Every minute, IntegrationManager starts the syncs that are. A failed sweep

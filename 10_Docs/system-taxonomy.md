@@ -68,7 +68,7 @@ A ResourceAccess encapsulates **how a resource is reached**: which database or A
 - One contract can have several implementations, one per backend (`MessageAccessMemory`, `MessageAccessPostgres`).
 - A ResourceAccess may call only utilities. It reaches its resource through a utility that wraps the driver (`DatabaseUtility`).
 - A ResourceAccess whose resource has storage exposes `migrate()`, which `StartupManager` calls at startup.
-- A ResourceAccess on Postgres owns **one schema**, named after its prefix (`calendar-access` → `calendar`, `UserAccess` → `user`), and every table it owns is in it. Implementations of the same contract share its schema; so do the services of one [module](#a-resourceaccess-module); no two modules share one. Its migration journal lives there too.
+- A ResourceAccess on Postgres owns **one schema**, named after its prefix (`calendar-access` → `calendar`, `user-access` → `user`), and every table it owns is in it. Implementations of the same contract share its schema; so do the services of one [module](#a-resourceaccess-module); no two modules share one. Its migration journal lives there too.
 - A ResourceAccess with many verbs over one resource may be a **module** of services, each over one part of it; see [a ResourceAccess module](#a-resourceaccess-module).
 - A ResourceAccess never calls another ResourceAccess, an engine or a manager.
 
@@ -130,6 +130,16 @@ A ResourceAccess with many verbs over one resource may be split, like a manager,
 - The services share one schema and its migrations; one of them migrates it (`schedule.migrate()`).
 - They share code by **composition**, not by being one class: each holds the module's store (`CalendarStore`, private to the package), which reads and writes the events' versions. An implementation is one class serving one contract.
 - Name a module's services as a manager module's: one word after the module, `calendar-access/events` (class `CalendarAccessEvents`).
+
+`user-access` is the other, split for a different reason: to put a boundary around the credentials.
+
+| Service                   | Contract                | What it covers                                                                      |
+| ------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| `user-access/members`     | `UserAccessMembers`     | the household's members, and their guests in Entra; migrates `user.*`               |
+| `user-access/accounts`    | `UserAccessAccounts`    | the connected accounts and their status, never their credentials                    |
+| `user-access/credentials` | `UserAccessCredentials` | connecting (Google OAuth, iCloud), and encrypting, opening and revoking credentials |
+
+Only the services that call `credentials` can reach a secret, and the map shows which they are: AccountManager's `links`, CalendarManager's `calendars` and IntegrationManager's `sync`. Only its layer reads `CREDENTIALS_KEY`, so an app that doesn't build it, such as `skippy startup`, never gets the key.
 
 ### Base classes
 
