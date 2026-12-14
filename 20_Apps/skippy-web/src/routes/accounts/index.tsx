@@ -254,7 +254,19 @@ function AccountCard({
         </p>
       )}
       {account.status === "failed" && (
-        <p className="text-sm">Link it again below to reconnect: its events stay until then.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            onClick={async () =>
+              onLinking(await beginLink({ data: { provider: account.provider } }))
+            }
+          >
+            Reconnect {providerName[account.provider]}
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Its events stay until then, and its calendars and schedule carry on afterwards.
+          </span>
+        </div>
       )}
       {connected && (
         <>
