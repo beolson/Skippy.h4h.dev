@@ -73,7 +73,18 @@ const sourceDiff = (before: string, after: string, line: number) => {
   }
 };
 
-/** The designs in a folder: listing them, and comparing the code with one. */
+/**
+ * The design files under a folder, at any depth: a feature keeps its design beside its
+ * requirements, as `<folder>/<feature>/<feature>.design.json`.
+ */
+export const designFiles = (folder: string): Array<string> =>
+  readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : designFiles(path);
+    return entry.isFile() && entry.name.endsWith(designSuffix) ? [path] : [];
+  });
+
+/** The designs in a folder and its subfolders: listing them, and comparing the code with one. */
 export class Designs {
   constructor(
     private readonly root: string,
@@ -85,15 +96,13 @@ export class Designs {
   /** Newest first. */
   list(): Array<DesignEntry> {
     if (!existsSync(this.folder)) return [];
-    return readdirSync(this.folder)
-      .filter((name) => name.endsWith(designSuffix))
-      .map((name) => {
-        const path = join(this.folder, name);
+    return designFiles(this.folder)
+      .map((path) => {
         const parsed = parseDesign(readFileSync(path, "utf8"));
         const design = "design" in parsed ? parsed.design : undefined;
         return {
           file: slash(relative(this.root, path)),
-          title: design?.title ?? name,
+          title: design?.title ?? slash(relative(this.folder, path)),
           ...(design?.summary === undefined ? {} : { summary: design.summary }),
           modified: statSync(path).mtimeMs,
         };

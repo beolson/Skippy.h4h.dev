@@ -22,7 +22,9 @@ const ifx = Flag.String("ifx").pipe(
 );
 
 const designsFolder = Flag.String("designs").pipe(
-  Flag.withDescription("The folder of design proposals (*.design.json), relative to --root."),
+  Flag.withDescription(
+    "The folder of design proposals (*.design.json, in it or its subfolders), relative to --root.",
+  ),
   Flag.withDefault("designs"),
 );
 

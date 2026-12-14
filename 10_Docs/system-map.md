@@ -54,7 +54,7 @@ Limits:
 
 ## Designing changes
 
-A **design** proposes changes to the services, their contracts, the calls between them and the schema, before any code is written. It doesn't cover how an operation does its work. An agent writes the design as a `*.design.json` file in [`10_Docs/designs`](designs/README.md). The user reviews it in the system map, and the two refine it together. The agent then implements it. The design is committed with the work, as its spec.
+A **design** proposes changes to the services, their contracts, the calls between them and the schema, before any code is written. It doesn't cover how an operation does its work. An agent writes the design as a `*.design.json` file in the feature's folder under [`10_Docs/designs`](designs/README.md), beside its requirements; the map finds designs at any depth there. The user reviews it in the system map, and the two refine it together. The agent then implements it. The design is committed with the work, as its spec, and deleted when the feature is closed out ([Feature-Dev-Process.md](../Feature-Dev-Process.md)).
 
 **Compare with** lists the designs under **Proposed designs**. Picking one draws the map as it would be once the design is built, marked as a comparison is: **+** added, **•** changed, **−** removed. Added boxes have a dashed outline, because they aren't built yet. A banner gives the design's title and summary, counts what it adds, changes and removes, and lists its problems. The details panel shows the design's notes on each item, and for a changed operation its old signature. A type the design adds or changes opens as a diff. The view reloads within 2 seconds of the file changing.
 
