@@ -6,6 +6,7 @@ import {
   EventReadOnly,
   EventRecord,
   ScheduleRecord,
+  SyncCounts,
 } from "@h4hkit/skippy-calendar-access-contract";
 import {
   CalendarManager,
@@ -118,6 +119,11 @@ const calendarStub = (name: string, calls: Array<string>, scheduled: Set<number>
                       lookBackDays: 30,
                       lookAheadDays: 183,
                       nextSyncAt: now,
+                      lastSyncedAt: now,
+                      lastSync: new SyncCounts({ landed: 40, upserted: 3, removed: 1 }),
+                      ...(accountId === 10
+                        ? { lastFailedAt: now, lastFailure: "Google refused (HTTP 403)." }
+                        : {}),
                     }),
                   }
                 : {}),
@@ -132,6 +138,7 @@ const calendarStub = (name: string, calls: Array<string>, scheduled: Set<number>
       }),
     claimDue: () => Effect.succeed([]),
     recordSync: () => Effect.void,
+    recordSyncFailure: () => Effect.void,
     ingest: () => Effect.die("unused"),
     digest: () => Effect.die("unused"),
     removeAccount: () => Effect.void,
@@ -258,6 +265,12 @@ describe("CalendarManagerLive", () => {
       [11, "apple", false],
       [12, "google", false],
     ]);
+    // The last finished sync's counts, and the failure since, for the member to see.
+    expect(result[0]).toMatchObject({
+      lastSync: { fetched: 40, addedOrChanged: 3, removed: 1 },
+      syncFailedAt: now,
+      syncFailure: "Google refused (HTTP 403).",
+    });
   });
 
   test("events: synced ones are read-only, missing ones not found, bad drafts invalid", async () => {

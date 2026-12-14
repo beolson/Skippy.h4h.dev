@@ -1,4 +1,4 @@
-import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
+import { CalendarAccess, SyncCounts } from "@h4hkit/skippy-calendar-access-contract";
 import {
   IntegrationFailed,
   IntegrationManager,
@@ -47,6 +47,16 @@ const Digested = Schema.Struct({ upserted: Schema.Int, removed: Schema.Int, skip
 const failed = (accountId: number, message: string) => (cause: unknown) =>
   new SyncFailed({ accountId, message, cause });
 
+/** Why a sync failed, for the member: what didn't work, and the provider's or database's reason. */
+const failureReason = (error: SyncFailed) => {
+  const cause: unknown = error.cause;
+  const detail =
+    typeof cause === "object" && cause !== null && "message" in cause
+      ? String(cause.message)
+      : undefined;
+  return detail && detail !== error.message ? `${error.message} ${detail}` : error.message;
+};
+
 const emptyOutcome = (status: SyncOutcome["status"]) =>
   new SyncOutcome({ status, landed: 0, upserted: 0, removed: 0, skipped: 0 });
 
@@ -86,63 +96,89 @@ export const IntegrationManagerLive = Manager.workflow(IntegrationManager, {
       if (opened._tag === "closed") return emptyOutcome("account-removed");
       const provider = providers.select(opened.provider);
 
-      // 2. Ingest: the provider's raw changes into a landing batch. A revoked credential marks
-      // the account failed; the events from the last good sync stay.
-      const ingested = yield* Activity.make({
-        name: "ingest",
-        success: Ingested,
-        error: SyncFailed,
-        execute: Effect.gen(function* () {
-          const account = yield* users.open(accountId);
-          if (Option.isNone(account)) return { _tag: "revoked" as const };
-          const result = yield* CalendarAccess.use((access) =>
-            access.ingest({
-              syncId: syncId(payload),
-              accountId,
-              memberId: opened.memberId,
-              login: opened.login,
-              secret: account.value.secret,
-            }),
-          ).pipe(Effect.provide(provider));
-          return { _tag: "ingested" as const, batchId: result.batchId, landed: result.landed };
-        }).pipe(
-          Effect.catchTag("CredentialsRevoked", (error) =>
-            Effect.gen(function* () {
-              const at = yield* DateTime.now;
-              yield* users.recordFailure(accountId, error.message, at);
-              return { _tag: "revoked" as const };
-            }),
+      // 2–4. A failure from here on is recorded on the schedule, for the member to see, before the
+      // sync fails. The next sweep tries again at the account's next due time.
+      return yield* Effect.gen(function* () {
+        // 2. Ingest: the provider's raw changes into a landing batch. A revoked credential marks
+        // the account failed; the events from the last good sync stay.
+        const ingested = yield* Activity.make({
+          name: "ingest",
+          success: Ingested,
+          error: SyncFailed,
+          execute: Effect.gen(function* () {
+            const account = yield* users.open(accountId);
+            if (Option.isNone(account)) return { _tag: "revoked" as const };
+            const result = yield* CalendarAccess.use((access) =>
+              access.ingest({
+                syncId: syncId(payload),
+                accountId,
+                memberId: opened.memberId,
+                login: opened.login,
+                secret: account.value.secret,
+              }),
+            ).pipe(Effect.provide(provider));
+            return { _tag: "ingested" as const, batchId: result.batchId, landed: result.landed };
+          }).pipe(
+            Effect.catchTag("CredentialsRevoked", (error) =>
+              Effect.gen(function* () {
+                const at = yield* DateTime.now;
+                yield* users.recordFailure(accountId, error.message, at);
+                return { _tag: "revoked" as const };
+              }),
+            ),
+            Effect.mapError(failed(accountId, "The account's changes could not be fetched.")),
           ),
-          Effect.mapError(failed(accountId, "The account's changes could not be fetched.")),
-        ),
-      });
-      if (ingested._tag === "revoked") return emptyOutcome("credentials-revoked");
+        });
+        if (ingested._tag === "revoked") return emptyOutcome("credentials-revoked");
 
-      // 3. Digest: the batch into the shared calendar, by the sync rules.
-      const digested = yield* Activity.make({
-        name: "digest",
-        success: Digested,
-        error: SyncFailed,
-        execute: CalendarAccess.use((access) => access.digest(ingested.batchId)).pipe(
-          Effect.provide(provider),
-          Effect.map(({ upserted, removed, skipped }) => ({ upserted, removed, skipped })),
-          Effect.mapError(failed(accountId, "The account's changes could not be applied.")),
-        ),
-      });
-
-      // 4. Record when it last synced.
-      yield* Activity.make({
-        name: "record",
-        error: SyncFailed,
-        execute: Effect.gen(function* () {
-          const at = yield* DateTime.now;
-          yield* CalendarAccess.use((access) => access.recordSync(accountId, at)).pipe(
+        // 3. Digest: the batch into the shared calendar, by the sync rules.
+        const digested = yield* Activity.make({
+          name: "digest",
+          success: Digested,
+          error: SyncFailed,
+          execute: CalendarAccess.use((access) => access.digest(ingested.batchId)).pipe(
             Effect.provide(provider),
-          );
-        }).pipe(Effect.mapError(failed(accountId, "The sync could not be recorded."))),
-      });
+            Effect.map(({ upserted, removed, skipped }) => ({ upserted, removed, skipped })),
+            Effect.mapError(failed(accountId, "The account's changes could not be applied.")),
+          ),
+        });
 
-      return new SyncOutcome({ status: "synced", landed: ingested.landed, ...digested });
+        // 4. Record when it last synced, and what it did.
+        yield* Activity.make({
+          name: "record",
+          error: SyncFailed,
+          execute: Effect.gen(function* () {
+            const at = yield* DateTime.now;
+            const counts = new SyncCounts({
+              landed: ingested.landed,
+              upserted: digested.upserted,
+              removed: digested.removed,
+            });
+            yield* CalendarAccess.use((access) => access.recordSync(accountId, at, counts)).pipe(
+              Effect.provide(provider),
+            );
+          }).pipe(Effect.mapError(failed(accountId, "The sync could not be recorded."))),
+        });
+
+        return new SyncOutcome({ status: "synced", landed: ingested.landed, ...digested });
+      }).pipe(
+        Effect.tapError((error) =>
+          Activity.make({
+            name: "record-failure",
+            execute: Effect.gen(function* () {
+              const at = yield* DateTime.now;
+              yield* CalendarAccess.use((access) =>
+                access.recordSyncFailure(accountId, at, failureReason(error)),
+              ).pipe(Effect.provide(provider));
+            }).pipe(
+              // Recording is best effort: the sync's own failure is what the workflow reports.
+              Effect.catch((cause) =>
+                Effect.logWarning("The failed sync could not be recorded.", cause),
+              ),
+            ),
+          }),
+        ),
+      );
     }),
   make: (handle) =>
     Effect.gen(function* () {

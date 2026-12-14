@@ -16,5 +16,6 @@ export {
   RangeRecord,
   ScheduleRecord,
   SetupRecord,
+  SyncCounts,
   VersionRecord,
 } from "./calendar-access";

@@ -14,4 +14,5 @@ export {
   EventRejected,
   HistoryEntry,
   SyncSettings,
+  SyncSummary,
 } from "./calendar-manager";

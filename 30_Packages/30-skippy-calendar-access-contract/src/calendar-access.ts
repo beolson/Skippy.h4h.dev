@@ -12,13 +12,23 @@ export class CalendarRecord extends Schema.Class<CalendarRecord>("CalendarRecord
   gone: Schema.Boolean,
 }) {}
 
-/** When and how much of an account to sync. */
+/** What a sync did: how many events the provider returned, and how many it added, changed or removed. */
+export class SyncCounts extends Schema.Class<SyncCounts>("SyncCounts")({
+  landed: Schema.Int,
+  upserted: Schema.Int, // added or changed
+  removed: Schema.Int,
+}) {}
+
+/** When and how much of an account to sync, and how its last syncs went. */
 export class ScheduleRecord extends Schema.Class<ScheduleRecord>("ScheduleRecord")({
   intervalMinutes: Schema.Int,
   lookBackDays: Schema.Int,
   lookAheadDays: Schema.Int,
   nextSyncAt: Schema.DateTimeUtc,
   lastSyncedAt: Schema.optional(Schema.DateTimeUtc),
+  lastSync: Schema.optional(SyncCounts), // the last sync that finished
+  lastFailedAt: Schema.optional(Schema.DateTimeUtc), // only while the last sync failed
+  lastFailure: Schema.optional(Schema.String),
 }) {}
 
 /** An account's calendars, and its schedule once it has been configured. */
@@ -176,7 +186,18 @@ export class CalendarAccess extends ResourceAccess.Contract<
       now: DateTime.Utc,
       limit: number,
     ): Effect.Effect<ReadonlyArray<DueRecord>, CalendarAccessError>;
-    recordSync(accountId: number, at: DateTime.Utc): Effect.Effect<void, CalendarAccessError>;
+    /** A finished sync: when, and what it did. Clears the last failure. */
+    recordSync(
+      accountId: number,
+      at: DateTime.Utc,
+      counts: SyncCounts,
+    ): Effect.Effect<void, CalendarAccessError>;
+    /** A sync that failed: when, and why. The last finished sync's time and counts stay. */
+    recordSyncFailure(
+      accountId: number,
+      at: DateTime.Utc,
+      reason: string,
+    ): Effect.Effect<void, CalendarAccessError>;
     ingest(
       request: IngestRequest,
     ): Effect.Effect<IngestResult, CalendarAccessError | CredentialsRevoked>;

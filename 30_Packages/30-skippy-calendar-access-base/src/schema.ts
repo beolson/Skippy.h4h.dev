@@ -66,6 +66,13 @@ export const syncSchedules = calendar.table(
     lookAheadDays: integer("look_ahead_days").notNull().default(183),
     nextSyncAt: timestamp("next_sync_at", { withTimezone: true }).notNull(),
     lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    // What the last finished sync did: events the provider returned, added or changed, removed.
+    lastLanded: integer("last_landed"),
+    lastUpserted: integer("last_upserted"),
+    lastRemoved: integer("last_removed"),
+    // Set while the last sync failed, and cleared by the next one that finishes.
+    lastFailedAt: timestamp("last_failed_at", { withTimezone: true }),
+    lastFailure: text("last_failure"),
     ...audit,
   },
   (table) => [index("sync_schedules_next_sync_at").on(table.nextSyncAt)],

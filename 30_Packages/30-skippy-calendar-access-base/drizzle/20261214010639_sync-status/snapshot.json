@@ -1,0 +1,183 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ef227339-267b-402b-acce-0e3b666192b3",
+  "prevIds": [
+    "3ed1003e-a8b6-4a71-a18f-497a1da8ffa6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "sync_schedules",
+        "last_landed"
+      ],
+      "writes": [
+        "s|col|calendar.sync_schedules.last_landed",
+        "n|col|calendar.sync_schedules.last_landed",
+        "e|col|calendar.sync_schedules.last_landed"
+      ],
+      "reads": [
+        "n|tbl|calendar.sync_schedules",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "sync_schedules",
+        "last_upserted"
+      ],
+      "writes": [
+        "s|col|calendar.sync_schedules.last_upserted",
+        "n|col|calendar.sync_schedules.last_upserted",
+        "e|col|calendar.sync_schedules.last_upserted"
+      ],
+      "reads": [
+        "n|tbl|calendar.sync_schedules",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "sync_schedules",
+        "last_removed"
+      ],
+      "writes": [
+        "s|col|calendar.sync_schedules.last_removed",
+        "n|col|calendar.sync_schedules.last_removed",
+        "e|col|calendar.sync_schedules.last_removed"
+      ],
+      "reads": [
+        "n|tbl|calendar.sync_schedules",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "sync_schedules",
+        "last_failed_at"
+      ],
+      "writes": [
+        "s|col|calendar.sync_schedules.last_failed_at",
+        "n|col|calendar.sync_schedules.last_failed_at",
+        "e|col|calendar.sync_schedules.last_failed_at"
+      ],
+      "reads": [
+        "n|tbl|calendar.sync_schedules",
+        "n|sch|calendar"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "calendar",
+        "sync_schedules",
+        "last_failure"
+      ],
+      "writes": [
+        "s|col|calendar.sync_schedules.last_failure",
+        "n|col|calendar.sync_schedules.last_failure",
+        "e|col|calendar.sync_schedules.last_failure"
+      ],
+      "reads": [
+        "n|tbl|calendar.sync_schedules",
+        "n|sch|calendar"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "sync_schedules",
+        "name": "last_landed",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "sync_schedules",
+        "name": "last_upserted",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "sync_schedules",
+        "name": "last_removed",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "sync_schedules",
+        "name": "last_failed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "calendar",
+        "table": "sync_schedules",
+        "name": "last_failure",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
