@@ -364,7 +364,6 @@ export const App = () => {
   const [selected, setSelected] = useState<string>();
   const [current, setCurrent] = useState<UseCase>();
   const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
-  const [showUtilities, setShowUtilities] = useState(true);
   const [databaseView, setDatabaseView] = useState<DatabaseView>("tables");
   /** Manager modules left out, by module name. */
   const [hiddenModules, setHiddenModules] = useState<ReadonlySet<string>>(new Set());
@@ -508,8 +507,8 @@ export const App = () => {
   );
 
   const options = useMemo<ViewOptions>(
-    () => ({ showUtilities, hiddenModules, expandedModules }),
-    [showUtilities, hiddenModules, expandedModules],
+    () => ({ hiddenModules, expandedModules }),
+    [hiddenModules, expandedModules],
   );
   const graph = useMemo(() => {
     if (!shown) return undefined;
@@ -541,7 +540,7 @@ export const App = () => {
     [shown, current, chosen, options],
   );
   // Re-fit when the set of boxes changes, but not for a use case or a selection.
-  const flowKey = `${tab}|${databaseView}|${showUtilities}|${[...hiddenModules].sort().join(",")}|${[...expandedModules].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
+  const flowKey = `${tab}|${databaseView}|${[...hiddenModules].sort().join(",")}|${[...expandedModules].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
   /** The tables' measured sizes, for the diagram they were measured in. */
   const [measured, setMeasured] = useState<{ key: string; sizes: Sizes }>();
   const sizes = measured?.key === flowKey ? measured.sizes : undefined;
@@ -771,8 +770,6 @@ export const App = () => {
           setCurrent(undefined);
         }}
         diff={diff}
-        showUtilities={showUtilities}
-        onShowUtilities={setShowUtilities}
         databaseView={databaseView}
         onDatabaseView={setDatabaseView}
         comparison={

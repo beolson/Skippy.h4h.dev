@@ -30,7 +30,6 @@ import {
 } from "./graph";
 import type { DatabaseView } from "./database";
 import { ChangeBadge } from "./nodes";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
@@ -596,8 +595,6 @@ export const AppSidebar = ({
   selected,
   onSelect,
   diff,
-  showUtilities,
-  onShowUtilities,
   databaseView,
   onDatabaseView,
   comparison,
@@ -615,8 +612,6 @@ export const AppSidebar = ({
   selected: string | undefined;
   onSelect: (id: string) => void;
   diff: SystemDiff | undefined;
-  showUtilities: boolean;
-  onShowUtilities: (show: boolean) => void;
   databaseView: DatabaseView;
   onDatabaseView: (view: DatabaseView) => void;
   comparison: Comparison | undefined;
@@ -672,16 +667,8 @@ export const AppSidebar = ({
             />
           ))}
       </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border">
-        {tab === "services" ? (
-          <Label className="flex items-center gap-2 px-2 py-1 text-sm font-normal">
-            <Checkbox
-              checked={showUtilities}
-              onCheckedChange={(checked) => onShowUtilities(checked === true)}
-            />
-            Show utilities
-          </Label>
-        ) : (
+      {tab === "schema" && (
+        <SidebarFooter className="border-t border-sidebar-border">
           <RadioGroup
             value={databaseView}
             onValueChange={(value) => onDatabaseView(value === "schemas" ? "schemas" : "tables")}
@@ -699,8 +686,8 @@ export const AppSidebar = ({
               </Label>
             ))}
           </RadioGroup>
-        )}
-      </SidebarFooter>
+        </SidebarFooter>
+      )}
       <SidebarRail />
     </Sidebar>
   );

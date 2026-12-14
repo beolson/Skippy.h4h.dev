@@ -43,13 +43,10 @@ export interface Graph {
 /** What the diagram leaves out. */
 export interface ViewOptions {
   /**
-   * Hidden utilities take their calls with them; a queued call between managers is then drawn
-   * straight from one manager to the other.
-   */
-  readonly showUtilities: boolean;
-  /**
    * Modules to leave out, by module name (`account-manager`), or services in no module by id, with
-   * every service in them and the clients that call only them.
+   * every service in them and the clients that call only them. A hidden service takes its calls
+   * with it; with the queue utility hidden, a queued call between managers is drawn straight from
+   * one manager to the other.
    */
   readonly hiddenModules: ReadonlySet<string>;
   /**
@@ -268,9 +265,8 @@ class GraphBuilder {
     private readonly options: ViewOptions,
   ) {}
 
-  /** The utility that carries jobs, or undefined when utilities, or it, are hidden. */
+  /** The utility that carries jobs, or undefined when it is hidden. */
   queueId(): string | undefined {
-    if (!this.options.showUtilities) return undefined;
     const queue = this.map.services.find((service) => service.name === "queue-utility");
     const id = queue?.id ?? queueNodeId;
     if (this.options.hiddenModules.has(id)) return undefined;
@@ -289,7 +285,6 @@ class GraphBuilder {
     const service = this.map.services.find((each) => each.id === id);
     if (service?.name === "queue-utility") return this.queueId();
     const kind = service?.kind ?? "utility";
-    if (kind === "utility" && !this.options.showUtilities) return undefined;
     const module = service && moduleOf(service);
     if (this.options.hiddenModules.has(service ? hideKey(service) : id)) return undefined;
     // A closed module: one box for all its services, so their calls merge into one arrow each way.
