@@ -2,11 +2,11 @@
 
 How to add a service, from an empty folder to a running app. [system-taxonomy.md](system-taxonomy.md) says _what_ goes where and why; this page says _how_ to build it. Read the taxonomy first.
 
-The examples use the **welcome sample**: `WelcomeManager` welcomes someone now or later (in the sample's code, a module of two services, `greetings` and `history`; the examples below show it as one), `FormattingEngine` and `PunctuationEngine` build the text, `MessageAccess` stores it and `DeliveryManager` delivers it later in a durable workflow. They are examples, not services in this repo. The sample's code is kept, analyzed but never run, in [`40_Ifx/system-map/test/__fixtures__/sample`](../40_Ifx/system-map/test/__fixtures__/sample), where you can read whole files.
+The examples use the [welcome sample](system-taxonomy.md#the-welcome-sample) (`WelcomeManager`, shown here as one service rather than its module of two). They are examples, not services in this repo.
 
 ## The order of work
 
-1. **Design.** Decide which services change, their contracts, the calls between them and any tables. For anything beyond a one-operation change, write a design and review it with the user in `just map` first ([designs/README.md](designs/README.md)).
+1. **Design.** Decide which services change, their contracts, the calls between them and any tables. For anything beyond a one-operation change, write a design and review it with the user in `just map` first ([Feature-Dev-Process.md](../Feature-Dev-Process.md)).
 2. **Contracts** first: the contract packages, their data types and errors.
 3. **Implementations**, each with tests against stubs of what it calls.
 4. **Wiring:** each app that uses a service picks its implementations.
@@ -428,7 +428,7 @@ A route's `loader` calls a server function, so the page is rendered with its dat
 
 ## A ResourceAccess on Postgres
 
-A ResourceAccess whose data lives in Postgres owns its tables, their migrations and its `migrate()`. All of them are in one Postgres schema named after its prefix (`MessageAccess` → `message`); `system-map check` reports a table anywhere else.
+A ResourceAccess whose data lives in Postgres owns its tables, their migrations and its `migrate()`, all in one Postgres schema named after its prefix (`MessageAccess` → `message`). Follow the [table conventions](persistence.md#table-conventions); the example below is cut down and doesn't.
 
 ```text
 30_Packages/30-skippy-message-access-postgres/
@@ -602,7 +602,7 @@ A memory implementation's `migrate()` does nothing.
 
 ## Jobs
 
-A manager reaches another manager only by queueing a **job** ([why](system-taxonomy.md#manager-to-manager-queued-jobs)).
+A manager reaches another manager only by queueing a **job** ([why](system-taxonomy.md#managers)). Jobs and durable workflows both come from Effect 4 itself (`effect/persistence` and `effect/workflow`); never use the Effect 3 packages `@effect/workflow` or `@effect/cluster`. Often both work together: a job starts a workflow manager.
 
 1. **Declare the job** in the _target_ manager's contract package, next to its contract, and export it from `index.ts`:
 
@@ -645,7 +645,14 @@ A manager reaches another manager only by queueing a **job** ([why](system-taxon
 
    `main.ts` already provides the queue, the database and the workflow engine.
 
-A job is delivered at least once, so its handler, and what the manager does with it, must be safe to repeat. In tests, use `Job.queueMemory` in place of the queue:
+How jobs run:
+
+- They run on `JobQueue`, a technology-neutral port in `40_Ifx/service-ifx`. Apps provide it from `QueueUtility` with `Job.queueFrom(QueueUtility)`; `QueueUtilityPostgres` stores the jobs in Postgres. `web` only enqueues them; `20_Apps/skippy-worker` runs them, so restarting `web` doesn't interrupt them.
+- A job is delivered **at least once**, so its handler, and what the manager does with it, must be safe to repeat.
+- A failed run is logged as a warning and retried with backoff (from 1 second, up to 5 minutes). After `maxAttempts` failed runs (10 unless `Job.make` says otherwise) the job is **dead-lettered**: logged as an error, counted in the `job_dead_lettered` metric, and never run again. Whatever it was meant to do must then be handled by hand.
+- When the queue itself fails, such as when the database is unreachable, the worker logs it and backs off (200 ms, doubling, up to 30 seconds).
+
+In tests, use `Job.queueMemory` in place of the queue:
 
 ```ts
 const Caller = WelcomeManagerLive.pipe(
@@ -656,7 +663,7 @@ const Caller = WelcomeManagerLive.pipe(
 
 ## Durable workflows
 
-A manager whose sequence waits a long time, or must survive restarts, is a durable workflow. See [workflows.md](workflows.md) for the rules.
+A manager whose sequence waits a long time, or must survive restarts, is a durable workflow, implemented with `Manager.workflow`; the workflow body is held to the manager rules.
 
 ```ts
 const Delivery = Workflow.make("delivery", {
@@ -700,17 +707,26 @@ make: (handle) =>
 
 Its dependencies are checked by the manager rules too. `system-map` draws the workflow's body under the operations that use `handle`.
 
-Workflow managers run in the worker, which provides the workflow engine. Test one with `WorkflowEngine.layerMemory`, and `TestClock` to step past durable sleeps:
+Rules for workflow code:
+
+- Put side effects in activities (`Activity.make`), and make them safe to retry.
+- Use `DurableClock.sleep` to wait. A short sleep (60 seconds or less by default) is kept in memory; a longer one is persisted.
+- `Workflow.make`'s `idempotencyKey` makes repeated starts of the same execution harmless.
+- The workflow APIs are marked unstable. Check the docs bundled with the installed `effect` version: `node_modules/effect/src/workflow`.
+
+Workflow managers run in the worker, on the cluster workflow engine (`effect/cluster` `ClusterWorkflowEngine`) with this process as the single runner and its state in Postgres. `skippy startup` creates the engine's tables; the worker builds its storage without migrations ([persistence.md](persistence.md#tables-and-migrations)). Test one alone, in its package, with stubs of what it calls, `WorkflowEngine.layerMemory`, and `TestClock` to step past durable sleeps:
 
 ```ts
 Effect.provide(DeliveryManagerWorkflow.pipe(Layer.provide([MessageAccessStub, WorkflowEngine.layerMemory]))),
 Effect.provide(TestClock.layer()),
 ```
 
+Test a whole chain (one manager queues a job, the worker hands it to another manager) in `20_Apps/skippy-worker`, on `Job.queueMemory`: only an app may assemble two managers.
+
 ## Before you push
 
-- `just check`: format, lint, types, and the rules only the whole workspace shows.
-- `just test` and `just build`, or `just ci` for all three.
-- `just uat` when an app, the apphost or anything a running app depends on changed. Add a Playwright test in `60_UAT/tests` for a new use case a user can see.
-- `just map` to see the result as a diagram: a quick way to spot a call in the wrong direction.
+Run what [CLAUDE.md](../CLAUDE.md#git-workflow) asks (`just ci`, and `just uat` when an app or anything it depends on changed). Also:
+
+- Add a Playwright test in `60_UAT/tests` for a new use case a user can see.
+- `just map` shows the result as a diagram: a quick way to spot a call in the wrong direction.
 - Update the docs when a rule, a command or the shape of the system changes.

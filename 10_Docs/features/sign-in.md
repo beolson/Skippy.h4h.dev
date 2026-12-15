@@ -55,13 +55,11 @@ uat`), a dev-only sign-in takes its place.
 ## How it works
 
 - **The services.** `AccountManager` ([10-skippy-account-manager](../../30_Packages/10-skippy-account-manager))
-  holds the rules in two of its services: `session.signIn(identity)` (called by the web app's
-  callback), and `members`, with `add`, `update`, `invite` and `remove`, each taking the actor's
-  id, and `list()`, which returns removed members too, so their tags on kept events still show a
-  name and color.
+  holds the rules in two of its services: `session` (called by the web app's callback) and
+  `members`, whose changes each take the actor's id, and whose `list()` returns removed members
+  too, so their tags on kept events still show a name and color.
   `UserAccessMembers` ([30-skippy-user-access-postgres](../../30_Packages/30-skippy-user-access-postgres))
-  keeps the members (`byObjectId`, `list`, `get`, `add`, `update`, `invite`, `recordSignIn`,
-  `remove`) and reaches the Entra directory. Removing events is the
+  keeps the members and reaches the Entra directory. `just map` shows every operation. Removing events is the
   `remove-member` job, run in the worker by IntegrationManager's `cleanup.removeMember`, which calls
   `CalendarAccessSchedule.removeAccount` and `UserAccessAccounts.remove` for each of the member's accounts
   and then `CalendarAccessSchedule.removeMember` for the tags. The job's id is the member's id, and every
@@ -103,12 +101,7 @@ uat`), a dev-only sign-in takes its place.
   the member, it asks Graph for the user and deletes it only if its `userType` is `Guest`: a member
   of the tenant (someone with a hero4hire account) is never deleted. If Graph refuses, the member is
   removed anyway and AccountManager logs a warning; the guest is left for you to delete by hand.
-- **Without Entra, nothing reaches it.** With no `ENTRA_*` settings, UserAccessMembers's directory is local:
-  inviting binds the member to `dev:<email>`, which dev sign-in produces, and removing deletes
-  nothing. `just uat` never gets the Entra settings, even when they are configured. And the Graph
-  directory itself refuses to invite a reserved test address (`.test`, `.example`, `.invalid`,
-  `.localhost`, `example.com`/`.net`/`.org`), so a test run configured with Entra by mistake can't
-  fill the tenant with guests.
+- **Without Entra**, nothing reaches it: see [dev sign-in](#without-entra-dev-sign-in).
 
 ## Data
 
@@ -243,28 +236,26 @@ in its secrets. Changing it signs everyone out.
 
 ## Without Entra: dev sign-in
 
-With no Entra settings, `just dev` still works: the sign-in page offers **Dev sign-in**, which signs
-in as any email that a manager invited (or a bootstrap email) without asking anyone. Invitations
-don't reach Entra then: UserAccessMembers binds the member to `dev:<email>`, which dev sign-in produces.
+With no `ENTRA_*` settings, `just dev` still works: the sign-in page offers **Dev sign-in**, which
+signs in as any email that a manager invited (or a bootstrap email) without asking anyone. Enter
+`uat-manager@skippy.test` (or your `bootstrap-manager-email`) to come in as a manager, then add
+members on the **Household** page and sign in as their emails. Inviting binds the member to
+`dev:<email>`, which dev sign-in produces, and removing a member deletes nothing in a directory.
 
 Dev sign-in exists only in a dev build (`import.meta.env.DEV`) with `AUTH_DEV_LOGIN=true`, which the
 apphost sets for `just dev` and `just uat`. A production build compiles it out: `/auth/dev-login`
-answers 404, whatever the environment says. `just uat` never uses Entra, even when it is configured: the apphost leaves the Entra settings out, and UserAccessMembers never invites a reserved test address (`.test`, `example.com`, …) through Graph. UAT signs in this way as `uat-manager@skippy.test`, a
-bootstrap email the apphost adds; `.test` is a reserved domain, so no real person has it.
+answers 404, whatever the environment says.
+
+`just uat` never reaches Entra, even when it is configured: the apphost leaves the Entra settings
+out, and the Graph directory itself refuses to invite a reserved test address (`.test`,
+`.example`, `.invalid`, `.localhost`, `example.com`/`.net`/`.org`), so a test run configured with
+Entra by mistake can't fill the tenant with guests. UAT signs in as `uat-manager@skippy.test`, a
+bootstrap email the apphost adds.
 
 ## Settings
 
-| Variable                   | Apps      | Meaning                                                                         |
-| -------------------------- | --------- | ------------------------------------------------------------------------------- |
-| `ENTRA_TENANT_ID`          | all       | The tenant. ID tokens must carry it as `tid`.                                   |
-| `ENTRA_CLIENT_ID`          | all       | The app registration.                                                           |
-| `ENTRA_CLIENT_SECRET`      | all       | Its secret: for sign-in (web) and Graph (UserAccessMembers).                    |
-| `ENTRA_REDIRECT_URI`       | all       | The registered callback. Its origin is where invited guests land.               |
-| `BOOTSTRAP_MANAGER_EMAILS` | all       | Comma-separated: who becomes a manager on first sign-in, without an invitation. |
-| `SESSION_KEY`              | web       | Seals the session cookie: a random string of at least 32 characters.            |
-| `AUTH_DEV_LOGIN`           | web (dev) | `true` turns on dev sign-in, in a dev build only.                               |
-
-Without all four `ENTRA_*` settings, sign-in with Entra is off and the directory is local.
+The `ENTRA_*`, `BOOTSTRAP_MANAGER_EMAILS`, `SESSION_KEY` and `AUTH_DEV_LOGIN` variables are in
+[SystemSetup.md](../../SystemSetup.md#environment-variables).
 
 ## Not supported
 

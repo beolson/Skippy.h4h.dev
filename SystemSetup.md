@@ -127,24 +127,31 @@ If the member later revokes the password or changes their Apple ID password (whi
 app-specific password), the account shows **Needs reconnecting**. They make a new password and link
 again.
 
-## Running the apps without the apphost
+## Environment variables
 
-`just dev` and `just uat` go through the apphost, which sets everything above. To run an app on its
-own, set these environment variables:
+`just dev` and `just uat` go through the apphost, which sets everything above from its secrets. This
+is every variable the apps read, for running one on its own:
 
-| Variable               | Apps | Required   | Meaning                                                                        |
-| ---------------------- | ---- | ---------- | ------------------------------------------------------------------------------ |
-| `DB_URI`               | all  | yes        | The Postgres connection string.                                                |
-| `CREDENTIALS_KEY`      | all  | yes        | The credentials key: a random string of at least 32 characters.                |
-| `CREDENTIALS_KEY_ID`   | all  | no         | The key's id, stored with every ciphertext; `k1` by default.                   |
-| `GOOGLE_CLIENT_ID`     | all  | for Google | The OAuth client's id.                                                         |
-| `GOOGLE_CLIENT_SECRET` | all  | for Google | The OAuth client's secret.                                                     |
-| `GOOGLE_REDIRECT_URI`  | all  | for Google | The registered redirect URI. Google is offered only when all three are set.    |
-| `REQUIRED_FEATURES`    | web  | no         | What every connection must allow, comma-separated; `calendar.read` by default. |
+| Variable                   | Apps      | Required   | Meaning                                                                         |
+| -------------------------- | --------- | ---------- | ------------------------------------------------------------------------------- |
+| `DB_URI`                   | all       | yes        | The Postgres connection string.                                                 |
+| `LOG_LEVEL`                | all       | no         | Minimum Effect log level; `Info` by default.                                    |
+| `CREDENTIALS_KEY`          | all       | yes        | The credentials key: a random string of at least 32 characters.                 |
+| `CREDENTIALS_KEY_ID`       | all       | no         | The key's id, stored with every ciphertext; `k1` by default.                    |
+| `GOOGLE_CLIENT_ID`         | all       | for Google | The OAuth client's id.                                                          |
+| `GOOGLE_CLIENT_SECRET`     | all       | for Google | The OAuth client's secret.                                                      |
+| `GOOGLE_REDIRECT_URI`      | all       | for Google | The registered redirect URI. Google is offered only when all three are set.     |
+| `REQUIRED_FEATURES`        | web       | no         | What every connection must allow, comma-separated; `calendar.read` by default.  |
+| `ENTRA_TENANT_ID`          | all       | for Entra  | The tenant. ID tokens must carry it as `tid`.                                   |
+| `ENTRA_CLIENT_ID`          | all       | for Entra  | The app registration.                                                           |
+| `ENTRA_CLIENT_SECRET`      | all       | for Entra  | Its secret: for sign-in (web) and Graph (UserAccessMembers).                    |
+| `ENTRA_REDIRECT_URI`       | all       | for Entra  | The registered callback. Its origin is where invited guests land.               |
+| `BOOTSTRAP_MANAGER_EMAILS` | all       | no         | Comma-separated: who becomes a manager on first sign-in, without an invitation. |
+| `SESSION_KEY`              | web       | yes        | Seals the session cookie: a random string of at least 32 characters.            |
+| `AUTH_DEV_LOGIN`           | web (dev) | no         | `true` turns on dev sign-in, in a dev build only.                               |
 
 `startup` needs the credentials key too, because it builds the same services to migrate their
-tables. Sign-in's settings (`ENTRA_*`, `BOOTSTRAP_MANAGER_EMAILS`, `SESSION_KEY`) are in
-[10_Docs/features/sign-in.md](10_Docs/features/sign-in.md#settings).
+tables. Without all four `ENTRA_*` settings, sign-in with Entra is off and the directory is local.
 
 ## Before Skippy leaves the house
 
