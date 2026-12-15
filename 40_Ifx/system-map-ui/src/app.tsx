@@ -586,9 +586,12 @@ export const App = () => {
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   /** The diagram the boxes were laid out for: within it, boxes stay where they were dragged. */
   const laidOut = useRef<string>(undefined);
+  /** The layout `nodes` hold: until the effect below runs, they are still the last one's. */
+  const [nodesFor, setNodesFor] = useState<string>();
   useEffect(() => {
     const keep = laidOut.current === layoutKey;
     laidOut.current = layoutKey;
+    setNodesFor(layoutKey);
     setNodes((now) => {
       const fresh = flow.nodes as Array<AnyNode>;
       if (!keep) return fresh;
@@ -613,7 +616,8 @@ export const App = () => {
   // The Schema view is laid out on estimated sizes first; once every table and schema box has
   // been measured, it is laid out again on the real ones, so no two overlap.
   useEffect(() => {
-    if (sizes || tab !== "schema") return;
+    // Sizes measured for the last layout would place a table just opened at its closed height.
+    if (sizes || tab !== "schema" || nodesFor !== layoutKey) return;
     const tables = nodes.filter((node) => node.type === "table" || node.type === "schema");
     if (tables.length === 0 || tables.some((node) => !node.measured?.width)) return;
     setMeasured({
@@ -625,7 +629,7 @@ export const App = () => {
         ]),
       ),
     });
-  }, [nodes, sizes, tab, flowKey]);
+  }, [nodes, nodesFor, layoutKey, sizes, tab, flowKey]);
 
   // Routes, from libavoid once it has loaded, made again whenever a box moves or is measured.
   const [avoid, setAvoid] = useState<Awaited<ReturnType<typeof loadRouter>>>();
