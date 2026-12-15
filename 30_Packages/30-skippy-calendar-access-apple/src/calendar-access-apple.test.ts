@@ -1,4 +1,4 @@
-import type { CalendarAccessBase } from "@h4hkit/skippy-calendar-access-base";
+import type { CalendarAccessProviderBase } from "@h4hkit/skippy-calendar-access-postgres";
 import { DateTime, Effect, Redacted } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 import { type Fetch, makeCalDav } from "./caldav";
@@ -14,9 +14,9 @@ const to = DateTime.makeUnsafe("2027-01-01T00:00:00Z");
 
 /** Lets the tests call the protected hooks. */
 class Testable extends AppleCalendar {
-  list = (l: CalendarAccessBase.Login) => this.listCalendars(l);
-  fetch = (r: CalendarAccessBase.FetchRequest) => this.fetchChanges(r);
-  read = (r: CalendarAccessBase.LandingRow) => this.parse(r);
+  list = (l: CalendarAccessProviderBase.Login) => this.listCalendars(l);
+  fetch = (r: CalendarAccessProviderBase.FetchRequest) => this.fetchChanges(r);
+  read = (r: CalendarAccessProviderBase.LandingRow) => this.parse(r);
 }
 
 const multistatus = (body: string, extra = "") =>
@@ -135,7 +135,7 @@ const discovery = (request: Request): Response | undefined => {
   return undefined;
 };
 
-const request = (cursor: string | undefined): CalendarAccessBase.FetchRequest => ({
+const request = (cursor: string | undefined): CalendarAccessProviderBase.FetchRequest => ({
   ...login,
   providerCalendarId: WORK,
   cursor,

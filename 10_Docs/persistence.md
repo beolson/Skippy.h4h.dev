@@ -19,7 +19,7 @@ Each ResourceAccess keeps its tables, and its migration journal, in a Postgres s
 A table may have a foreign key into another access's schema, when that access migrates first and nothing refers back: `calendar.calendars.account_id` refers to `user.accounts`. The package doesn't import the other access's tables (its package exports only its service). It declares a **reference table** instead: the other table's schema and name, with only its primary key.
 
 ```ts
-// In 30-skippy-calendar-access-base/src/schema.ts: UserAccess's table, as far as the key needs it.
+// In 30-skippy-calendar-access-postgres/src/schema.ts: the user module's table, as far as the key needs it.
 const accounts = pgSchema("user").table("accounts", {
   id: bigint({ mode: "number" }).primaryKey(),
 });
@@ -33,8 +33,8 @@ Migrations are applied through the layer taxonomy, as a step of system startup:
 skippy startup  (20_Apps/skippy-cli: a client)
   ├─ workflow engine tables        — app wiring: SqlMessageStorage and SqlRunnerStorage migrations
   └─ StartupManager.start()        — runs the startup steps in order
-       ├─ UserAccess.migrate()     — user.*: members, accounts (first: calendar.* refers to them)
-       ├─ CalendarAccess.migrate() — calendar.*, through the strategy's default implementation
+       ├─ UserAccessMembers.migrate() — user.*: members, accounts (first: calendar.* refers to them)
+       ├─ CalendarAccessSchedule.migrate() — calendar.*, for the whole calendar-access module
        │    └─ DatabaseUtility     — Drizzle
        └─ QueueUtility.migrate()   — the job queue table
 ```
@@ -59,7 +59,7 @@ Every table follows these. `system-map check` (in `just check`) enforces the fir
 | Convention                                                                                                                                                                                                                                                                                                                                              | Rule                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | **Keys are auto-numbered.** A table's own key is `id`, `bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity()` (or `…ByDefault…` when the code must reserve an id first). Never text or a uuid: an id from outside, such as a provider's event id, goes in a column of its own.                                                           | `table-key`         |
-| **Audit columns.** A table with an auto-numbered key has `created_at`, `created_by`, `updated_at` and `updated_by`; the `…_by` columns refer to `user.members` and are empty when the system, not a member, made the change. Copy the `audit` constant in `30-skippy-calendar-access-base/src/schema.ts`.                                               | `table-audit`       |
+| **Audit columns.** A table with an auto-numbered key has `created_at`, `created_by`, `updated_at` and `updated_by`; the `…_by` columns refer to `user.members` and are empty when the system, not a member, made the change. Copy the `audit` constant in `30-skippy-calendar-access-postgres/src/schema.ts`.                                           | `table-audit`       |
 | **Foreign keys.** An integer column that refers to another row (`…_id`, `created_by`, `updated_by`) has a foreign key, across schemas too, through a reference table.                                                                                                                                                                                   | `table-foreign-key` |
 | **Lookups.** A set of values other tables share, or one that carries data of its own (a name, an order), is a lookup table: a `smallint` key the migration seeds, a unique `code` and a `name`, like `user.providers`. A lookup numbers its own rows, and needs no audit columns. A column's own small set of states (`status`, `role`) is a text enum. |                     |
 | **Link tables.** A many-to-many relationship is a table of its own, keyed by its two foreign keys and named for what it joins: `event_members`, not `event_tags`.                                                                                                                                                                                       |                     |

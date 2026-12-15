@@ -10,6 +10,8 @@ export {
   MemberRecord,
   OpenAccount,
   ProofRecord,
-  UserAccess,
+  UserAccessAccounts,
+  UserAccessCredentials,
   UserAccessError,
+  UserAccessMembers,
 } from "./user-access";

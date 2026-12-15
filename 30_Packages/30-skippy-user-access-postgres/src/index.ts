@@ -1,1 +1,5 @@
-export { UserAccessPostgres } from "./user-access-postgres";
+export {
+  UserAccessAccountsPostgres,
+  UserAccessCredentialsPostgres,
+  UserAccessMembersPostgres,
+} from "./layers";

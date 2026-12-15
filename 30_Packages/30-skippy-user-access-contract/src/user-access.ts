@@ -109,52 +109,76 @@ export class UserAccessError extends Schema.TaggedError<UserAccessError>()("User
 }) {}
 
 /**
- * Users: the household's members, and each member's connected accounts with their encrypted
- * credentials, granted scopes and status. It also makes the connections, since it is the only
- * service that holds credentials, and reaches the Entra directory, where members who sign in are
- * B2B guests.
+ * The household's members, as the app knows them, and their place in the Entra directory, where
+ * members who sign in are B2B guests. It also migrates the module's tables.
  */
-export class UserAccess extends ResourceAccess.Contract<
-  UserAccess,
+export class UserAccessMembers extends ResourceAccess.Contract<
+  UserAccessMembers,
   {
+    /** Migrates every table of the user module. */
     migrate(): Effect.Effect<void, UserAccessError>;
-    authorize(request: AuthorizeRequest): Effect.Effect<AuthorizationRecord, UserAccessError>;
-    connect(
-      memberId: number,
-      proof: ProofRecord,
-    ): Effect.Effect<AccountRecord, UserAccessError | CredentialsRejected>;
-    member(memberId: number): Effect.Effect<Option.Option<MemberRecord>, UserAccessError>;
-    accounts(memberId: number): Effect.Effect<ReadonlyArray<AccountRecord>, UserAccessError>;
-    account(accountId: number): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>;
-    open(accountId: number): Effect.Effect<Option.Option<OpenAccount>, UserAccessError>;
-    disconnect(accountId: number): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>;
-    recordFailure(
-      accountId: number,
-      reason: string,
-      at: DateTime.Utc,
-    ): Effect.Effect<void, UserAccessError>;
-    removeAccount(accountId: number): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>;
-    addMember(
+    list(): Effect.Effect<ReadonlyArray<MemberRecord>, UserAccessError>;
+    get(memberId: number): Effect.Effect<Option.Option<MemberRecord>, UserAccessError>;
+    byObjectId(objectId: string): Effect.Effect<Option.Option<MemberRecord>, UserAccessError>;
+    add(
       actorId: Option.Option<number>,
       draft: MemberDraft,
     ): Effect.Effect<MemberRecord, UserAccessError | EmailTaken>;
-    members(): Effect.Effect<ReadonlyArray<MemberRecord>, UserAccessError>;
-    memberByObjectId(objectId: string): Effect.Effect<Option.Option<MemberRecord>, UserAccessError>;
-    updateMember(
+    update(
       actorId: number,
       memberId: number,
       changes: MemberChanges,
     ): Effect.Effect<Option.Option<MemberRecord>, UserAccessError>;
-    inviteGuest(
+    /** Invites the member to Entra as a guest, so they can sign in. */
+    invite(
       actorId: number,
       memberId: number,
       email: string,
     ): Effect.Effect<Option.Option<MemberRecord>, UserAccessError | DirectoryRejected | EmailTaken>;
     recordSignIn(memberId: number, at: DateTime.Utc): Effect.Effect<void, UserAccessError>;
-    removeMember(
+    /**
+     * Removes the member: they can't sign in, and none of their accounts keeps its credential. An
+     * invited guest leaves Entra.
+     */
+    remove(
       actorId: number,
       memberId: number,
       events: "keep" | "remove",
     ): Effect.Effect<Option.Option<MemberRecord>, UserAccessError | DirectoryRejected>;
   }
->()("@h4hkit/skippy-user-access-contract/user-access") {}
+>()("@h4hkit/skippy-user-access-contract/user-access/members") {}
+
+/** Members' connected accounts, without their credentials: what is connected, and how it is. */
+export class UserAccessAccounts extends ResourceAccess.Contract<
+  UserAccessAccounts,
+  {
+    list(memberId: number): Effect.Effect<ReadonlyArray<AccountRecord>, UserAccessError>;
+    get(accountId: number): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>;
+    recordFailure(
+      accountId: number,
+      reason: string,
+      at: DateTime.Utc,
+    ): Effect.Effect<void, UserAccessError>;
+    /** Deletes the account, once everything it brought in is gone. */
+    remove(accountId: number): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>;
+  }
+>()("@h4hkit/skippy-user-access-contract/user-access/accounts") {}
+
+/**
+ * Accounts' credentials, the only service that holds them: it makes the connections (Google
+ * OAuth, the iCloud login check), encrypts what they grant, opens it for a sync, and revokes it.
+ */
+export class UserAccessCredentials extends ResourceAccess.Contract<
+  UserAccessCredentials,
+  {
+    authorize(request: AuthorizeRequest): Effect.Effect<AuthorizationRecord, UserAccessError>;
+    connect(
+      memberId: number,
+      proof: ProofRecord,
+    ): Effect.Effect<AccountRecord, UserAccessError | CredentialsRejected>;
+    /** A connected account with its credential, decrypted. */
+    open(accountId: number): Effect.Effect<Option.Option<OpenAccount>, UserAccessError>;
+    /** Revokes the credential at the provider where it can, wipes it, and marks the account for removal. */
+    disconnect(accountId: number): Effect.Effect<Option.Option<AccountRecord>, UserAccessError>;
+  }
+>()("@h4hkit/skippy-user-access-contract/user-access/credentials") {}

@@ -37,7 +37,7 @@ const service = (id: string, overrides: Partial<Service> = {}): Service => ({
 });
 
 const map = (services: ReadonlyArray<Service>): SystemMap => ({
-  schemaVersion: 5,
+  schemaVersion: 6,
   generatedAt: "",
   root: "/",
   clients: [],

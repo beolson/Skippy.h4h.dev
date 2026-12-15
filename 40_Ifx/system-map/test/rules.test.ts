@@ -1,7 +1,17 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vite-plus/test";
 import { analyze } from "../src/analyze/index";
-import { auditRule, exportsRule, foreignKeyRule, keyRule, schemaRule } from "../src/analyze/rules";
+import {
+  auditRule,
+  checkServiceModules,
+  exportsRule,
+  foreignKeyRule,
+  keyRule,
+  moduleRule,
+  schemaRule,
+} from "../src/analyze/rules";
+import type { Service } from "../src/model";
+import { serviceNaming } from "../src/naming";
 
 const root = fileURLToPath(new URL("./__fixtures__/exports", import.meta.url));
 
@@ -63,5 +73,57 @@ test("tables have identity keys, audit columns and foreign keys", () => {
     "table-key: shop.orders.id",
     "table-foreign-key: shop.orders.person_id",
     "table-key: shop.tags.name",
+  ]);
+});
+
+test("a contract package declares one service, or one module's services", () => {
+  const declared = (
+    className: string,
+    kind: Service["kind"],
+    packageName: string,
+    id: string,
+  ): Omit<Service, "implementations"> => ({
+    id: `${packageName}/${id}`,
+    ...serviceNaming(`${packageName}/${id}`, kind),
+    className,
+    kind,
+    package: packageName,
+    file: "contract.ts",
+    line: 1,
+    operations: [],
+    fingerprint: "",
+  });
+  const rules = (services: ReadonlyArray<Omit<Service, "implementations">>) =>
+    checkServiceModules(services).map((each) => `${each.rule}: ${each.message}`);
+
+  // A module's services, together in its package; a module of one service, named after it.
+  expect(
+    rules([
+      declared("AccountManagerMembers", "manager", "account", "account-manager/members"),
+      declared("AccountManagerLinks", "manager", "account", "account-manager/links"),
+      declared("StartupManager", "manager", "startup", "startup-manager"),
+    ]),
+  ).toEqual([]);
+  expect(
+    rules([
+      declared("PricingEngine", "engine", "pricing", "pricing-engine"),
+      declared("RoundingEngine", "engine", "pricing", "rounding-engine"),
+    ]),
+  ).toHaveLength(2);
+  expect(
+    rules([
+      declared("AccountManagerMembers", "manager", "mixed", "account-manager/members"),
+      declared("CalendarManagerEvents", "manager", "mixed", "calendar-manager/events"),
+    ]),
+  ).toEqual([
+    `${moduleRule}: mixed declares services of the modules account-manager, calendar-manager: a contract package holds one module`,
+  ]);
+  expect(
+    rules([
+      declared("AccountManager", "manager", "account", "account-manager"),
+      declared("AccountManagerLinks", "manager", "account", "account-manager/links"),
+    ]),
+  ).toEqual([
+    `${moduleRule}: AccountManager is named after its module, account-manager, which has other services: name each service of a module, as in "account-manager/members"`,
   ]);
 });

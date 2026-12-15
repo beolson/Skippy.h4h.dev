@@ -1,4 +1,4 @@
-import { AccountManager } from "@h4hkit/skippy-account-manager-contract";
+import { AccountManagerSession } from "@h4hkit/skippy-account-manager-contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { Effect } from "effect";
 import { devIdentity, devSignInEnabled, safeReturnTo, startSession } from "@/server/auth";
@@ -9,7 +9,7 @@ const redirect = (to: string) => new Response(null, { status: 303, headers: { Lo
 /**
  * Signs in as an email without Entra, for `just dev` and UAT. It exists only in a dev build with
  * `AUTH_DEV_LOGIN=true`; anywhere else it is not found. The identity is the one the local
- * directory gives an invited email, and goes through the same AccountManager.signIn.
+ * directory gives an invited email, and goes through the same AccountManagerSession.signIn.
  */
 export const Route = createFileRoute("/auth/dev-login")({
   server: {
@@ -22,7 +22,9 @@ export const Route = createFileRoute("/auth/dev-login")({
         const returnTo = safeReturnTo(form.get("returnTo"));
         if (!email.includes("@")) return redirect("/sign-in?error=failed");
         const identity = devIdentity(email);
-        const result = await run(AccountManager.use((m) => m.signIn(identity)).pipe(Effect.result));
+        const result = await run(
+          AccountManagerSession.use((m) => m.signIn(identity)).pipe(Effect.result),
+        );
         if (result._tag === "Failure") return redirect(`/sign-in?error=${result.failure.reason}`);
         await startSession(request, { memberId: result.success.id, objectId: identity.objectId });
         return redirect(returnTo);

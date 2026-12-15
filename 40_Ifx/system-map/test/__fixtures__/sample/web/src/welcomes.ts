@@ -5,8 +5,8 @@ import { IdUtilityNanoid } from "@sample/id-utility";
 import { MessageAccessPostgres } from "@sample/message-access-postgres";
 import { PunctuationEngineLive } from "@sample/punctuation-engine";
 import { Client, Job } from "@h4hkit/service-ifx";
-import { WelcomeManager } from "@sample/welcome-manager-contract";
-import { WelcomeManagerLive } from "@sample/welcome-manager";
+import { WelcomeManagerGreetings, WelcomeManagerHistory } from "@sample/welcome-manager-contract";
+import { WelcomeManagerGreetingsLive, WelcomeManagerHistoryLive } from "@sample/welcome-manager";
 import { Effect, Layer } from "effect";
 
 /** The implementations this app chooses for each contract the managers need. */
@@ -19,15 +19,19 @@ const Implementations = Layer.mergeAll(
 );
 
 const client = Client.runtime(
-  WelcomeManagerLive.pipe(Layer.provide(Implementations), Layer.provide(DatabaseUtilityPostgres)),
+  Layer.mergeAll(WelcomeManagerGreetingsLive, WelcomeManagerHistoryLive).pipe(
+    Layer.provide(Implementations),
+    Layer.provide(DatabaseUtilityPostgres),
+  ),
 );
 
 export const getHome = () =>
   client.run(
-    WelcomeManager.use((manager) =>
-      Effect.all({ greeting: manager.greet("world"), recent: manager.recent() }),
-    ),
+    Effect.all({
+      greeting: WelcomeManagerGreetings.use((greetings) => greetings.greet("world")),
+      recent: WelcomeManagerHistory.use((history) => history.recent()),
+    }),
   );
 
 export const welcomeLater = (name: string) =>
-  client.run(WelcomeManager.use((manager) => manager.welcomeLater(name)));
+  client.run(WelcomeManagerGreetings.use((greetings) => greetings.welcomeLater(name)));

@@ -1,6 +1,8 @@
 export {
   AccountCalendarsRecord,
-  CalendarAccess,
+  CalendarAccessEvents,
+  CalendarAccessProvider,
+  CalendarAccessSchedule,
   CalendarAccessError,
   CalendarRecord,
   CredentialsRevoked,

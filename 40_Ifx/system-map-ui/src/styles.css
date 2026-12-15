@@ -810,3 +810,83 @@ button.link.strong {
   color: #2457c5;
   font-weight: 600;
 }
+
+/* A module drawn around its services, in the Services view: a manager's in yellow, by default. */
+.module-frame {
+  width: 100%;
+  height: 100%;
+  border: 2px solid #b5a800;
+  border-radius: 10px;
+  background: rgb(255 252 174 / 28%);
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.module-head {
+  position: relative;
+  height: 30px;
+  border-bottom: 1px solid rgb(181 168 0 / 35%);
+  background: linear-gradient(135deg, rgb(255 252 174 / 85%), rgb(242 231 56 / 55%));
+  border-radius: 8px 8px 0 0;
+}
+.module-title {
+  display: flex;
+  justify-content: center;
+  padding-top: 5px;
+  transition: opacity 0.15s;
+}
+.module-title > span {
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: #fdf8a6;
+  pointer-events: all;
+  cursor: pointer;
+}
+.module-title .title {
+  font-size: 15px;
+}
+/* A ResourceAccess module, in its services' grey. */
+.module-frame.kind-resource-access {
+  border-color: #777;
+  background: rgb(226 226 226 / 30%);
+}
+.module-frame.kind-resource-access .module-head {
+  border-bottom-color: rgb(119 119 119 / 35%);
+  background: linear-gradient(135deg, rgb(226 226 226 / 90%), rgb(166 166 166 / 60%));
+}
+.module-title.kind-resource-access > span {
+  background: #e2e2e2;
+}
+.module-title .change-removed .title {
+  text-decoration: line-through;
+}
+.module-frame.selected {
+  outline: 3px solid #2457c5;
+  outline-offset: 2px;
+}
+.module-frame.change-added {
+  border-color: #1f9d55;
+}
+.module-frame.change-added.proposed {
+  border-style: dashed;
+}
+.module-frame.change-changed {
+  border-color: #e08a00;
+}
+.module-frame.change-removed {
+  border: 2px dashed #d64545;
+  opacity: 0.6;
+}
+.panel h4 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #444;
+}
+.group .module-service {
+  padding-left: 12px;
+  border-left: 2px solid #e8df5a;
+}
+.module-line {
+  font-size: 13px;
+  margin-top: 6px;
+}

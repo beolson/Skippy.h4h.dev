@@ -1,16 +1,23 @@
 import {
-  AccountManager,
-  AccountResult,
+  Account,
+  AccountManagerLinks,
+  AccountManagerMembers,
+  EmailAddress,
+  LinkStart,
+  LinkUpdate,
   Member,
-  MemberCommand,
+  MemberEdit,
+  NewMember,
+  RemovedEvents,
   UserAccount,
 } from "@h4hkit/skippy-account-manager-contract";
 import {
   AccountCalendars,
   CalendarEvent,
-  CalendarManager,
+  CalendarManagerCalendars,
+  CalendarManagerEvents,
   DateRange,
-  EventCommand,
+  EventDraft,
   EventQuery,
   SyncSettings,
 } from "@h4hkit/skippy-calendar-manager-contract";
@@ -64,17 +71,70 @@ export const getSession = createServerFn({ method: "GET" }).handler(({ context }
 /** Public: how the sign-in page may sign someone in. */
 export const getSignInOptions = createServerFn({ method: "GET" }).handler(() => signInOptions());
 
-/** Every change to the household: add, update, invite, remove. Managers only (AccountManager checks). */
-export const manageMembers = createServerFn({ method: "POST" })
-  .validator((value: Schema.Json) =>
-    Schema.decodeUnknownSync(Schema.toCodecJson(MemberCommand))(value),
-  )
+/** Decodes a server function's JSON input with the schema the browser encoded it with. */
+const json =
+  <S extends Schema.Top>(schema: S) =>
+  (value: Schema.Json): S["Type"] =>
+    Schema.decodeUnknownSync(Schema.toCodecJson(schema as never))(value) as S["Type"];
+
+// Every change to the household needs a manager: AccountManagerMembers checks.
+
+export const AddMemberInput = Schema.Struct({ member: NewMember });
+
+export const addMember = createServerFn({ method: "POST" })
+  .validator(json(AddMemberInput))
   .handler(({ data, context }) =>
     run(
       Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           Member,
-          AccountManager.use((m) => m.manageMembers(id, data)),
+          AccountManagerMembers.use((m) => m.add(id, data.member)),
+        ),
+      ),
+    ),
+  );
+
+export const UpdateMemberInput = Schema.Struct({ memberId: Schema.Int, edit: MemberEdit });
+
+export const updateMember = createServerFn({ method: "POST" })
+  .validator(json(UpdateMemberInput))
+  .handler(({ data, context }) =>
+    run(
+      Effect.flatMap(memberIdOf(context), (id) =>
+        answer(
+          Member,
+          AccountManagerMembers.use((m) => m.update(id, data.memberId, data.edit)),
+        ),
+      ),
+    ),
+  );
+
+export const InviteMemberInput = Schema.Struct({ memberId: Schema.Int, email: EmailAddress });
+
+/** Invites a member to sign in, or sends the invitation again. */
+export const inviteMember = createServerFn({ method: "POST" })
+  .validator(json(InviteMemberInput))
+  .handler(({ data, context }) =>
+    run(
+      Effect.flatMap(memberIdOf(context), (id) =>
+        answer(
+          Member,
+          AccountManagerMembers.use((m) => m.invite(id, data.memberId, data.email)),
+        ),
+      ),
+    ),
+  );
+
+export const RemoveMemberInput = Schema.Struct({ memberId: Schema.Int, events: RemovedEvents });
+
+export const removeMember = createServerFn({ method: "POST" })
+  .validator(json(RemoveMemberInput))
+  .handler(({ data, context }) =>
+    run(
+      Effect.flatMap(memberIdOf(context), (id) =>
+        answer(
+          Member,
+          AccountManagerMembers.use((m) => m.remove(id, data.memberId, data.events)),
         ),
       ),
     ),
@@ -91,8 +151,8 @@ export const getAccounts = createServerFn({ method: "GET" }).handler(({ context 
   run(
     Effect.gen(function* () {
       const id = yield* memberIdOf(context);
-      const user = yield* AccountManager.use((m) => m.queryAccount(id)).pipe(Effect.orDie);
-      const calendars = yield* CalendarManager.use((m) => m.queryCalendars(id));
+      const user = yield* AccountManagerLinks.use((m) => m.get(id)).pipe(Effect.orDie);
+      const calendars = yield* CalendarManagerCalendars.use((m) => m.list(id));
       return encode(AccountsView, { user, calendars });
     }),
   ),
@@ -106,10 +166,8 @@ export const beginLink = createServerFn({ method: "POST" })
     run(
       Effect.flatMap(memberIdOf(context), (id) =>
         answer(
-          AccountResult,
-          AccountManager.use((m) =>
-            m.manageAccount(id, { _tag: "beginLink", provider: data.provider }),
-          ),
+          LinkStart,
+          AccountManagerLinks.use((m) => m.begin(id, data.provider)),
         ),
       ),
     ),
@@ -121,10 +179,8 @@ export const updateLink = createServerFn({ method: "POST" })
     run(
       Effect.flatMap(memberIdOf(context), (id) =>
         answer(
-          AccountResult,
-          AccountManager.use((m) =>
-            m.manageAccount(id, { _tag: "updateLink", accountId: data.accountId }),
-          ),
+          LinkUpdate,
+          AccountManagerLinks.use((m) => m.update(id, data.accountId)),
         ),
       ),
     ),
@@ -136,10 +192,8 @@ export const unlink = createServerFn({ method: "POST" })
     run(
       Effect.flatMap(memberIdOf(context), (id) =>
         answer(
-          AccountResult,
-          AccountManager.use((m) =>
-            m.manageAccount(id, { _tag: "unlink", accountId: data.accountId }),
-          ),
+          Schema.Void,
+          AccountManagerLinks.use((m) => m.unlink(id, data.accountId)),
         ),
       ),
     ),
@@ -152,16 +206,13 @@ export const linkApple = createServerFn({ method: "POST" })
     run(
       Effect.flatMap(memberIdOf(context), (id) =>
         answer(
-          AccountResult,
-          AccountManager.use((m) =>
-            m.manageAccount(id, {
-              _tag: "completeLink",
-              proof: {
-                _tag: "password",
-                appleId: data.appleId.trim(),
-                // Apple shows it as xxxx-xxxx-xxxx-xxxx; people paste it with spaces too.
-                appPassword: Redacted.make(data.appPassword.replace(/\s/g, "")),
-              },
+          Account,
+          AccountManagerLinks.use((m) =>
+            m.complete(id, {
+              _tag: "password",
+              appleId: data.appleId.trim(),
+              // Apple shows it as xxxx-xxxx-xxxx-xxxx; people paste it with spaces too.
+              appPassword: Redacted.make(data.appPassword.replace(/\s/g, "")),
             }),
           ),
         ),
@@ -191,12 +242,9 @@ export const linkGoogle = createServerFn({ method: "POST" })
               message: "Google wasn't linked: access wasn't allowed.",
             })
           : answer(
-              AccountResult,
-              AccountManager.use((m) =>
-                m.manageAccount(id, {
-                  _tag: "completeLink",
-                  proof: { _tag: "oauth", state: data.state!, code: data.code! },
-                }),
+              Account,
+              AccountManagerLinks.use((m) =>
+                m.complete(id, { _tag: "oauth", state: data.state!, code: data.code! }),
               ),
             ),
       ),
@@ -212,9 +260,7 @@ export const discover = createServerFn({ method: "POST" })
       Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountCalendars,
-          CalendarManager.use((m) =>
-            m.manageCalendars(id, { _tag: "discover", accountId: data.accountId }),
-          ),
+          CalendarManagerCalendars.use((m) => m.discover(id, data.accountId)),
         ),
       ),
     ),
@@ -235,7 +281,9 @@ export const configure = createServerFn({ method: "POST" })
       Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountCalendars,
-          CalendarManager.use((m) => m.manageCalendars(id, { _tag: "configure", ...data })),
+          CalendarManagerCalendars.use((m) =>
+            m.configure(id, data.accountId, data.calendarIds, data.settings),
+          ),
         ),
       ),
     ),
@@ -248,9 +296,7 @@ export const syncNow = createServerFn({ method: "POST" })
       Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           AccountCalendars,
-          CalendarManager.use((m) =>
-            m.manageCalendars(id, { _tag: "sync", accountId: data.accountId }),
-          ),
+          CalendarManagerCalendars.use((m) => m.sync(id, data.accountId)),
         ),
       ),
     ),
@@ -278,8 +324,8 @@ export const getEvents = createServerFn({ method: "GET" })
           from: DateTime.makeUnsafe(data.from),
           to: DateTime.makeUnsafe(data.to),
         });
-        const events = yield* CalendarManager.use((m) =>
-          m.queryEvents(
+        const events = yield* CalendarManagerEvents.use((m) =>
+          m.list(
             new EventQuery({
               range,
               ...(data.memberIds && data.memberIds.length > 0 ? { memberIds: data.memberIds } : {}),
@@ -297,25 +343,84 @@ export const getEvent = createServerFn({ method: "GET" })
   .handler(({ data }) =>
     run(
       Effect.gen(function* () {
-        const [event] = yield* CalendarManager.use((m) =>
-          m.queryEvents(new EventQuery({ ids: [data.id], deleted: true, history: true })),
+        const [event] = yield* CalendarManagerEvents.use((m) =>
+          m.list(new EventQuery({ ids: [data.id], deleted: true, history: true })),
         );
         return event ? encode(CalendarEvent, event) : null;
       }),
     ),
   );
 
-/** Every change to an event: create, update, delete, restore, assign. */
-export const manageEvent = createServerFn({ method: "POST" })
-  .validator((value: Schema.Json) =>
-    Schema.decodeUnknownSync(Schema.toCodecJson(EventCommand))(value),
-  )
+/** An event change's input, as the browser encodes it and the server decodes it. */
+export const CreateEventInput = Schema.Struct({ draft: EventDraft });
+export const UpdateEventInput = Schema.Struct({ eventId: Schema.Int, draft: EventDraft });
+export const EventIdInput = Schema.Struct({ eventId: Schema.Int });
+export const AssignEventInput = Schema.Struct({
+  eventId: Schema.Int,
+  memberIds: Schema.Array(Schema.Int),
+});
+
+export const createEvent = createServerFn({ method: "POST" })
+  .validator(json(CreateEventInput))
   .handler(({ data, context }) =>
     run(
       Effect.flatMap(memberIdOf(context), (id) =>
         answer(
           CalendarEvent,
-          CalendarManager.use((m) => m.manageEvents(id, data)),
+          CalendarManagerEvents.use((m) => m.create(id, data.draft)),
+        ),
+      ),
+    ),
+  );
+
+export const updateEvent = createServerFn({ method: "POST" })
+  .validator(json(UpdateEventInput))
+  .handler(({ data, context }) =>
+    run(
+      Effect.flatMap(memberIdOf(context), (id) =>
+        answer(
+          CalendarEvent,
+          CalendarManagerEvents.use((m) => m.update(id, data.eventId, data.draft)),
+        ),
+      ),
+    ),
+  );
+
+export const deleteEvent = createServerFn({ method: "POST" })
+  .validator(json(EventIdInput))
+  .handler(({ data, context }) =>
+    run(
+      Effect.flatMap(memberIdOf(context), (id) =>
+        answer(
+          CalendarEvent,
+          CalendarManagerEvents.use((m) => m.delete(id, data.eventId)),
+        ),
+      ),
+    ),
+  );
+
+export const restoreEvent = createServerFn({ method: "POST" })
+  .validator(json(EventIdInput))
+  .handler(({ data, context }) =>
+    run(
+      Effect.flatMap(memberIdOf(context), (id) =>
+        answer(
+          CalendarEvent,
+          CalendarManagerEvents.use((m) => m.restore(id, data.eventId)),
+        ),
+      ),
+    ),
+  );
+
+/** Who an event is for: any event, synced or made here. */
+export const assignEvent = createServerFn({ method: "POST" })
+  .validator(json(AssignEventInput))
+  .handler(({ data, context }) =>
+    run(
+      Effect.flatMap(memberIdOf(context), (id) =>
+        answer(
+          CalendarEvent,
+          CalendarManagerEvents.use((m) => m.assign(id, data.eventId, data.memberIds)),
         ),
       ),
     ),

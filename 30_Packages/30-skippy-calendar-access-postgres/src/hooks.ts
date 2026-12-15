@@ -5,7 +5,7 @@ import type {
 import type { DateTime, Effect, Redacted } from "effect";
 
 /**
- * What each provider does differently: the hooks a subclass of `CalendarAccessBase` implements.
+ * What each provider does differently: the hooks a subclass of `CalendarAccessProviderBase` implements.
  * Everything else (storage, landing, digest rules, events and their versions) is the base's.
  */
 

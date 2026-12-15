@@ -1,8 +1,10 @@
 import { basename } from "node:path";
 import type * as M from "../model";
 import { schemaVersion } from "../model";
+import { serviceNaming } from "../naming";
 import { type PendingReference, parseTable } from "./drizzle";
 import {
+  checkServiceModules,
   checkServicePackages,
   checkTableConventions,
   checkTableSchemas,
@@ -184,6 +186,7 @@ class Analyzer {
           bases: new Set(this.bases.keys()),
         },
       ),
+      ...checkServiceModules([...this.services.values()].map(({ service }) => service)),
       ...checkTableSchemas(tableResult, this.schemaOwners()),
       ...checkTableConventions(tableResult),
     );
@@ -220,7 +223,11 @@ class Analyzer {
       const services = [...keys]
         .map((key) => this.contracts.get(key)?.service)
         .filter((service) => service?.kind === "resource-access")
-        .map((service) => ({ className: service?.className ?? "", name: service?.name ?? "" }));
+        // A module's services share its schema: `calendar-access/events` keeps its tables in `calendar`.
+        .map((service) => ({
+          className: service?.className ?? "",
+          name: service?.module ?? service?.name ?? "",
+        }));
       if (services.length > 0) owners.set(packageName, services);
     }
     return owners;
@@ -313,7 +320,7 @@ class Analyzer {
         }
         const service: Omit<M.Service, "implementations"> = {
           id,
-          name: id.split("/").pop() ?? id,
+          ...serviceNaming(id, kind),
           className: node.name.text,
           ...this.contractType(node.name),
           kind,
@@ -891,7 +898,7 @@ class Analyzer {
         this.memberStep(node, context, current, visited, follow);
       }
       if (is.isIdentifier(node))
-        this.identifierStep(node, current, packages, push, visited, follow);
+        this.identifierStep(node, current, packages, push, visited, follow, context);
       node.forEachChild((child) => visit(child, current));
       return undefined;
     };
@@ -945,6 +952,7 @@ class Analyzer {
     push: (step: M.Step) => void,
     visited: Set<string>,
     visit: (node: Node, label: string | undefined) => undefined,
+    context?: ClassContext,
   ) {
     if (!is.isIdentifier(node)) return;
     const parent = node.parent;
@@ -1003,7 +1011,27 @@ class Analyzer {
       if (member) visit(member, label);
     } else if (is.isFunctionDeclaration(target) && target.body) {
       visit(target.body, label);
+    } else if (is.isMethodDeclaration(target) && target.body && !this.isOwnMember(node, context)) {
+      // `this.store.latest(…)`: a method of a same-package object the implementation holds, such
+      // as a store several services share, and `this.x` inside that object's own methods.
+      // (`this.x` and `super.x` in the implementation's classes are `memberStep`'s.)
+      visit(target.body, label);
     }
+  }
+
+  /**
+   * `this.x` or `super.x` written in one of the implementation's own classes, which `memberStep`
+   * follows. In any other class, such as a store the implementation holds, `this` is that object.
+   */
+  private isOwnMember(node: Node, context: ClassContext | undefined): boolean {
+    if (!context) return false;
+    const parent = node.parent;
+    if (!parent || !is.isPropertyAccessExpression(parent) || parent.name !== node) return false;
+    const target = unwrap(parent.expression);
+    if (!is.isThisExpression(target) && !is.isSuperExpression(target)) return false;
+    let owner: Node | undefined = parent.parent;
+    while (owner && !is.isClassDeclaration(owner)) owner = owner.parent;
+    return owner !== undefined && context.chain.includes(owner);
   }
 
   /** The job, if `initializer` is `yield* SomeJob.Client`. */

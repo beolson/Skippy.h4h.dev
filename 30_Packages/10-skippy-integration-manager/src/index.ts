@@ -1,1 +1,4 @@
-export { IntegrationManagerLive } from "./integration-manager-live";
+export {
+  IntegrationManagerCleanupLive,
+  IntegrationManagerSyncLive,
+} from "./integration-manager-live";

@@ -1,4 +1,4 @@
-import { AccountManager } from "@h4hkit/skippy-account-manager-contract";
+import { AccountManagerSession } from "@h4hkit/skippy-account-manager-contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { Effect } from "effect";
 import { finishEntraSignIn, startSession } from "@/server/auth";
@@ -8,7 +8,7 @@ const redirect = (to: string) => new Response(null, { status: 302, headers: { Lo
 
 /**
  * Where Entra sends the browser back (`ENTRA_REDIRECT_URI`). The ID token is checked, the member
- * found (AccountManager.signIn), and the session cookie set; a person who isn't a member goes back
+ * found (AccountManagerSession.signIn), and the session cookie set; a person who isn't a member goes back
  * to the sign-in page with the reason.
  */
 export const Route = createFileRoute("/auth/callback")({
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/auth/callback")({
           return redirect("/sign-in?error=failed");
         }
         const result = await run(
-          AccountManager.use((m) => m.signIn(signedIn.identity)).pipe(Effect.result),
+          AccountManagerSession.use((m) => m.signIn(signedIn.identity)).pipe(Effect.result),
         );
         if (result._tag === "Failure") return redirect(`/sign-in?error=${result.failure.reason}`);
         await startSession(request, {

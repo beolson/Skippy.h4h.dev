@@ -5,13 +5,21 @@ import {
   AuthorizeRequest,
   MemberChanges,
   MemberDraft,
-  UserAccess,
+  UserAccessAccounts,
+  UserAccessCredentials,
+  UserAccessMembers,
 } from "@h4hkit/skippy-user-access-contract";
 import type { EffectPgDatabase } from "drizzle-orm/effect-postgres";
 import { ConfigProvider, DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 import { fakeHttp, fakeIdToken, testCipher } from "./testing";
-import { make, UserAccessPostgres } from "./user-access-postgres";
+import { makeCredentials } from "./credentials";
+import {
+  UserAccessAccountsPostgres,
+  UserAccessCredentialsPostgres,
+  UserAccessMembersPostgres,
+} from "./layers";
+import { UserStore } from "./store";
 
 const google = {
   clientId: "client-1",
@@ -20,12 +28,12 @@ const google = {
 };
 
 // authorize never touches the database.
-const noDatabase = {} as EffectPgDatabase;
+const noDatabase = new UserStore({} as EffectPgDatabase);
 
 describe("authorize", () => {
   test("Google: a consent URL for the features' scopes, with an encrypted state", async () => {
     const cipher = testCipher();
-    const access = make(noDatabase, {
+    const access = makeCredentials(noDatabase, {
       cipher,
       google: Option.some(google),
       http: fakeHttp(() => "network-error").layer,
@@ -63,7 +71,7 @@ describe("authorize", () => {
   });
 
   test("Apple: the app-specific password instructions", async () => {
-    const access = make(noDatabase, {
+    const access = makeCredentials(noDatabase, {
       cipher: testCipher(),
       google: Option.none(),
       http: fakeHttp(() => "network-error").layer,
@@ -80,7 +88,7 @@ describe("authorize", () => {
   });
 
   test("Google without its configuration, or an unknown feature, is an error", async () => {
-    const access = make(noDatabase, {
+    const access = makeCredentials(noDatabase, {
       cipher: testCipher(),
       google: Option.none(),
       http: fakeHttp(() => "network-error").layer,
@@ -108,28 +116,34 @@ describe("authorize", () => {
 test.skipIf(process.env["DB_URI"] === undefined)(
   "migrates, adds members, connects, opens, disconnects and removes accounts",
   async () => {
+    // Only the credentials layer reads the key.
     const config = ConfigProvider.layerAdd(
       ConfigProvider.fromUnknown({ CREDENTIALS_KEY: randomBytes(32).toString("base64") }),
       { asPrimary: true },
     );
-    const live = Layer.merge(UserAccessPostgres, DatabaseUtilityPostgres).pipe(
-      Layer.provide(DatabaseUtilityPostgres),
-      Layer.provide(config),
-    );
+    const live = Layer.mergeAll(
+      UserAccessMembersPostgres,
+      UserAccessAccountsPostgres,
+      UserAccessCredentialsPostgres,
+      DatabaseUtilityPostgres,
+    ).pipe(Layer.provide(DatabaseUtilityPostgres), Layer.provide(config));
     const suffix = crypto.randomUUID();
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        const users = yield* UserAccess;
+        const users = yield* UserAccessMembers;
+        const accounts = yield* UserAccessAccounts;
         yield* users.migrate();
         yield* users.migrate(); // a second run has nothing to do
+        // Built from the configured key; below, a stand-in with fake providers does the work.
+        expect(Option.isNone(yield* (yield* UserAccessCredentials).open(-1))).toBe(true);
 
         const draft = (displayName: string) =>
           new MemberDraft({ displayName, color: "teal", role: "member" });
-        const pat = yield* users.addMember(Option.none(), draft(`Pat ${suffix}`));
-        const alex = yield* users.addMember(Option.some(pat.id), draft(`Alex ${suffix}`));
-        expect(yield* users.member(pat.id)).toEqual(Option.some(pat));
-        const mine = (yield* users.members()).filter((m) => m.displayName.endsWith(suffix));
+        const pat = yield* users.add(Option.none(), draft(`Pat ${suffix}`));
+        const alex = yield* users.add(Option.some(pat.id), draft(`Alex ${suffix}`));
+        expect(yield* users.get(pat.id)).toEqual(Option.some(pat));
+        const mine = (yield* users.list()).filter((m) => m.displayName.endsWith(suffix));
         expect(mine.map((m) => m.displayName)).toEqual([`Alex ${suffix}`, `Pat ${suffix}`]);
 
         // The same database, with fake providers.
@@ -150,7 +164,7 @@ test.skipIf(process.env["DB_URI"] === undefined)(
             },
           };
         });
-        const access = make(drizzle, {
+        const access = makeCredentials(new UserStore(drizzle), {
           cipher: testCipher(),
           google: Option.some(google),
           http: http.layer,
@@ -175,8 +189,8 @@ test.skipIf(process.env["DB_URI"] === undefined)(
           Option.some("abcd-efgh-ijkl-mnop"),
         );
 
-        yield* access.recordFailure(apple.id, "revoked", yield* DateTime.now);
-        expect(yield* access.account(apple.id)).toMatchObject(
+        yield* accounts.recordFailure(apple.id, "revoked", yield* DateTime.now);
+        expect(yield* accounts.get(apple.id)).toMatchObject(
           Option.some({ status: "failed", lastError: "revoked" }),
         );
         expect(Option.isNone(yield* access.open(apple.id))).toBe(true);
@@ -219,7 +233,7 @@ test.skipIf(process.env["DB_URI"] === undefined)(
           features: ["calendar.read"],
         });
 
-        expect((yield* users.accounts(pat.id)).map((a) => a.id)).toEqual([apple.id]);
+        expect((yield* accounts.list(pat.id)).map((a) => a.id)).toEqual([apple.id]);
 
         // Disconnect
         const gone = yield* access.disconnect(googleAccount.id);
@@ -228,11 +242,11 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         expect(Option.isNone(yield* access.open(googleAccount.id))).toBe(true);
 
         // Remove
-        const removed = yield* users.removeAccount(apple.id);
+        const removed = yield* accounts.remove(apple.id);
         expect(removed).toMatchObject(Option.some({ id: apple.id, scopes: ["caldav"] }));
-        expect(Option.isNone(yield* users.removeAccount(apple.id))).toBe(true);
-        expect(Option.isNone(yield* users.account(apple.id))).toBe(true);
-        yield* users.removeAccount(googleAccount.id);
+        expect(Option.isNone(yield* accounts.remove(apple.id))).toBe(true);
+        expect(Option.isNone(yield* accounts.get(apple.id))).toBe(true);
+        yield* accounts.remove(googleAccount.id);
       }).pipe(Effect.provide(live)),
     );
   },
@@ -242,23 +256,16 @@ test.skipIf(process.env["DB_URI"] === undefined)(
 test.skipIf(process.env["DB_URI"] === undefined)(
   "invites, binds, changes and removes members",
   async () => {
-    const config = ConfigProvider.layerAdd(
-      ConfigProvider.fromUnknown({ CREDENTIALS_KEY: randomBytes(32).toString("base64") }),
-      { asPrimary: true },
-    );
-    const live = UserAccessPostgres.pipe(
-      Layer.provide(DatabaseUtilityPostgres),
-      Layer.provide(config),
-    );
+    const live = UserAccessMembersPostgres.pipe(Layer.provide(DatabaseUtilityPostgres));
     const run = crypto.randomUUID().slice(0, 8);
     const email = `Kid-${run}@Skippy.test`;
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        const users = yield* UserAccess;
+        const users = yield* UserAccessMembers;
         yield* users.migrate();
 
-        const manager = yield* users.addMember(
+        const manager = yield* users.add(
           Option.none(),
           new MemberDraft({
             displayName: `Manager ${run}`,
@@ -272,21 +279,21 @@ test.skipIf(process.env["DB_URI"] === undefined)(
           objectId: `oid-${run}`,
           status: "active",
         });
-        expect(yield* users.memberByObjectId(`oid-${run}`)).toEqual(Option.some(manager));
+        expect(yield* users.byObjectId(`oid-${run}`)).toEqual(Option.some(manager));
 
         // Added with an email, then invited: bound to the local directory's object id.
-        const kid = yield* users.addMember(
+        const kid = yield* users.add(
           Option.some(manager.id),
           new MemberDraft({ displayName: `Kid ${run}`, color: "pink", role: "member", email }),
         );
         expect(kid.objectId).toBeUndefined();
-        const invited = yield* users.inviteGuest(manager.id, kid.id, email);
+        const invited = yield* users.invite(manager.id, kid.id, email);
         expect(invited).toMatchObject(
           Option.some({ email, objectId: `dev:kid-${run}@skippy.test` }),
         );
         // The email is unique among active members, whatever its case.
         const taken = yield* Effect.flip(
-          users.addMember(
+          users.add(
             Option.some(manager.id),
             new MemberDraft({
               displayName: "Twin",
@@ -298,7 +305,7 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         );
         expect(taken._tag).toBe("EmailTaken");
 
-        const changed = yield* users.updateMember(
+        const changed = yield* users.update(
           manager.id,
           kid.id,
           new MemberChanges({ color: "violet", displayName: `Kiddo ${run}` }),
@@ -309,32 +316,32 @@ test.skipIf(process.env["DB_URI"] === undefined)(
 
         // Once signed in, the email can't change.
         yield* users.recordSignIn(kid.id, yield* DateTime.now);
-        const moved = yield* Effect.flip(users.inviteGuest(manager.id, kid.id, `other-${email}`));
+        const moved = yield* Effect.flip(users.invite(manager.id, kid.id, `other-${email}`));
         expect(moved._tag).toBe("DirectoryRejected");
 
-        const removed = yield* users.removeMember(manager.id, kid.id, "keep");
+        const removed = yield* users.remove(manager.id, kid.id, "keep");
         expect(removed).toMatchObject(Option.some({ status: "removed" }));
         expect(Option.getOrThrow(removed).email).toBeUndefined();
         // Still found by its object id, so sign-in can tell it was removed.
-        expect(yield* users.memberByObjectId(`dev:kid-${run}@skippy.test`)).toMatchObject(
+        expect(yield* users.byObjectId(`dev:kid-${run}@skippy.test`)).toMatchObject(
           Option.some({ status: "removed" }),
         );
-        expect(
-          Option.isNone(yield* users.updateMember(manager.id, kid.id, new MemberChanges({}))),
-        ).toBe(true);
-        expect(Option.isNone(yield* users.removeMember(manager.id, -1, "keep"))).toBe(true);
+        expect(Option.isNone(yield* users.update(manager.id, kid.id, new MemberChanges({})))).toBe(
+          true,
+        );
+        expect(Option.isNone(yield* users.remove(manager.id, -1, "keep"))).toBe(true);
 
         // Invited again later: the new member takes over the Entra user from the removed one.
-        const again = yield* users.addMember(
+        const again = yield* users.add(
           Option.some(manager.id),
           new MemberDraft({ displayName: `Kid again ${run}`, color: "pink", role: "member" }),
         );
-        yield* users.inviteGuest(manager.id, again.id, `kid-${run}@skippy.test`);
-        expect(yield* users.memberByObjectId(`dev:kid-${run}@skippy.test`)).toMatchObject(
+        yield* users.invite(manager.id, again.id, `kid-${run}@skippy.test`);
+        expect(yield* users.byObjectId(`dev:kid-${run}@skippy.test`)).toMatchObject(
           Option.some({ id: again.id, status: "active" }),
         );
-        expect(yield* users.member(kid.id)).toMatchObject(Option.some({ status: "removed" }));
-        expect(Option.getOrThrow(yield* users.member(kid.id)).objectId).toBeUndefined();
+        expect(yield* users.get(kid.id)).toMatchObject(Option.some({ status: "removed" }));
+        expect(Option.getOrThrow(yield* users.get(kid.id)).objectId).toBeUndefined();
       }).pipe(Effect.provide(live)),
     );
   },

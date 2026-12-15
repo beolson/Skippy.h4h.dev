@@ -1,4 +1,4 @@
-import type { CalendarAccessBase } from "@h4hkit/skippy-calendar-access-base";
+import type { CalendarAccessProviderBase } from "@h4hkit/skippy-calendar-access-postgres";
 import { DateTime } from "effect";
 import ICAL from "ical.js";
 
@@ -152,7 +152,7 @@ export const splitOccurrences = (
   data: string,
   from: DateTime.Utc,
   to: DateTime.Utc,
-): ReadonlyArray<CalendarAccessBase.RawChange> => {
+): ReadonlyArray<CalendarAccessProviderBase.RawChange> => {
   let calendar: Component;
   try {
     calendar = parseCalendar(data);
@@ -160,7 +160,10 @@ export const splitOccurrences = (
     return [{ providerEventId: href, change: "upserted", payload: data }];
   }
   const events = calendar.getAllSubcomponents("vevent");
-  const removal: CalendarAccessBase.RawChange = { providerEventId: href, change: "removed" };
+  const removal: CalendarAccessProviderBase.RawChange = {
+    providerEventId: href,
+    change: "removed",
+  };
   if (events.length === 0) return [removal];
 
   const master = events.find(
@@ -180,7 +183,7 @@ export const splitOccurrences = (
 
   return [
     removal,
-    ...occurrences.map((event): CalendarAccessBase.RawChange => {
+    ...occurrences.map((event): CalendarAccessProviderBase.RawChange => {
       const id = timeValue(event, "recurrence-id");
       return {
         providerEventId:
@@ -194,7 +197,7 @@ export const splitOccurrences = (
   ];
 };
 
-const unparseable = (reason: string): CalendarAccessBase.Parsed => ({
+const unparseable = (reason: string): CalendarAccessProviderBase.Parsed => ({
   _tag: "unparseable",
   reason,
 });
@@ -203,7 +206,9 @@ const nonEmpty = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() !== "" ? value : undefined;
 
 /** One landing row's VEVENT as a provider-neutral event. Never throws. */
-export const parseEvent = (row: CalendarAccessBase.LandingRow): CalendarAccessBase.Parsed => {
+export const parseEvent = (
+  row: CalendarAccessProviderBase.LandingRow,
+): CalendarAccessProviderBase.Parsed => {
   try {
     const calendar = parseCalendar(row.payload);
     const vevent = calendar.getFirstSubcomponent("vevent");

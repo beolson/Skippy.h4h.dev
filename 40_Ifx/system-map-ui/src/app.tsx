@@ -23,12 +23,20 @@ import {
   choices,
   type Graph,
   type Highlight,
+  inModule,
+  type ManagerModule,
+  managerModules,
+  moduleNodeId,
+  moduleOf,
+  moduleOfNode,
+  moduleTitle,
   overview,
   schemaChanges,
   schemaName,
   schemaNodeId,
   schemaOfNode,
   schemaOwners,
+  serviceTitle,
   spaced,
   stereotype,
   tablesIn,
@@ -50,7 +58,7 @@ import {
   union,
 } from "./changes";
 import { DiffModal } from "./diff-modal";
-import { layout } from "./layout";
+import { layout, modulePadding } from "./layout";
 import { Linked, SourceModal } from "./source-modal";
 import { type Connection, loadRouter, type Obstacle, route, type Side } from "./routing";
 import {
@@ -59,6 +67,8 @@ import {
   ChangeBadge,
   edgeTypes,
   type FrameNode,
+  type ModuleNode,
+  type ModuleTitleNode,
   nodeTypes,
   type SchemaNode,
   type TableNode,
@@ -82,17 +92,32 @@ const arrow = (queued: boolean, change?: Change) => ({
   color: change ? arrowColors[change] : queued ? "#8a8a8a" : "#111",
 });
 
+/** The node for a module's title, inside its frame. */
+const moduleTitleId = (frame: string) => `${frame}#title`;
+
+/** A module's change, from its services': added or removed when all were, else changed if any. */
+const moduleChange = (changes: ReadonlyArray<Change | undefined>): Change | undefined =>
+  changes.every((each) => each === "added")
+    ? "added"
+    : changes.every((each) => each === "removed")
+      ? "removed"
+      : changes.some(Boolean)
+        ? "changed"
+        : undefined;
+
 /**
  * Positions the diagram's boxes and edges. A use case only changes emphasis and labels, never
- * positions, so the diagram stays put while you move between use cases.
+ * positions, so the diagram stays put while you move between use cases. A manager module with
+ * several services is a frame, with each service's box inside it.
  */
 const toFlow = (
   graph: Graph,
   highlight: Highlight | undefined,
   selected: string | undefined,
   proposed: boolean,
-): { nodes: Array<BoxNode>; edges: Array<CallEdge> } => {
-  const { positions, sides } = layout(graph);
+): { nodes: Array<ModuleNode | ModuleTitleNode | BoxNode>; edges: Array<CallEdge> } => {
+  const { positions, sides, frames } = layout(graph);
+  const membersOf = (frame: string) => graph.nodes.filter((node) => node.module?.id === frame);
   const shownIds = new Set(graph.nodes.map((node) => node.id));
   const edges = [
     ...graph.edges,
@@ -105,38 +130,97 @@ const toFlow = (
     ) ?? []),
   ];
 
-  // Without a use case, a selected box lights up with its neighbors.
+  // Without a use case, a selected box lights up with its neighbors; a selected module, with its
+  // services and theirs.
+  const focused = new Set(
+    selected && frames.has(selected) ? membersOf(selected).map((node) => node.id) : [selected],
+  );
   const near = new Set<string>();
   if (!highlight && selected) {
-    near.add(selected);
+    for (const id of focused) if (id) near.add(id);
     for (const edge of edges) {
-      if (edge.source === selected) near.add(edge.target);
-      if (edge.target === selected) near.add(edge.source);
+      if (focused.has(edge.source)) near.add(edge.target);
+      if (focused.has(edge.target)) near.add(edge.source);
     }
   }
   const nodeDimmed = (id: string) =>
     highlight ? !highlight.nodes.has(id) : selected !== undefined && !near.has(id);
 
-  return {
-    nodes: graph.nodes.map((node) => ({
-      id: node.id,
-      type: "box",
-      position: positions.get(node.id) ?? { x: 0, y: 0 },
-      data: {
-        kind: node.kind,
-        title: node.title,
-        dimmed: nodeDimmed(node.id),
-        selected: node.id === selected,
-        change: node.change,
+  const frameNodes = [...frames.entries()].flatMap(
+    ([id, frame]): Array<ModuleNode | ModuleTitleNode> => {
+      const members = membersOf(id);
+      const data = {
+        title: members[0]?.module?.title ?? id,
+        kind: members[0]?.kind ?? "manager",
+        dimmed: id !== selected && members.every((node) => nodeDimmed(node.id)),
+        selected: id === selected,
+        change: moduleChange(members.map((node) => node.change)),
         proposed,
-      },
-    })),
+      };
+      return [
+        {
+          id,
+          type: "module",
+          position: { x: frame.x, y: frame.y },
+          // A size of its own, not a style, so it can grow when a service is dragged past its edge.
+          width: frame.width,
+          height: frame.height,
+          data,
+        },
+        {
+          id: moduleTitleId(id),
+          type: "moduleTitle",
+          parentId: id,
+          position: { x: 0, y: 0 },
+          width: frame.width,
+          height: modulePadding.top - 12,
+          draggable: false,
+          selectable: false,
+          // Above the arrows into the module's services. It spans the head, but only its text
+          // takes clicks: the rest of the head drags the frame.
+          zIndex: 2000,
+          style: { pointerEvents: "none" },
+          data,
+        },
+      ];
+    },
+  );
+
+  return {
+    nodes: [
+      // Parents before their children, as React Flow needs.
+      ...frameNodes,
+      ...graph.nodes.map((node): BoxNode => {
+        const at = positions.get(node.id) ?? { x: 0, y: 0 };
+        const frame = node.module && frames.get(node.module.id);
+        return {
+          id: node.id,
+          type: "box",
+          ...(node.module && frame
+            ? {
+                parentId: node.module.id,
+                // Dragged past the frame's edge, a service takes the edge with it.
+                expandParent: true,
+                position: { x: at.x - frame.x, y: at.y - frame.y },
+              }
+            : { position: at }),
+          data: {
+            kind: node.kind,
+            title: node.title,
+            dimmed: nodeDimmed(node.id),
+            selected: node.id === selected,
+            change: node.change,
+            proposed,
+          },
+        };
+      }),
+    ],
     edges: edges.map((edge) => {
       const side = sides.get(edge.id);
       const chainLabels = highlight?.edges.get(edge.id);
       const dimmed = highlight
         ? chainLabels === undefined
-        : selected !== undefined && edge.source !== selected && edge.target !== selected;
+        : selected !== undefined && !focused.has(edge.source) && !focused.has(edge.target);
       return {
         id: edge.id,
         type: "call",
@@ -162,13 +246,14 @@ const toFlow = (
 
 /**
  * The boxes the routes go around, in absolute coordinates, once React Flow has measured them all;
- * undefined before. Schema frames aren't obstacles: routes go into them, to their tables.
+ * undefined before. Frames (schemas, manager modules) aren't obstacles: routes go into them, to
+ * their tables and services.
  */
 const obstaclesOf = (nodes: ReadonlyArray<Node>): Array<Obstacle> | undefined => {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const obstacles: Array<Obstacle> = [];
   for (const node of nodes) {
-    if (node.type === "frame") continue;
+    if (node.type === "frame" || node.type === "module" || node.type === "moduleTitle") continue;
     const width = node.measured?.width;
     const height = node.measured?.height;
     if (!width || !height) return undefined;
@@ -253,7 +338,8 @@ export const App = () => {
   const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
   const [showUtilities, setShowUtilities] = useState(true);
   const [databaseView, setDatabaseView] = useState<DatabaseView>("tables");
-  const [hiddenManagers, setHiddenManagers] = useState<ReadonlySet<string>>(new Set());
+  /** Manager modules left out, by module name. */
+  const [hiddenModules, setHiddenModules] = useState<ReadonlySet<string>>(new Set());
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   /** The types opened in the source window, the last one shown; empty when it is closed. */
   const [trail, setTrail] = useState<ReadonlyArray<string>>([]);
@@ -383,8 +469,8 @@ export const App = () => {
   );
 
   const options = useMemo<ViewOptions>(
-    () => ({ showUtilities, hiddenManagers }),
-    [showUtilities, hiddenManagers],
+    () => ({ showUtilities, hiddenModules }),
+    [showUtilities, hiddenModules],
   );
   const graph = useMemo(() => {
     if (!shown) return undefined;
@@ -411,7 +497,7 @@ export const App = () => {
     [shown, current, chosen, options],
   );
   // Re-fit when the set of boxes changes, but not for a use case or a selection.
-  const flowKey = `${tab}|${databaseView}|${showUtilities}|${[...hiddenManagers].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
+  const flowKey = `${tab}|${databaseView}|${showUtilities}|${[...hiddenModules].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
   /** The tables' measured sizes, for the diagram they were measured in. */
   const [measured, setMeasured] = useState<{ key: string; sizes: Sizes }>();
   const sizes = measured?.key === flowKey ? measured.sizes : undefined;
@@ -435,7 +521,7 @@ export const App = () => {
     sizes,
   ]);
 
-  type AnyNode = BoxNode | TableNode | FrameNode | SchemaNode;
+  type AnyNode = BoxNode | TableNode | FrameNode | SchemaNode | ModuleNode | ModuleTitleNode;
   const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   /** The diagram the boxes were laid out for: within it, boxes stay where they were dragged. */
@@ -509,16 +595,22 @@ export const App = () => {
     setChosen(new Map());
     setSelected(undefined);
   };
-  const toggleManager = (id: string) => {
-    const next = new Set(hiddenManagers);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setHiddenManagers(next);
-    if (current?.manager === id) setCurrent(undefined);
-    if (selected === id) setSelected(undefined);
+  /** Hides or shows a manager module, with all its services. */
+  const toggleModule = (module: string) => {
+    const next = new Set(hiddenModules);
+    if (next.has(module)) next.delete(module);
+    else next.add(module);
+    setHiddenModules(next);
+    const inIt = (id: string | undefined) => {
+      const service = shown?.services.find((each) => each.id === id);
+      return id === moduleNodeId(module) || (service !== undefined && moduleOf(service) === module);
+    };
+    if (inIt(current?.manager)) setCurrent(undefined);
+    if (inIt(selected)) setSelected(undefined);
   };
 
   const managers = shown?.services.filter((service) => service.kind === "manager") ?? [];
+  const modules = managerModules(managers);
   const currentManager = current ? managers.find((each) => each.id === current.manager) : undefined;
 
   return (
@@ -583,8 +675,11 @@ export const App = () => {
       {tab === "services" && current && currentManager && (
         <div className="breadcrumb">
           <span className="muted">Use case</span>
-          <span>{spaced(currentManager.className)}</span>
-          <span>›</span>
+          {managerPath(currentManager).map((part) => (
+            <span key={part}>
+              {part} <span>›</span>
+            </span>
+          ))}
           <strong>{current.operation}</strong>
           <button type="button" className="link" onClick={() => setCurrent(undefined)}>
             Clear
@@ -615,7 +710,11 @@ export const App = () => {
               onEdgesChange={onEdgesChange}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
-              onNodeClick={(_, node) => setSelected(node.id === selected ? undefined : node.id)}
+              onNodeClick={(_, node) => {
+                // A module's title stands for its frame.
+                const id = node.type === "moduleTitle" ? (node.parentId ?? node.id) : node.id;
+                setSelected(id === selected ? undefined : id);
+              }}
               onPaneClick={() => setSelected(undefined)}
               nodesConnectable={false}
               fitView
@@ -654,14 +753,19 @@ export const App = () => {
                 Show utilities
               </label>
               <h3>Managers</h3>
-              {managers.map((service) => (
-                <label key={service.id} className="toggle">
+              {modules.map((each) => (
+                <label
+                  key={each.module}
+                  className="toggle"
+                  title={each.framed ? `${each.services.map(serviceTitle).join(", ")}` : undefined}
+                >
                   <input
                     type="checkbox"
-                    checked={!hiddenManagers.has(service.id)}
-                    onChange={() => toggleManager(service.id)}
+                    checked={!hiddenModules.has(each.module)}
+                    onChange={() => toggleModule(each.module)}
                   />
-                  {spaced(service.className)}
+                  {each.title}
+                  {each.framed && <span className="muted"> ({each.services.length} services)</span>}
                 </label>
               ))}
             </div>
@@ -690,6 +794,7 @@ export const App = () => {
               id={selected}
               diff={diff}
               onUseCase={openUseCase}
+              onSelect={setSelected}
               onOpenType={openType}
               onOpenFile={setDiffFile}
               onShowTable={(table) => {
@@ -706,18 +811,17 @@ export const App = () => {
                 Pick a manager's operation to highlight its call chain on the diagram, or click a
                 box for its details.
               </p>
-              {managers
-                .filter((service) => !hiddenManagers.has(service.id))
-                .map((service) => (
-                  <div key={service.id} className="group">
-                    <h3>{spaced(service.className)}</h3>
-                    <OperationButtons
-                      service={service}
-                      current={current}
-                      diff={diff}
-                      onUseCase={openUseCase}
-                    />
-                  </div>
+              {modules
+                .filter((each) => !hiddenModules.has(each.module))
+                .map((each) => (
+                  <ModuleUseCases
+                    key={each.module}
+                    module={each}
+                    current={current}
+                    diff={diff}
+                    onUseCase={openUseCase}
+                    onSelectService={setSelected}
+                  />
                 ))}
             </div>
           )}
@@ -795,6 +899,55 @@ const useCaseChange = (
     )
       ? "changed"
       : undefined));
+
+/** Where a manager service sits: its module and itself, or just itself in a module of one. */
+const managerPath = (service: Service): Array<string> => {
+  const module = moduleOf(service);
+  return module !== undefined && inModule(service)
+    ? [moduleTitle(module), serviceTitle(service)]
+    : [serviceTitle(service)];
+};
+
+/** A manager module's use cases: under each of its services, when it has several. */
+const ModuleUseCases = ({
+  module,
+  current,
+  diff,
+  onUseCase,
+  onSelectService,
+  bare = false,
+}: {
+  module: ManagerModule;
+  /** Leaves out the module's title, where the panel already gives it. */
+  bare?: boolean;
+  current?: UseCase | undefined;
+  diff?: SystemDiff | undefined;
+  onUseCase: (manager: string, operation: string) => void;
+  /** Selects a service, from its title. */
+  onSelectService?: ((id: string) => void) | undefined;
+}) => (
+  <div className="group">
+    {module.framed && !bare ? <h3>{module.title}</h3> : null}
+    {module.services.map((service) => (
+      <div key={service.id} className={module.framed ? "module-service" : ""}>
+        {module.framed ? (
+          <h4>
+            {onSelectService ? (
+              <button type="button" className="link" onClick={() => onSelectService(service.id)}>
+                {serviceTitle(service)}
+              </button>
+            ) : (
+              serviceTitle(service)
+            )}
+          </h4>
+        ) : (
+          <h3>{serviceTitle(service)}</h3>
+        )}
+        <OperationButtons service={service} current={current} diff={diff} onUseCase={onUseCase} />
+      </div>
+    ))}
+  </div>
+);
 
 const OperationButtons = ({
   service,
@@ -878,7 +1031,7 @@ const UseCasePanel = ({
     <div className="panel">
       <div className="panel-title">
         <h2>
-          {spaced(manager.className)}: {operation}
+          {managerPath(manager).join(" › ")}: {operation}
         </h2>
         <button type="button" onClick={onClear}>
           Clear
@@ -931,6 +1084,7 @@ const Details = ({
   id,
   diff,
   onUseCase,
+  onSelect,
   onOpenType,
   onOpenFile,
   onShowTable,
@@ -940,6 +1094,8 @@ const Details = ({
   id: string;
   diff?: SystemDiff | undefined;
   onUseCase: (manager: string, operation: string) => void;
+  /** Selects another box: a module's service, or a service's module. */
+  onSelect: (id: string) => void;
   onOpenType: (type: string) => void;
   onOpenFile: (path: string) => void;
   /** Shows a table in the Schema tab. */
@@ -966,6 +1122,52 @@ const Details = ({
   const client = map.clients.find((each) => each.id === id);
   const table = map.schema.tables.find((each) => each.id === id);
   const schema = schemaOfNode(id);
+  const module = moduleOfNode(id);
+
+  if (module !== undefined) {
+    const found = managerModules(map.services).find((each) => each.module === module);
+    const services = found?.services ?? [];
+    const kind = services[0]?.kind ?? "manager";
+    return (
+      <div className="panel">
+        <span className={`chip ${kind}`}>«{stereotype[kind]}»</span>
+        <h2>
+          {moduleTitle(module)}{" "}
+          <ChangeBadge change={moduleChange(services.map((each) => change(each.id)))} />
+        </h2>
+        <p className="muted">
+          {kind === "manager"
+            ? `A manager module of ${services.length} services, one for each family of use cases.`
+            : `A module of ${services.length} services, each over its own part of the module's resources.`}
+        </p>
+        <h3>Services</h3>
+        <ul className="plain">
+          {services.map((service) => (
+            <li key={service.id} className={change(service.id) === "removed" ? "removed" : ""}>
+              <ChangeBadge change={change(service.id)} />{" "}
+              <button type="button" className="link strong" onClick={() => onSelect(service.id)}>
+                {serviceTitle(service)}
+              </button>{" "}
+              <span className="muted">{service.className}</span>
+              {note(service.id)}
+            </li>
+          ))}
+        </ul>
+        {found && (
+          <>
+            <h3>Use cases</h3>
+            <ModuleUseCases
+              module={found}
+              diff={diff}
+              onUseCase={onUseCase}
+              onSelectService={onSelect}
+              bare
+            />
+          </>
+        )}
+      </div>
+    );
+  }
 
   if (schema !== undefined) {
     const tables = tablesIn(map, schema).sort((a, b) => a.name.localeCompare(b.name));
@@ -1029,9 +1231,22 @@ const Details = ({
     return (
       <div className="panel">
         <span className={`chip ${service.kind}`}>«{stereotype[service.kind]}»</span>
+        {inModule(service) && (
+          <div className="module-line">
+            <button
+              type="button"
+              className="link"
+              onClick={() => onSelect(moduleNodeId(moduleOf(service) ?? ""))}
+            >
+              {moduleTitle(moduleOf(service) ?? "")}
+            </button>{" "}
+            <span className="muted">module ›</span>
+          </div>
+        )}
         <h2>
-          {spaced(service.className)} <ChangeBadge change={change(service.id)} />
+          {serviceTitle(service)} <ChangeBadge change={change(service.id)} />
         </h2>
+        {inModule(service) && <div className="muted">{service.className}</div>}
         <div className="where">{service.id}</div>
         {!designed || service.file !== designed.file ? (
           <div className="where">{where(service)}</div>

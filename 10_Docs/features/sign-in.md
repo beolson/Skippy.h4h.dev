@@ -55,15 +55,16 @@ uat`), a dev-only sign-in takes its place.
 ## How it works
 
 - **The services.** `AccountManager` ([10-skippy-account-manager](../../30_Packages/10-skippy-account-manager))
-  holds the rules: `signIn(identity)` (called by the web app's callback), `manageMembers(actorId,
-  command)` with the commands `add`, `update`, `invite` and `remove`, and `queryMembers()`, which
-  returns removed members too, so their tags on kept events still show a name and color.
-  `UserAccess` ([30-skippy-user-access-postgres](../../30_Packages/30-skippy-user-access-postgres))
-  keeps the members (`memberByObjectId`, `members`, `addMember`, `updateMember`, `inviteGuest`,
-  `recordSignIn`, `removeMember`) and reaches the Entra directory. Removing events is the
-  `remove-member` job, run in the worker by `IntegrationManager.removeMember`, which calls
-  `CalendarAccess.removeAccount` and `UserAccess.removeAccount` for each of the member's accounts
-  and then `CalendarAccess.removeMember` for the tags. The job's id is the member's id, and every
+  holds the rules in two of its services: `session.signIn(identity)` (called by the web app's
+  callback), and `members`, with `add`, `update`, `invite` and `remove`, each taking the actor's
+  id, and `list()`, which returns removed members too, so their tags on kept events still show a
+  name and color.
+  `UserAccessMembers` ([30-skippy-user-access-postgres](../../30_Packages/30-skippy-user-access-postgres))
+  keeps the members (`byObjectId`, `list`, `get`, `add`, `update`, `invite`, `recordSignIn`,
+  `remove`) and reaches the Entra directory. Removing events is the
+  `remove-member` job, run in the worker by IntegrationManager's `cleanup.removeMember`, which calls
+  `CalendarAccessSchedule.removeAccount` and `UserAccessAccounts.remove` for each of the member's accounts
+  and then `CalendarAccessSchedule.removeMember` for the tags. The job's id is the member's id, and every
   step is safe to repeat.
 - **Signing in.** `/auth/login` sends the browser to Entra (the OIDC authorization code flow, with
   PKCE, as a confidential client, `prompt=select_account`). What the callback must check (state,
@@ -71,7 +72,7 @@ uat`), a dev-only sign-in takes its place.
   minutes. Entra sends the browser back to `/auth/callback`, where the web server redeems the code,
   validates the ID token (signature, issuer, audience, expiry, nonce, and that `tid` is our tenant),
   and drops the tokens. The identity is the token's `oid`, its `email` (or `preferred_username`) and
-  `name`. `AccountManager.signIn` finds the member bound to that object id and records the sign-in;
+  `name`. `AccountManagerSession.signIn` finds the member bound to that object id and records the sign-in;
   a removed one is refused. The code is in [40_Ifx/auth](../../40_Ifx/auth) (OIDC and sealing,
   nothing about the household) and `20_Apps/skippy-web/src/server/auth.ts`.
 - **The session cookie.** The browser gets one cookie, `skippy-session`: `HttpOnly`,
@@ -79,30 +80,30 @@ uat`), a dev-only sign-in takes its place.
   with `SESSION_KEY`, holding only the member's id and Entra object id, for 30 days.
 - **Every request is checked on the server.** A global server-function middleware
   (`20_Apps/skippy-web/src/server/middleware.ts`) reads the session and, through
-  `AccountManager.queryMembers`, refuses every server function, except the public `getSession` and
+  `AccountManagerMembers.list`, refuses every server function, except the public `getSession` and
   `getSignInOptions`, unless the session's member is still active. The root route sends anyone not
   signed in to `/sign-in`, but that only decides what to show: the middleware is what protects the
-  data. `manageMembers` is passed the signed-in member's id as the actor, and AccountManager
-  refuses every command unless that actor is an active manager.
+  data. Each change to the household is passed the signed-in member's id as the actor, and
+  AccountManager refuses it unless that actor is an active manager.
 - **The first manager.** Anyone whose email is in `BOOTSTRAP_MANAGER_EMAILS` (compared without case)
   becomes a manager the first time they sign in, without an invitation: a member is made on the
   spot, bound to their object id, with the first unused color. If an active member already has the
   email, they're refused and must be invited instead. Refused sign-ins are logged with the email and
   object id Entra sent, so a manager can tell which email to invite.
-- **Inviting.** With an email, `UserAccess.inviteGuest` stores the email (refused if an active member
+- **Inviting.** With an email, `UserAccessMembers.invite` stores the email (refused if an active member
   has it), then calls Microsoft Graph's `POST /invitations` with an app-only token (client
   credentials) and `sendInvitationMessage`: Entra creates the guest (or returns the user already in
   the tenant) and emails the invitation, which lands the guest on Skippy's origin. The member is
   then bound to that user's object id, and `invited_at` is set. Each step is safe to repeat, which
   is how "send again" works. If a removed member still holds that object id, it is released to the
   new member first.
-- **Removing.** `UserAccess.removeMember`, in one transaction: the member's status becomes
+- **Removing.** `UserAccessMembers.remove`, in one transaction: the member's status becomes
   `removed` and their email is cleared; every linked account loses its credential and scopes and
   becomes `removing` (events removed) or `disconnected` (events kept). Then, only if Skippy invited
   the member, it asks Graph for the user and deletes it only if its `userType` is `Guest`: a member
   of the tenant (someone with a hero4hire account) is never deleted. If Graph refuses, the member is
   removed anyway and AccountManager logs a warning; the guest is left for you to delete by hand.
-- **Without Entra, nothing reaches it.** With no `ENTRA_*` settings, UserAccess's directory is local:
+- **Without Entra, nothing reaches it.** With no `ENTRA_*` settings, UserAccessMembers's directory is local:
   inviting binds the member to `dev:<email>`, which dev sign-in produces, and removing deletes
   nothing. `just uat` never gets the Entra settings, even when they are configured. And the Graph
   directory itself refuses to invite a reserved test address (`.test`, `.example`, `.invalid`,
@@ -244,11 +245,11 @@ in its secrets. Changing it signs everyone out.
 
 With no Entra settings, `just dev` still works: the sign-in page offers **Dev sign-in**, which signs
 in as any email that a manager invited (or a bootstrap email) without asking anyone. Invitations
-don't reach Entra then: UserAccess binds the member to `dev:<email>`, which dev sign-in produces.
+don't reach Entra then: UserAccessMembers binds the member to `dev:<email>`, which dev sign-in produces.
 
 Dev sign-in exists only in a dev build (`import.meta.env.DEV`) with `AUTH_DEV_LOGIN=true`, which the
 apphost sets for `just dev` and `just uat`. A production build compiles it out: `/auth/dev-login`
-answers 404, whatever the environment says. `just uat` never uses Entra, even when it is configured: the apphost leaves the Entra settings out, and UserAccess never invites a reserved test address (`.test`, `example.com`, …) through Graph. UAT signs in this way as `uat-manager@skippy.test`, a
+answers 404, whatever the environment says. `just uat` never uses Entra, even when it is configured: the apphost leaves the Entra settings out, and UserAccessMembers never invites a reserved test address (`.test`, `example.com`, …) through Graph. UAT signs in this way as `uat-manager@skippy.test`, a
 bootstrap email the apphost adds; `.test` is a reserved domain, so no real person has it.
 
 ## Settings
@@ -257,7 +258,7 @@ bootstrap email the apphost adds; `.test` is a reserved domain, so no real perso
 | -------------------------- | --------- | ------------------------------------------------------------------------------- |
 | `ENTRA_TENANT_ID`          | all       | The tenant. ID tokens must carry it as `tid`.                                   |
 | `ENTRA_CLIENT_ID`          | all       | The app registration.                                                           |
-| `ENTRA_CLIENT_SECRET`      | all       | Its secret: for sign-in (web) and Graph (UserAccess).                           |
+| `ENTRA_CLIENT_SECRET`      | all       | Its secret: for sign-in (web) and Graph (UserAccessMembers).                    |
 | `ENTRA_REDIRECT_URI`       | all       | The registered callback. Its origin is where invited guests land.               |
 | `BOOTSTRAP_MANAGER_EMAILS` | all       | Comma-separated: who becomes a manager on first sign-in, without an invitation. |
 | `SESSION_KEY`              | web       | Seals the session cookie: a random string of at least 32 characters.            |
@@ -300,7 +301,7 @@ Without all four `ENTRA_*` settings, sign-in with Entra is off and the directory
   the household from the app, and Entra only answers who signed in.
 - **Skippy deletes only guests it invited**, and checks `userType` before it does: the Graph
   permission it needs (`User.ReadWrite.All`) would let it delete anyone in the tenant.
-- **Actor ids are passed explicitly** (`manageMembers(actorId, …)`, and on to UserAccess), not read
+- **Actor ids are passed explicitly** (`members.add(actorId, …)`, and on to UserAccessMembers), not read
   from an ambient session: the services know nothing about cookies, check the actor's role
   themselves, and record who made each change.
 - **OIDC and the cookie are plumbing** in `40_Ifx/auth` and the web app, not services: they hold no

@@ -45,22 +45,12 @@ export class UserAccount extends Schema.Class<UserAccount>("UserAccount")({
   accounts: Schema.Array(Account),
 }) {}
 
-/** What manageAccount is asked to do. */
-export const AccountCommand = Schema.Union([
-  Schema.TaggedStruct("beginLink", { provider: Provider }),
-  Schema.TaggedStruct("completeLink", { proof: LinkProof }), // also completes updateLink
-  Schema.TaggedStruct("updateLink", { accountId: Schema.Int }), // approve missing features
-  Schema.TaggedStruct("unlink", { accountId: Schema.Int }),
+/** What `links.update` does: send the member to approve what's missing, or nothing is missing. */
+export const LinkUpdate = Schema.Union([
+  Schema.TaggedStruct("linkStarted", { start: LinkStart }),
+  Schema.TaggedStruct("upToDate", { account: Account }),
 ]);
-export type AccountCommand = typeof AccountCommand.Type;
-
-export const AccountResult = Schema.Union([
-  Schema.TaggedStruct("linkStarted", { start: LinkStart }), // beginLink, updateLink
-  Schema.TaggedStruct("upToDate", { account: Account }), // updateLink: nothing missing
-  Schema.TaggedStruct("linked", { account: Account }), // completeLink
-  Schema.TaggedStruct("unlinked", { accountId: Schema.Int }), // unlink: removal queued
-]);
-export type AccountResult = typeof AccountResult.Type;
+export type LinkUpdate = typeof LinkUpdate.Type;
 
 /** The palette a member's color is chosen from. Names, not hex: the UI owns the look. */
 export const MemberColor = Schema.Literals([
@@ -108,29 +98,32 @@ export class SignInRejected extends Schema.TaggedError<SignInRejected>()("SignIn
 }) {}
 
 const DisplayName = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60));
-const Email = Schema.Trim.check(Schema.isPattern(/^[^@\s]+@[^@\s]+$/), Schema.isMaxLength(254));
+/** An email address, as members are invited with. */
+export const EmailAddress = Schema.Trim.check(
+  Schema.isPattern(/^[^@\s]+@[^@\s]+$/),
+  Schema.isMaxLength(254),
+);
 
-/** What manageMembers is asked to do. Every command needs a manager. */
-export const MemberCommand = Schema.Union([
-  Schema.TaggedStruct("add", {
-    displayName: DisplayName,
-    color: Schema.optional(MemberColor), // the first unused color when left out
-    email: Schema.optional(Email), // invites at once
-    role: MemberRole,
-  }),
-  Schema.TaggedStruct("update", {
-    memberId: Schema.Int,
-    displayName: Schema.optional(DisplayName),
-    color: Schema.optional(MemberColor),
-    role: Schema.optional(MemberRole),
-  }),
-  Schema.TaggedStruct("invite", { memberId: Schema.Int, email: Email }), // also resends
-  Schema.TaggedStruct("remove", {
-    memberId: Schema.Int,
-    events: Schema.Literals(["keep", "remove"]),
-  }),
-]);
-export type MemberCommand = typeof MemberCommand.Type;
+/** A member to add. */
+export const NewMember = Schema.Struct({
+  displayName: DisplayName,
+  color: Schema.optional(MemberColor), // the first unused color when left out
+  email: Schema.optional(EmailAddress), // invites at once
+  role: MemberRole,
+});
+export type NewMember = typeof NewMember.Type;
+
+/** What to change about a member; what is left out stays as it is. */
+export const MemberEdit = Schema.Struct({
+  displayName: Schema.optional(DisplayName),
+  color: Schema.optional(MemberColor),
+  role: Schema.optional(MemberRole),
+});
+export type MemberEdit = typeof MemberEdit.Type;
+
+/** What happens to a removed member's events: kept on the calendar, or removed with them. */
+export const RemovedEvents = Schema.Literals(["keep", "remove"]);
+export type RemovedEvents = typeof RemovedEvents.Type;
 
 /** The account isn't there, or isn't the member's. */
 export class AccountNotFound extends Schema.TaggedError<AccountNotFound>()("AccountNotFound", {
@@ -163,21 +156,60 @@ export class MemberRejected extends Schema.TaggedError<MemberRejected>()("Member
 }) {}
 
 /**
- * A member's user account, called only from the web app: signing in, the household's members
- * (managed by its managers), and the connections each member makes to Google (OAuth) and Apple
- * (Apple ID with an app-specific password). It never touches calendars: choosing and syncing them
+ * The household's members, called only from the web app. Everyone may list them; every change
+ * needs an active manager (`actorId`), and is refused with `forbidden` otherwise.
+ */
+export class AccountManagerMembers extends Manager.Contract<
+  AccountManagerMembers,
+  {
+    list(): Effect.Effect<ReadonlyArray<Member>>;
+    /** Adds a member, and invites them when an email is given. */
+    add(actorId: number, member: NewMember): Effect.Effect<Member, MemberRejected>;
+    update(
+      actorId: number,
+      memberId: number,
+      edit: MemberEdit,
+    ): Effect.Effect<Member, MemberRejected>;
+    /** Invites the member to sign in with the email; also sends the invitation again. */
+    invite(actorId: number, memberId: number, email: string): Effect.Effect<Member, MemberRejected>;
+    /** Removes the member; their linked calendars stop syncing. */
+    remove(
+      actorId: number,
+      memberId: number,
+      events: RemovedEvents,
+    ): Effect.Effect<Member, MemberRejected>;
+  }
+>()("@h4hkit/skippy-account-manager-contract/account-manager/members") {}
+
+/**
+ * The connections a member makes to Google (OAuth) and Apple (Apple ID with an app-specific
+ * password), called only from the web app. It never touches calendars: choosing and syncing them
  * are CalendarManager's and IntegrationManager's.
  */
-export class AccountManager extends Manager.Contract<
-  AccountManager,
+export class AccountManagerLinks extends Manager.Contract<
+  AccountManagerLinks,
   {
-    manageAccount(
+    /** The member and the accounts they have linked. */
+    get(memberId: number): Effect.Effect<UserAccount, AccountNotFound>;
+    /** Starts linking an account: where the member goes next. */
+    begin(memberId: number, provider: Provider): Effect.Effect<LinkStart, LinkRejected>;
+    /** Completes a link, or the approval `update` started, with what the member brings back. */
+    complete(memberId: number, proof: LinkProof): Effect.Effect<Account, LinkRejected>;
+    /** Asks the provider for the features the account misses, if any. */
+    update(
       memberId: number,
-      command: AccountCommand,
-    ): Effect.Effect<AccountResult, AccountNotFound | LinkRejected>;
-    queryAccount(memberId: number): Effect.Effect<UserAccount, AccountNotFound>;
-    signIn(identity: Identity): Effect.Effect<Member, SignInRejected>;
-    manageMembers(actorId: number, command: MemberCommand): Effect.Effect<Member, MemberRejected>;
-    queryMembers(): Effect.Effect<ReadonlyArray<Member>>;
+      accountId: number,
+    ): Effect.Effect<LinkUpdate, AccountNotFound | LinkRejected>;
+    /** Disconnects the account at once; its calendars and events are removed in the background. */
+    unlink(memberId: number, accountId: number): Effect.Effect<void, AccountNotFound>;
   }
->()("@h4hkit/skippy-account-manager-contract/account-manager") {}
+>()("@h4hkit/skippy-account-manager-contract/account-manager/links") {}
+
+/** Signing in, called only from the web app's sign-in routes. */
+export class AccountManagerSession extends Manager.Contract<
+  AccountManagerSession,
+  {
+    /** Finds the member Entra says signed in; makes a bootstrap manager on first sign-in. */
+    signIn(identity: Identity): Effect.Effect<Member, SignInRejected>;
+  }
+>()("@h4hkit/skippy-account-manager-contract/account-manager/session") {}

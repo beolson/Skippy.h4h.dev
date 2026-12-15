@@ -1,7 +1,7 @@
 import { QueueError, QueueUtility } from "@h4hkit/skippy-queue-utility-contract";
-import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
+import { CalendarAccessSchedule } from "@h4hkit/skippy-calendar-access-contract";
 import { type AnyContract, ResourceAccess, Utility } from "@h4hkit/service-ifx";
-import { UserAccess } from "@h4hkit/skippy-user-access-contract";
+import { UserAccessMembers } from "@h4hkit/skippy-user-access-contract";
 import { StartupManager } from "@h4hkit/skippy-startup-manager-contract";
 import { Effect, Layer } from "effect";
 import { expect, test } from "vite-plus/test";
@@ -40,8 +40,8 @@ const start = (queues: Layer.Layer<QueueUtility>, steps: Array<string> = []) =>
         StartupManagerLive.pipe(
           Layer.provide([
             queues,
-            accessStub(UserAccess, steps, "users"),
-            accessStub(CalendarAccess, steps, "calendar"),
+            accessStub(UserAccessMembers, steps, "users"),
+            accessStub(CalendarAccessSchedule, steps, "calendar"),
           ]),
         ),
       ),

@@ -53,6 +53,7 @@ describe("implementations that extend a base class", () => {
 
   test("an inherited operation runs the subclass's hook, then the base's own code", () => {
     // `pull` is in the base; `this.fetchTitles` is RssFeed's, which calls the utility it was given.
+    // The table is written by the store the base holds, `this.entries.store(…)`.
     expect(steps("FeedAccessRss", "pull")).toEqual([
       "http-utility.get",
       "database-utility.drizzle",

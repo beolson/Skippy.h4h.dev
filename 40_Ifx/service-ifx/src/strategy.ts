@@ -44,17 +44,18 @@ export const of = <K extends ContractKind, Self, Shape>(
 
 /**
  * Several implementations of one contract, chosen at run time by key, built on Effect's
- * `LayerMap`. Provides the contract itself (the `default` implementation, for operations every
- * implementation shares) and its strategy service (`Strategy.of(contract)`), for callers that
- * must choose. Each implementation is built once, on first use, and kept for the app's life.
+ * `LayerMap`. Provides its strategy service (`Strategy.of(contract)`), for callers that choose.
+ * Given a `default`, it also provides the contract itself, as that implementation. Leave the
+ * default out when every caller must choose: when what all implementations share is a service of
+ * its own. Each implementation is built once, on first use, and kept for the app's life.
  *
  * ```ts
- * Strategy.layer(CalendarAccess, { google: CalendarAccessGoogle, apple: CalendarAccessApple }, { default: "google" })
+ * Strategy.layer(CalendarAccessProvider, { google: CalendarAccessProviderGoogle, apple: CalendarAccessProviderApple })
  * ```
  *
  * Only apps assemble it, as they choose every other implementation.
  */
-export const layer = <
+export function layer<
   K extends ContractKind,
   Self,
   Shape,
@@ -67,7 +68,25 @@ export const layer = <
   Self | StrategyOf<Self, K>,
   Layer.Error<Layers[keyof Layers]>,
   Layer.Services<Layers[keyof Layers]>
-> => {
+>;
+export function layer<
+  K extends ContractKind,
+  Self,
+  Shape,
+  const Layers extends Record<string, Layer.Layer<Self, any, any>>,
+>(
+  contract: AnyContract<K, Self, Shape>,
+  implementations: Layers,
+): Layer.Layer<
+  StrategyOf<Self, K>,
+  Layer.Error<Layers[keyof Layers]>,
+  Layer.Services<Layers[keyof Layers]>
+>;
+export function layer<K extends ContractKind, Self, Shape>(
+  contract: AnyContract<K, Self, Shape>,
+  implementations: Record<string, Layer.Layer<Self, any, any>>,
+  options?: { readonly default: string },
+): Layer.Layer<any, any, any> {
   const tag = of(contract);
   const keys = Object.keys(implementations);
   const strategy = Layer.effect(
@@ -92,12 +111,9 @@ export const layer = <
       });
     }),
   );
+  if (options === undefined) return strategy;
   const fallback = Layer.unwrap(
     Effect.map(Effect.service(tag), (each) => each.select(options.default)),
   );
-  return Layer.provideMerge(fallback, strategy) as Layer.Layer<
-    Self | StrategyOf<Self, K>,
-    Layer.Error<Layers[keyof Layers]>,
-    Layer.Services<Layers[keyof Layers]>
-  >;
-};
+  return Layer.provideMerge(fallback, strategy);
+}

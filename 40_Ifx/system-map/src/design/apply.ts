@@ -1,5 +1,6 @@
 import { fingerprint } from "../analyze/fingerprint";
 import type * as M from "../model";
+import { serviceKey, serviceNaming } from "../naming";
 import type { Design, DesignColumn, DesignOperation } from "./format";
 
 /** A deep, writable copy of a map's types, to build the proposed map in. */
@@ -23,13 +24,6 @@ const normalized = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** A contract operation's signature as the analysis writes it. */
 const signatureOf = (text: string) => normalized(text).replace(/;$/, "");
-
-/** `ReceiptManager` → `receipt-manager`. */
-const kebab = (name: string) =>
-  name
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .replace(/[\s_]+/g, "-")
-    .toLowerCase();
 
 /** `stored_at` → `storedAt`. */
 const camel = (name: string) =>
@@ -277,7 +271,9 @@ export const applyDesign = (current: M.SystemMap, design: Design, file: string):
   for (const given of design.services ?? []) {
     const id =
       given.id ??
-      (given.package && given.className ? `${given.package}/${kebab(given.className)}` : undefined);
+      (given.package && given.className
+        ? serviceKey(given.package, given.className, given.kind)
+        : undefined);
     if (!id) {
       problem(`Service ${given.className ?? "?"}: give its id, or its package and className.`);
       continue;
@@ -299,7 +295,7 @@ export const applyDesign = (current: M.SystemMap, design: Design, file: string):
       }
       service = {
         id,
-        name: id.split("/").pop() ?? id,
+        ...serviceNaming(id, given.kind),
         className: given.className,
         kind: given.kind,
         package: given.package,

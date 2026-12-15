@@ -2,7 +2,7 @@ import { Button } from "@h4hkit/skippy-ui/components/button";
 import { Input } from "@h4hkit/skippy-ui/components/input";
 import { Label } from "@h4hkit/skippy-ui/components/label";
 import type { Member } from "@h4hkit/skippy-account-manager-contract";
-import { CalendarEvent, EventCommand, EventDraft } from "@h4hkit/skippy-calendar-manager-contract";
+import { CalendarEvent, EventDraft } from "@h4hkit/skippy-calendar-manager-contract";
 import { useEffect, useState } from "react";
 import { DateTime, Schema } from "effect";
 import {
@@ -14,13 +14,32 @@ import {
   toDayInput,
   toLocalInput,
 } from "@/lib/time";
-import { decode } from "@/lib/wire";
-import { getEvent, manageEvent } from "@/server/functions";
+import { decode, encode, type Outcome } from "@/lib/wire";
+import {
+  AssignEventInput,
+  assignEvent,
+  CreateEventInput,
+  createEvent,
+  deleteEvent,
+  EventIdInput,
+  getEvent,
+  restoreEvent,
+  UpdateEventInput,
+  updateEvent,
+} from "@/server/functions";
 
 const providerName = { local: "this app", google: "Google Calendar", apple: "iCloud" } as const;
 
-const encodeCommand = (command: unknown) =>
-  Schema.encodeUnknownSync(Schema.toCodecJson(EventCommand))(command) as Schema.Json;
+/** Each change to an event, through its own server function. Drafts hold dates, so are encoded. */
+const changes = {
+  create: (draft: EventDraft) => () => createEvent({ data: encode(CreateEventInput, { draft }) }),
+  update: (eventId: number, draft: EventDraft) => () =>
+    updateEvent({ data: encode(UpdateEventInput, { eventId, draft }) }),
+  delete: (eventId: number) => () => deleteEvent({ data: encode(EventIdInput, { eventId }) }),
+  restore: (eventId: number) => () => restoreEvent({ data: encode(EventIdInput, { eventId }) }),
+  assign: (eventId: number, memberIds: ReadonlyArray<number>) => () =>
+    assignEvent({ data: encode(AssignEventInput, { eventId, memberIds }) }),
+};
 
 type Draft = {
   title: string;
@@ -93,10 +112,10 @@ export function EventEditor({
   const nameOf = (id: number | undefined) =>
     id === undefined ? "a sync" : (members.find((m) => m.id === id)?.displayName ?? "someone");
 
-  const send = async (command: unknown) => {
+  const send = async (change: () => Promise<Outcome<Schema.Json>>) => {
     setBusy(true);
     setError(undefined);
-    const result = await manageEvent({ data: encodeCommand(command) });
+    const result = await change();
     setBusy(false);
     if (!result.ok) return setError(result.message);
     const changed = decode(CalendarEvent, result.value);
@@ -131,16 +150,12 @@ export function EventEditor({
   const save = (submit: React.FormEvent) => {
     submit.preventDefault();
     if (readOnly && event) {
-      return send({ _tag: "assign", eventId: event.id, memberIds: draft.members });
+      return send(changes.assign(event.id, draft.members));
     }
     if (draft.title.trim() === "") return setError("An event needs a title.");
     try {
       const values = toDraft();
-      return send(
-        event
-          ? { _tag: "update", eventId: event.id, draft: values }
-          : { _tag: "create", draft: values },
-      );
+      return send(event ? changes.update(event.id, values) : changes.create(values));
     } catch {
       return setError("Those dates aren't valid.");
     }
@@ -274,7 +289,7 @@ export function EventEditor({
               type="button"
               variant="destructive"
               disabled={busy}
-              onClick={() => send({ _tag: "delete", eventId: event.id })}
+              onClick={() => send(changes.delete(event.id))}
             >
               Delete
             </Button>
@@ -284,7 +299,7 @@ export function EventEditor({
               type="button"
               variant="outline"
               disabled={busy}
-              onClick={() => send({ _tag: "restore", eventId: event.id })}
+              onClick={() => send(changes.restore(event.id))}
             >
               Restore
             </Button>

@@ -97,7 +97,7 @@ const manager = service("welcome-manager", {
 });
 
 const map: SystemMap = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   generatedAt: "",
   root: "/",
   clients: [],

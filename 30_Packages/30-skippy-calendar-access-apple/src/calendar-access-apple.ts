@@ -1,6 +1,6 @@
 import { ResourceAccess } from "@h4hkit/service-ifx";
-import { CalendarAccessBase } from "@h4hkit/skippy-calendar-access-base";
-import { CalendarAccess } from "@h4hkit/skippy-calendar-access-contract";
+import { CalendarAccessProviderBase } from "@h4hkit/skippy-calendar-access-postgres";
+import { CalendarAccessProvider } from "@h4hkit/skippy-calendar-access-contract";
 import { DatabaseUtility } from "@h4hkit/skippy-database-utility-contract";
 import type { EffectPgDatabase } from "drizzle-orm/effect-postgres";
 import { Effect } from "effect";
@@ -15,7 +15,7 @@ const trimColor = (color: string | undefined) => {
 };
 
 /** iCloud Calendar over CalDAV, with recurring events expanded by the server. */
-export class AppleCalendar extends CalendarAccessBase {
+export class AppleCalendar extends CalendarAccessProviderBase {
   protected readonly provider = "apple" as const;
 
   constructor(
@@ -25,12 +25,12 @@ export class AppleCalendar extends CalendarAccessBase {
     super(db);
   }
 
-  protected listCalendars(login: CalendarAccessBase.Login) {
+  protected listCalendars(login: CalendarAccessProviderBase.Login) {
     return this.caldav.calendars(login).pipe(
       Effect.map((calendars) =>
         calendars
           .filter((c) => c.components.length === 0 || c.components.includes("VEVENT"))
-          .map((c): CalendarAccessBase.ProviderCalendar => {
+          .map((c): CalendarAccessProviderBase.ProviderCalendar => {
             const color = trimColor(c.color);
             return {
               providerCalendarId: c.url,
@@ -42,7 +42,7 @@ export class AppleCalendar extends CalendarAccessBase {
     );
   }
 
-  protected fetchChanges(request: CalendarAccessBase.FetchRequest) {
+  protected fetchChanges(request: CalendarAccessProviderBase.FetchRequest) {
     const { caldav } = this;
     const split = (objects: ReadonlyArray<CalDavObject>) =>
       objects.flatMap((o) => splitOccurrences(o.href, o.data, request.from, request.to));
@@ -60,7 +60,7 @@ export class AppleCalendar extends CalendarAccessBase {
         full: true,
         cursor,
         changes: split(objects),
-      } satisfies CalendarAccessBase.FetchResult;
+      } satisfies CalendarAccessProviderBase.FetchResult;
     });
 
     const { cursor } = request;
@@ -78,8 +78,8 @@ export class AppleCalendar extends CalendarAccessBase {
               request.from,
               request.to,
             );
-      const changes: ReadonlyArray<CalendarAccessBase.RawChange> = [
-        ...report.removed.map((href): CalendarAccessBase.RawChange => ({
+      const changes: ReadonlyArray<CalendarAccessProviderBase.RawChange> = [
+        ...report.removed.map((href): CalendarAccessProviderBase.RawChange => ({
           providerEventId: href,
           change: "removed",
         })),
@@ -89,17 +89,17 @@ export class AppleCalendar extends CalendarAccessBase {
         full: false,
         cursor: report.token ?? cursor,
         changes,
-      } satisfies CalendarAccessBase.FetchResult;
+      } satisfies CalendarAccessProviderBase.FetchResult;
     });
   }
 
-  protected parse(row: CalendarAccessBase.LandingRow) {
+  protected parse(row: CalendarAccessProviderBase.LandingRow) {
     return parseEvent(row);
   }
 }
 
-export const CalendarAccessApple = ResourceAccess.layer(
-  CalendarAccess,
+export const CalendarAccessProviderApple = ResourceAccess.layer(
+  CalendarAccessProvider,
   Effect.gen(function* () {
     const { drizzle: db } = yield* DatabaseUtility;
     return new AppleCalendar(db, makeCalDav());
