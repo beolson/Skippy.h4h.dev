@@ -1,8 +1,10 @@
+import tailwindcss from "@tailwindcss/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  plugins: [viteReact()],
+  resolve: { tsconfigPaths: true },
+  plugins: [tailwindcss(), viteReact()],
   // Relative asset URLs, so the CLI can serve the build from any folder.
   base: "./",
   build: {

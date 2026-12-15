@@ -1,10 +1,7 @@
 import { MarkerType } from "@xyflow/react";
 import type { Change, SystemDiff, SystemMap, Table } from "@h4hkit/system-map/model";
 import { schemaChanges, schemaName, schemaNodeId, schemaOwners } from "./graph";
-import type { FrameNode, KeyEdge, SchemaNode, TableNode } from "./nodes";
-
-/** The Schema tab's two views: every table, framed by its schema, or the schemas alone. */
-export type DatabaseView = "tables" | "schemas";
+import type { FrameNode, FrameToggleNode, KeyEdge, SchemaNode, TableNode } from "./nodes";
 
 /** A table with the columns the base had and it no longer does, after its own. */
 export const withRemovedColumns = (table: Table, diff: SystemDiff | undefined): Table => {
@@ -20,9 +17,11 @@ const keyArrow = { type: MarkerType.ArrowClosed, width: 18, height: 18, color: "
 // Estimated sizes, for the first layout: React Flow measures nodes only after they render. Once it
 // has, the tables are laid out again with their measured sizes (`sizes`).
 const tableWidth = 340;
+/** A closed table: its head alone. */
+const closedTableHeight = 70;
 /** A column with badges (PK, not null, …) takes a second line. */
 const tableHeight = (table: Table) =>
-  70 +
+  closedTableHeight +
   table.columns.reduce(
     (sum, column) =>
       sum +
@@ -111,80 +110,61 @@ const focus = <N extends { id: string; type?: string; data: { dimmed: boolean } 
 export type Sizes = ReadonlyMap<string, { readonly width: number; readonly height: number }>;
 
 /**
- * The whole database, or only its schemas. `map` is the version drawn (with what a comparison
- * removed added back); `diff` marks what changed.
+ * The database: each schema closed, as one box listing its tables, or open, as a frame around
+ * them; each table closed, as its name, or open, with its columns. `map` is the version drawn
+ * (with what a comparison removed added back); `diff` marks what changed. `open` names the
+ * schemas (by `schemaNodeId`) and tables (by id) drawn open, and `hidden` those left out.
  */
 export const databaseFlow = (
   map: SystemMap,
   diff: SystemDiff | undefined,
-  view: DatabaseView,
   selected: string | undefined,
+  open: ReadonlySet<string>,
+  hidden: ReadonlySet<string>,
   sizes?: Sizes,
 ) => {
+  const tableOpen = (table: Table) => open.has(table.id);
   const widthOf = (table: Table) => sizes?.get(table.id)?.width ?? tableWidth;
-  const heightOf = (table: Table) => sizes?.get(table.id)?.height ?? tableHeight(table);
+  const heightOf = (table: Table) =>
+    sizes?.get(table.id)?.height ?? (tableOpen(table) ? tableHeight(table) : closedTableHeight);
   const changes = diff?.changes ?? {};
   const proposed = diff?.base.kind === "design";
   const schemaChange = schemaChanges(map.schema.tables, changes);
-  const groups = bySchema(map.schema.tables);
+  const groups = bySchema(map.schema.tables.filter((table) => !hidden.has(table.id))).filter(
+    ({ schema }) => !hidden.has(schemaNodeId(schema)),
+  );
+  const schemaOpen = (schema: string) => open.has(schemaNodeId(schema));
+
+  // Where each table is drawn: in its own box, or in its closed schema's.
+  const boxOf = new Map<string, string>();
+  for (const { schema, tables } of groups) {
+    for (const table of tables) {
+      boxOf.set(table.id, schemaOpen(schema) ? table.id : schemaNodeId(schema));
+    }
+  }
+  // A table in a closed schema lights up its schema's box.
+  const selectedBox = (selected && boxOf.get(selected)) ?? selected;
   const schemaData = (schema: string) => ({
     schema,
     owners: schemaOwners(map, schema),
     dimmed: false,
-    selected: selected === schemaNodeId(schema),
+    selected: selectedBox === schemaNodeId(schema),
     change: schemaChange[schemaNodeId(schema)],
     proposed,
   });
 
-  if (view === "schemas") {
-    const sizes = groups.map(({ tables }) => ({
-      width: 360,
-      height: 80 + 25 * tables.length,
-    }));
-    const positions = flowRows(sizes);
-    const nodes: Array<SchemaNode> = groups.map(({ schema, tables }, index) => ({
-      id: schemaNodeId(schema),
-      type: "schema",
-      position: positions[index] ?? { x: 0, y: 0 },
-      data: {
-        ...schemaData(schema),
-        tables: tables.map((table) => ({ name: table.name, change: changes[table.id] })),
-      },
-    }));
-    // One edge for each pair of schemas a foreign key crosses, listing the keys.
-    const schemaOf = new Map(map.schema.tables.map((table) => [table.id, schemaName(table)]));
-    const crossing = new Map<string, { source: string; target: string; keys: Array<string> }>();
-    for (const table of map.schema.tables) {
-      for (const column of table.columns) {
-        const target = column.references && schemaOf.get(column.references.table);
-        if (!target || target === schemaName(table)) continue;
-        const key = `${schemaName(table)}→${target}`;
-        const entry = crossing.get(key) ?? {
-          source: schemaNodeId(schemaName(table)),
-          target: schemaNodeId(target),
-          keys: [],
-        };
-        entry.keys.push(`${table.name}.${column.name}`);
-        crossing.set(key, entry);
-      }
+  // A closed schema is one box; an open one, a frame with its tables in a grid.
+  const units = groups.map(({ schema, tables }) => {
+    if (!schemaOpen(schema)) {
+      const id = schemaNodeId(schema);
+      return {
+        schema,
+        tables,
+        inner: undefined,
+        width: sizes?.get(id)?.width ?? 360,
+        height: sizes?.get(id)?.height ?? 80 + 25 * tables.length,
+      };
     }
-    const edges: Array<KeyEdge> = [...crossing.entries()].map(([id, edge]) => ({
-      id,
-      type: "key",
-      source: edge.source,
-      target: edge.target,
-      sourceHandle: "s-right",
-      targetHandle: "t-left",
-      // The keys themselves are listed in the schema's details, where they have room.
-      label: edge.keys.length === 1 ? edge.keys[0] : `${edge.keys.length} foreign keys`,
-      markerEnd: keyArrow,
-      data: {},
-    }));
-    return focus(nodes, edges, selected);
-  }
-
-  // Every table, inside a frame for its schema.
-  const frames = groups.map(({ schema, tables }) => {
     const columns = tables.length <= 2 ? Math.max(tables.length, 1) : tables.length <= 6 ? 2 : 3;
     const rows: Array<Array<Table>> = [];
     tables.forEach((table, index) => {
@@ -220,57 +200,119 @@ export const databaseFlow = (
       height: y - gap + framePadding.bottom,
     };
   });
-  const positions = flowRows(frames);
-  const nodes: Array<FrameNode | TableNode> = frames.flatMap((frame, index) => [
-    {
-      id: schemaNodeId(frame.schema),
-      type: "frame" as const,
-      position: positions[index] ?? { x: 0, y: 0 },
-      // A size of its own, not a style, so it can grow when a table is dragged past its edge.
-      width: frame.width,
-      height: frame.height,
-      data: schemaData(frame.schema),
-    },
-    ...frame.tables.map((table) => {
-      const shown = withRemovedColumns(table, diff);
-      return {
-        id: table.id,
-        type: "table" as const,
-        parentId: schemaNodeId(frame.schema),
-        // Dragged past the frame's edge, a table takes the frame with it: the frame grows.
-        expandParent: true,
-        position: frame.inner.get(table.id) ?? { x: 0, y: 0 },
-        data: {
-          table: shown,
-          proposed,
-          dimmed: false,
-          selected: selected === table.id,
-          change: changes[table.id],
-          columns: new Map(
-            shown.columns.flatMap((column): Array<[string, Change]> => {
-              const change = changes[`${table.id}.${column.name}`];
-              return change ? [[column.name, change]] : [];
-            }),
-          ),
+  const positions = flowRows(units);
+  const nodes: Array<FrameNode | FrameToggleNode | TableNode | SchemaNode> = units.flatMap(
+    (unit, index): Array<FrameNode | FrameToggleNode | TableNode | SchemaNode> => {
+      const position = positions[index] ?? { x: 0, y: 0 };
+      if (!unit.inner) {
+        return [
+          {
+            id: schemaNodeId(unit.schema),
+            type: "schema",
+            position,
+            data: {
+              ...schemaData(unit.schema),
+              tables: unit.tables.map((table) => ({
+                name: table.name,
+                change: changes[table.id],
+              })),
+            },
+          },
+        ];
+      }
+      const inner = unit.inner;
+      return [
+        {
+          id: schemaNodeId(unit.schema),
+          type: "frame",
+          position,
+          // A size of its own, not a style, so it can grow when a table is dragged past its edge.
+          width: unit.width,
+          height: unit.height,
+          data: schemaData(unit.schema),
         },
-      };
-    }),
-  ]);
-  const edges: Array<KeyEdge> = map.schema.tables.flatMap((table) =>
-    table.columns
-      .filter((column) => column.references)
-      .map((column) => ({
-        id: `${table.id}.${column.name}`,
-        type: "key",
-        source: table.id,
-        target: column.references?.table ?? "",
-        sourceHandle: "s-right",
-        targetHandle: "t-left",
-        label: `${column.name} → ${column.references?.column}`,
-        markerEnd: keyArrow,
-        zIndex: 1,
-        data: {},
-      })),
+        {
+          id: `${schemaNodeId(unit.schema)}#toggle`,
+          type: "frameToggle",
+          parentId: schemaNodeId(unit.schema),
+          position: { x: unit.width - 36, y: 10 },
+          width: 26,
+          height: 26,
+          draggable: false,
+          selectable: false,
+          // Above the arrows that cross the frame's head.
+          zIndex: 2000,
+          data: { schema: unit.schema, dimmed: false },
+        },
+        ...unit.tables.map((table): TableNode => {
+          const shown = withRemovedColumns(table, diff);
+          return {
+            id: table.id,
+            type: "table",
+            parentId: schemaNodeId(unit.schema),
+            // Dragged past the frame's edge, a table takes the frame with it: the frame grows.
+            expandParent: true,
+            position: inner.get(table.id) ?? { x: 0, y: 0 },
+            data: {
+              table: shown,
+              open: tableOpen(table),
+              proposed,
+              dimmed: false,
+              selected: selectedBox === table.id,
+              change: changes[table.id],
+              columns: new Map(
+                shown.columns.flatMap((column): Array<[string, Change]> => {
+                  const change = changes[`${table.id}.${column.name}`];
+                  return change ? [[column.name, change]] : [];
+                }),
+              ),
+            },
+          };
+        }),
+      ];
+    },
   );
-  return focus(nodes, edges, selected);
+
+  // A foreign key between two tables drawn on their own is an arrow of its own; one with an end
+  // in a closed schema shares an arrow with the other keys between the same two boxes.
+  const tableName = new Map(map.schema.tables.map((table) => [table.id, table.name]));
+  const edges = new Map<string, KeyEdge & { keys: Array<string> }>();
+  for (const { tables } of groups) {
+    for (const table of tables) {
+      for (const column of table.columns) {
+        const reference = column.references;
+        const source = boxOf.get(table.id);
+        const target = reference && boxOf.get(reference.table);
+        if (!reference || !source || !target || source === target) continue;
+        const own = source === table.id && target === reference.table;
+        const id = own ? `${table.id}.${column.name}` : `${source}→${target}`;
+        const key = own
+          ? `${column.name} → ${reference.column}`
+          : `${table.name}.${column.name} → ${tableName.get(reference.table) ?? reference.table}`;
+        const edge = edges.get(id) ?? {
+          id,
+          type: "key" as const,
+          source,
+          target,
+          sourceHandle: "s-right",
+          targetHandle: "t-left",
+          markerEnd: keyArrow,
+          zIndex: 1,
+          data: {},
+          keys: [] as Array<string>,
+        };
+        edge.keys.push(key);
+        edges.set(id, edge);
+      }
+    }
+  }
+  return focus(
+    nodes,
+    [...edges.values()].map(({ keys, ...edge }) => ({
+      ...edge,
+      // Several keys are listed in the schema's details, where they have room.
+      label: keys.length === 1 ? keys[0] : `${keys.length} foreign keys`,
+    })),
+    selectedBox,
+  );
 };

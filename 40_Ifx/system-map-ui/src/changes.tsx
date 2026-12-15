@@ -1,8 +1,6 @@
 import type {
   Change,
   ChangedFile,
-  CommitList,
-  DesignEntry,
   DiffBase,
   Service,
   SystemDiff,
@@ -11,6 +9,7 @@ import type {
 } from "@h4hkit/system-map/model";
 import { spaced, stereotype } from "./graph";
 import { ChangeBadge } from "./nodes";
+import { Button } from "@/components/ui/button";
 
 /**
  * The working tree's map plus what the base commit had and the working tree no longer does, so
@@ -58,10 +57,6 @@ export const changedAmong = (
   return diff.files.filter((file) => has(file.path) || (file.from !== undefined && has(file.from)));
 };
 
-const subjectLength = 64;
-const short = (text: string) =>
-  text.length > subjectLength ? `${text.slice(0, subjectLength - 1)}…` : text;
-
 /** The value of a design in the "Compare with" selector: this, then its file. */
 export const designPrefix = "design:";
 
@@ -69,68 +64,19 @@ export const designPrefix = "design:";
 export const diffKey = (base: DiffBase) =>
   base.kind === "commit" ? base.commit.sha : `${designPrefix}${base.design.file}`;
 
-/** The header's "Compare with" selector: earlier commits, and proposed designs. */
-export const CompareSelect = ({
-  list,
-  designs,
-  base,
-  busy,
-  onChange,
-}: {
-  list: CommitList | undefined;
-  designs: ReadonlyArray<DesignEntry>;
-  base: string | undefined;
-  busy: boolean;
-  onChange: (value: string | undefined) => void;
-}) => (
-  <label className="compare">
-    <span className="muted">Compare with</span>
-    <select
-      value={base ?? ""}
-      onChange={(event) => onChange(event.target.value || undefined)}
-      disabled={busy}
-    >
-      <option value="">Nothing</option>
-      {designs.length > 0 && (
-        <optgroup label="Proposed designs">
-          {designs.map((design) => (
-            <option
-              key={design.file}
-              value={`${designPrefix}${design.file}`}
-              title={design.summary ? `${design.file}\n${design.summary}` : design.file}
-            >
-              Design: {short(design.title)}
-            </option>
-          ))}
-        </optgroup>
-      )}
-      {list && list.commits.length > 0 && (
-        <optgroup label="Commits">
-          {list.commits.map((commit) => {
-            const head = commit.sha === list.head;
-            const label = head
-              ? list.dirty
-                ? `HEAD ${commit.short}: uncommitted changes`
-                : `HEAD ${commit.short} ${short(commit.subject)}`
-              : commit.branchPoint
-                ? `${commit.short} ${list.defaultBranch} (branch point): ${short(commit.subject)}`
-                : `${commit.short} ${short(commit.subject)}`;
-            return (
-              <option
-                key={commit.sha}
-                value={commit.sha}
-                title={`${commit.subject}\n${commit.author}, ${new Date(commit.date).toLocaleString()}`}
-              >
-                {label}
-              </option>
-            );
-          })}
-        </optgroup>
-      )}
-    </select>
-    {busy && <span className="muted">Analyzing…</span>}
-  </label>
-);
+/** Whether a use case changed: its signature, or the code of any implementation of it. */
+export const useCaseChange = (
+  service: Service,
+  operation: string,
+  diff: SystemDiff | undefined,
+): Change | undefined =>
+  diff &&
+  (diff.changes[`${service.id}#${operation}`] ??
+    (service.implementations.some(
+      (implementation) => diff.changes[`${service.id}@${implementation.name}#${operation}`],
+    )
+      ? "changed"
+      : undefined));
 
 /** How many items a diff adds, changes and removes, counting each box and each part of one. */
 const counts = (diff: SystemDiff) => {
@@ -168,10 +114,9 @@ export const DesignBanner = ({ diff, onClose }: { diff: SystemDiff; onClose: () 
             </>
           )}
         </span>
-        <div className="spacer" />
-        <button type="button" onClick={onClose}>
+        <Button variant="outline" size="sm" className="ml-auto" onClick={onClose}>
           Close design
-        </button>
+        </Button>
       </div>
       {design.summary && <p className="design-summary">{design.summary}</p>}
       {problems.length > 0 && (

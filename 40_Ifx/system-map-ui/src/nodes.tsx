@@ -11,6 +11,8 @@ import {
   Position,
 } from "@xyflow/react";
 import type { Change, Table } from "@h4hkit/system-map/model";
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { createContext, type MouseEvent, useContext } from "react";
 import { type BoxKind, stereotype } from "./graph";
 import { boxHeight, boxWidth } from "./layout";
 import { pathOf, type Point, pointAlong } from "./routing";
@@ -18,6 +20,8 @@ import { pathOf, type Point, pointAlong } from "./routing";
 export type BoxData = {
   kind: BoxKind;
   title: string;
+  /** A closed module, by name: one box for all its services. */
+  module?: string | undefined;
   dimmed: boolean;
   selected: boolean;
   change?: Change | undefined;
@@ -27,6 +31,8 @@ export type BoxData = {
 export type BoxNode = Node<BoxData, "box">;
 export type TableNodeData = {
   table: Table;
+  /** Drawn with its columns; closed, it is its name alone. */
+  open?: boolean;
   dimmed: boolean;
   selected?: boolean;
   change?: Change | undefined;
@@ -48,9 +54,12 @@ export type SchemaNodeData = {
   proposed?: boolean | undefined;
 };
 export type FrameNode = Node<SchemaNodeData, "frame">;
+export type FrameToggleNode = Node<{ schema: string; dimmed: boolean }, "frameToggle">;
 /** A module drawn around its services, in the Services view. */
 export type ModuleNodeData = {
   title: string;
+  /** The module's name: `account-manager`. */
+  module: string;
   /** Its services' kind, for the stereotype: «Manager», «Resource Access». */
   kind: BoxKind;
   dimmed: boolean;
@@ -160,6 +169,43 @@ export const ChangeBadge = ({
     </span>
   ) : null;
 
+/**
+ * Opens or closes a box, given to the diagram's boxes by the app: a module, by name; a schema, by
+ * its `schemaNodeId`; a table, by id.
+ */
+export const ToggleModule = createContext<(module: string) => void>(() => undefined);
+
+/** The button that opens a closed module, or closes an open one. */
+const ModuleToggle = ({
+  module,
+  open,
+  what = "module",
+}: {
+  module: string;
+  open: boolean;
+  what?: string;
+}) => {
+  const toggle = useContext(ToggleModule);
+  const label = open ? `Close ${what}` : `Open ${what}`;
+  const Icon = open ? ChevronsDownUp : ChevronsUpDown;
+  return (
+    <button
+      type="button"
+      className="module-toggle nodrag nopan"
+      title={label}
+      aria-label={label}
+      onClick={(event: MouseEvent) => {
+        // Not a click on the box: it would select it too.
+        event.stopPropagation();
+        toggle(module);
+      }}
+      onDoubleClick={(event: MouseEvent) => event.stopPropagation()}
+    >
+      <Icon size={14} />
+    </button>
+  );
+};
+
 /** A stereotyped box: «Manager» over its name, colored by kind. */
 export const BoxView = ({ data }: NodeProps<BoxNode>) => {
   if (data.kind === "resource") {
@@ -207,12 +253,13 @@ export const BoxView = ({ data }: NodeProps<BoxNode>) => {
   }
   return (
     <div
-      className={className(`box ${data.kind}`, data)}
+      className={`${className(`box ${data.kind}`, data)}${data.module ? " closed-module" : ""}`}
       style={{ width: boxWidth, height: boxHeight }}
     >
       <span className="stereotype">«{stereotype[data.kind]}»</span>
       <span className="title">{data.title}</span>
       <ChangeBadge change={data.change} corner />
+      {data.module !== undefined && <ModuleToggle module={data.module} open={false} />}
       <Handles />
     </div>
   );
@@ -232,6 +279,16 @@ export const FrameView = ({ data }: NodeProps<FrameNode>) => (
   </div>
 );
 
+/**
+ * The button that closes an open schema: a node of its own in the frame's head, above the arrows
+ * that cross the head, as a module's title is.
+ */
+export const FrameToggleView = ({ data }: NodeProps<FrameToggleNode>) => (
+  <div className="frame-toggle">
+    <ModuleToggle module={`schema:${data.schema}`} open what="schema" />
+  </div>
+);
+
 /** A module drawn around its services: its stereotype and name over them. */
 export const ModuleView = ({ data }: NodeProps<ModuleNode>) => (
   <div className={`${className("module-frame", data)} kind-${data.kind}`}>
@@ -248,6 +305,7 @@ export const ModuleTitleView = ({ data }: NodeProps<ModuleTitleNode>) => (
       <span className="stereotype">«{stereotype[data.kind]}»</span>{" "}
       <span className="title">{data.title}</span>
     </span>
+    <ModuleToggle module={data.module} open />
   </div>
 );
 
@@ -259,6 +317,7 @@ export const SchemaView = ({ data }: NodeProps<SchemaNode>) => (
       <span className="title">{data.schema}</span>
       <span className="owner">{owned(data.owners)}</span>
       <ChangeBadge change={data.change} corner />
+      <ModuleToggle module={`schema:${data.schema}`} open={false} what="schema" />
     </div>
     <ul>
       {(data.tables ?? []).map((table) => (
@@ -281,32 +340,35 @@ export const TableView = ({ data }: NodeProps<TableNode>) => (
       <span className="title">{data.table.name}</span>
       <span className="owner">{data.table.package}</span>
       <ChangeBadge change={data.change} corner />
+      <ModuleToggle module={data.table.id} open={data.open ?? false} what="table" />
     </div>
-    <ul>
-      {data.table.columns.map((column) => (
-        <li
-          key={column.name}
-          className={
-            data.columns?.get(column.name) ? `change-${data.columns.get(column.name)}` : ""
-          }
-        >
-          <span className="column-name">
-            <ChangeBadge change={data.columns?.get(column.name)} /> {column.name}
-          </span>
-          <span className="column-type">
-            {column.type}
-            {column.enumValues ? ` (${column.enumValues.join(" | ")})` : ""}
-          </span>
-          <span className="badges">
-            {column.primaryKey && <span className="badge pk">PK</span>}
-            {column.references && <span className="badge fk">FK</span>}
-            {column.unique && !column.primaryKey && <span className="badge">unique</span>}
-            {column.notNull && !column.primaryKey && <span className="badge">not null</span>}
-            {column.hasDefault && <span className="badge">default</span>}
-          </span>
-        </li>
-      ))}
-    </ul>
+    {data.open && (
+      <ul>
+        {data.table.columns.map((column) => (
+          <li
+            key={column.name}
+            className={
+              data.columns?.get(column.name) ? `change-${data.columns.get(column.name)}` : ""
+            }
+          >
+            <span className="column-name">
+              <ChangeBadge change={data.columns?.get(column.name)} /> {column.name}
+            </span>
+            <span className="column-type">
+              {column.type}
+              {column.enumValues ? ` (${column.enumValues.join(" | ")})` : ""}
+            </span>
+            <span className="badges">
+              {column.primaryKey && <span className="badge pk">PK</span>}
+              {column.references && <span className="badge fk">FK</span>}
+              {column.unique && !column.primaryKey && <span className="badge">unique</span>}
+              {column.notNull && !column.primaryKey && <span className="badge">not null</span>}
+              {column.hasDefault && <span className="badge">default</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )}
     <Handles />
   </div>
 );
@@ -405,7 +467,8 @@ export const KeyEdgeView = ({
   return (
     <>
       <BaseEdge id={id} path={path} markerEnd={markerEnd} className={`direct${state}`} />
-      {label && (
+      {/* Named only when a table or schema at one end is selected. */}
+      {label && data?.lit && (
         <EdgeLabelRenderer>
           <div
             className={`edge-label${state}`}
@@ -423,6 +486,7 @@ export const nodeTypes = {
   box: BoxView,
   table: TableView,
   frame: FrameView,
+  frameToggle: FrameToggleView,
   schema: SchemaView,
   module: ModuleView,
   moduleTitle: ModuleTitleView,

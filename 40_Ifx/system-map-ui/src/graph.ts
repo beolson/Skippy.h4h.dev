@@ -18,6 +18,8 @@ export interface GraphNode {
   readonly queue?: boolean;
   /** A service of a module with several services: drawn inside the module's frame. */
   readonly module?: { readonly id: string; readonly title: string };
+  /** A closed module, drawn as one box: its name and the services in it. */
+  readonly collapsed?: { readonly module: string; readonly members: ReadonlyArray<string> };
   /** What changed since the base commit, when comparing. */
   readonly change?: Change;
 }
@@ -41,16 +43,40 @@ export interface Graph {
 /** What the diagram leaves out. */
 export interface ViewOptions {
   /**
-   * Hidden utilities take their calls with them; a queued call between managers is then drawn
-   * straight from one manager to the other.
-   */
-  readonly showUtilities: boolean;
-  /**
-   * Manager modules to leave out, by module name (`account-manager`), with every service in them
-   * and the clients that call only them.
+   * Boxes to leave out: clients by id, schemas by `schemaNodeId` (and, in the Schema view, tables
+   * by id), and modules by module name (`account-manager`), or services in no module by id, with
+   * every service in them and the clients that call only them. A hidden service takes its calls
+   * with it; with the queue utility hidden, a queued call between managers is drawn straight from
+   * one manager to the other.
    */
   readonly hiddenModules: ReadonlySet<string>;
+  /**
+   * Modules drawn open, as a frame around their services, by module name. Any other module with
+   * several services is drawn closed, as one box that takes all its services' calls.
+   */
+  readonly expandedModules: ReadonlySet<string>;
 }
+
+/** Whether a service is drawn inside its module's box, closed, rather than in a box of its own. */
+export const collapsedInto = (
+  service: Pick<Service, "kind" | "name" | "module">,
+  options: Pick<ViewOptions, "expandedModules">,
+): string | undefined => {
+  const module = moduleOf(service);
+  return module !== undefined && inModule(service) && !options.expandedModules.has(module)
+    ? moduleNodeId(module)
+    : undefined;
+};
+
+/** A module's change, from its services': added or removed when all were, else changed if any. */
+export const moduleChange = (changes: ReadonlyArray<Change | undefined>): Change | undefined =>
+  changes.every((each) => each === "added")
+    ? "added"
+    : changes.every((each) => each === "removed")
+      ? "removed"
+      : changes.some(Boolean)
+        ? "changed"
+        : undefined;
 
 /** A numbered line of a use case's call chain, for the side panel. */
 export interface ChainLine {
@@ -69,6 +95,15 @@ export interface Highlight {
   /** Edges the chain needs that the diagram does not have yet. */
   readonly extraEdges: ReadonlyArray<GraphEdge>;
   readonly lines: ReadonlyArray<ChainLine>;
+  /** What calls the operation, one step up: clients, services and the jobs that run it. */
+  readonly callers: ReadonlyArray<Caller>;
+}
+
+/** Where a use case's operation is called from. */
+export interface Caller {
+  readonly text: string;
+  readonly file: string;
+  readonly line: number;
 }
 
 export const stereotype: Record<BoxKind, string> = {
@@ -123,30 +158,38 @@ export const moduleNodeId = (module: string) => `module:${module}`;
 export const moduleOfNode = (id: string) =>
   id.startsWith("module:") ? id.slice("module:".length) : undefined;
 
-/** A manager module and its services, for lists. */
+/** A module and its services, for lists: a service in no module is a module of one. */
 export interface ManagerModule {
+  /** The module's name (`account-manager`), or the service's id when it is in no module. */
   readonly module: string;
   readonly title: string;
+  /** Its services' kind. */
+  readonly kind: ServiceKind;
   /** Drawn as a frame around its services; false for a module of one service. */
   readonly framed: boolean;
   readonly services: ReadonlyArray<Service>;
 }
 
-/** The manager modules, by title, each with its services by title. */
+/** What hides a service: its module's name, or its own id when it is in no module. */
+export const hideKey = (service: Pick<Service, "id" | "kind" | "name" | "module">) =>
+  moduleOf(service) ?? service.id;
+
+/** The modules of the services given, by title, each with its services by title. */
 export const managerModules = (services: ReadonlyArray<Service>): Array<ManagerModule> => {
   const groups = new Map<string, Array<Service>>();
   for (const service of services) {
-    const module = moduleOf(service);
-    if (module === undefined) continue;
+    const module = hideKey(service);
     groups.set(module, [...(groups.get(module) ?? []), service]);
   }
   return [...groups.entries()]
     .map(([module, list]) => {
       const framed = list.some(inModule);
+      const first = list[0] as Service;
       return {
         module,
         framed,
-        title: framed ? moduleTitle(module) : serviceTitle(list[0] as Service),
+        kind: first.kind,
+        title: framed ? moduleTitle(module) : serviceTitle(first),
         services: list.sort((a, b) => serviceTitle(a).localeCompare(serviceTitle(b))),
       };
     })
@@ -232,11 +275,11 @@ class GraphBuilder {
     private readonly options: ViewOptions,
   ) {}
 
-  /** The utility that carries jobs, or undefined when utilities are hidden. */
+  /** The utility that carries jobs, or undefined when it is hidden. */
   queueId(): string | undefined {
-    if (!this.options.showUtilities) return undefined;
     const queue = this.map.services.find((service) => service.name === "queue-utility");
     const id = queue?.id ?? queueNodeId;
+    if (this.options.hiddenModules.has(id)) return undefined;
     if (!this.nodes.has(id)) {
       this.nodes.set(id, {
         id,
@@ -252,9 +295,24 @@ class GraphBuilder {
     const service = this.map.services.find((each) => each.id === id);
     if (service?.name === "queue-utility") return this.queueId();
     const kind = service?.kind ?? "utility";
-    if (kind === "utility" && !this.options.showUtilities) return undefined;
     const module = service && moduleOf(service);
-    if (module !== undefined && this.options.hiddenModules.has(module)) return undefined;
+    if (this.options.hiddenModules.has(service ? hideKey(service) : id)) return undefined;
+    // A closed module: one box for all its services, so their calls merge into one arrow each way.
+    const into = service && module !== undefined && collapsedInto(service, this.options);
+    if (into && module !== undefined) {
+      const box = this.nodes.get(into);
+      const members = [
+        ...(box?.collapsed?.members ?? []),
+        ...(box?.collapsed?.members.includes(id) ? [] : [id]),
+      ];
+      this.nodes.set(into, {
+        id: into,
+        kind,
+        title: moduleTitle(module),
+        collapsed: { module, members },
+      });
+      return into;
+    }
     if (!this.nodes.has(id)) {
       this.nodes.set(id, {
         id,
@@ -268,17 +326,20 @@ class GraphBuilder {
     return id;
   }
 
-  /** The box for the schema a table is in. */
-  schema(tableId: string): string {
+  /** The box for the schema a table is in, unless the schema is hidden. */
+  schema(tableId: string): string | undefined {
     const schema = schemaName(this.map.schema.tables.find((each) => each.id === tableId));
     const id = schemaNodeId(schema);
+    if (this.options.hiddenModules.has(id)) return undefined;
     if (!this.nodes.has(id)) {
       this.nodes.set(id, { id, kind: "resource", title: capitalized(schema) });
     }
     return id;
   }
 
-  client(id: string): string {
+  /** A client's box, unless it is hidden. */
+  client(id: string): string | undefined {
+    if (this.options.hiddenModules.has(id)) return undefined;
     if (!this.nodes.has(id)) {
       const client = this.map.clients.find((each) => each.id === id);
       this.nodes.set(id, { id, kind: "client", title: capitalized(client?.name ?? id) });
@@ -341,7 +402,7 @@ export const overview = (map: SystemMap, options: ViewOptions): Graph => {
       }
       for (const operation of implementation.operations) {
         for (const step of operation.steps) {
-          if (step.type === "enqueue" && !options.showUtilities) {
+          if (step.type === "enqueue" && !graph.queueId()) {
             // No queue box: the queued call goes straight to the manager that runs the job.
             for (const handled of graph.handlerSteps(step.job)) {
               graph.edge(id, graph.stepTarget(handled).id, true, step.job);
@@ -497,12 +558,55 @@ export const useCase = (
   };
 
   expand(managerId, operation, "", 0, new Set());
+
+  // One step up: whatever calls the operation, with an arrow to it named after the operation.
+  const callers = new Map<string, Caller>();
+  const called = (step: Step) =>
+    step.type === "call" && step.service === managerId && step.operation === operation;
+  const calledFrom = (text: string, step: Step) =>
+    callers.set(`${text} ${step.file}:${step.line}`, { text, file: step.file, line: step.line });
+  for (const client of map.clients) {
+    for (const step of client.calls.filter(called)) {
+      draw(graph.client(client.id), root, false, operation);
+      calledFrom(capitalized(client.name), step);
+    }
+  }
+  for (const service of map.services) {
+    for (const implementation of service.implementations) {
+      for (const each of implementation.operations) {
+        for (const step of each.steps.filter(called)) {
+          draw(graph.service(service.id), root, false, operation);
+          calledFrom(`${service.className}.${each.name}`, step);
+        }
+      }
+    }
+  }
+  for (const job of map.jobs) {
+    for (const step of (job.handler?.steps ?? []).filter(called)) {
+      const queue = graph.queueId();
+      if (queue) draw(queue, root, true, `${job.id} → ${operation}`);
+      else {
+        // No queue box: from each service that queues the job.
+        for (const service of map.services) {
+          const queues = service.implementations.some((implementation) =>
+            implementation.operations.some((each) =>
+              each.steps.some((one) => one.type === "enqueue" && one.job === job.id),
+            ),
+          );
+          if (queues) draw(graph.service(service.id), root, true, `${job.id} → ${operation}`);
+        }
+      }
+      calledFrom(`job ${job.id}`, step);
+    }
+  }
+
   const built = graph.build(false);
   return {
     nodes,
     edges: new Map(built.edges.map((edge) => [edge.id, edge.labels])),
     extraEdges: built.edges,
     lines,
+    callers: [...callers.values()],
   };
 };
 
@@ -529,11 +633,18 @@ export const withChanges = (
   const currentNodes = new Set(current.nodes.map((node) => node.id));
   const currentEdges = new Set(current.edges.map((edge) => edge.id));
   const baseEdges = new Set(base.edges.map((edge) => edge.id));
+  /** A closed module changes as its services did, in either map. */
+  const changeOf = (node: GraphNode): Change | undefined => {
+    if (!node.collapsed) return changes[node.id];
+    const before = base.nodes.find((each) => each.id === node.id)?.collapsed?.members ?? [];
+    const members = new Set([...node.collapsed.members, ...before]);
+    return moduleChange([...members].map((member) => changes[member]));
+  };
   const mark = <T extends object>(item: T, change: Change | undefined): T =>
     change ? { ...item, change } : item;
   return {
     nodes: [
-      ...current.nodes.map((node) => mark(node, changes[node.id])),
+      ...current.nodes.map((node) => mark(node, changeOf(node))),
       ...base.nodes
         .filter((node) => !currentNodes.has(node.id))
         .map((node) => mark(node, "removed")),

@@ -5,6 +5,7 @@ import {
   MarkerType,
   type Node,
   ReactFlow,
+  type ReactFlowInstance,
   useEdgesState,
   useNodesState,
 } from "@xyflow/react";
@@ -17,14 +18,28 @@ import type {
   SystemDiff,
   SystemMap,
 } from "@h4hkit/system-map/model";
-import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FolderOpen, RefreshCw, TriangleAlert, X } from "lucide-react";
+import {
+  type ChangeEvent,
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { AppSidebar, type Tab, type UseCase } from "./app-sidebar";
 import {
   type ChainLine,
   choices,
   type Graph,
   type Highlight,
+  collapsedInto,
   inModule,
+  moduleChange,
   type ManagerModule,
+  hideKey,
   managerModules,
   moduleNodeId,
   moduleOf,
@@ -44,18 +59,18 @@ import {
   type ViewOptions,
   withChanges,
 } from "./graph";
-import { databaseFlow, type DatabaseView, type Sizes, withRemovedColumns } from "./database";
+import { databaseFlow, type Sizes, withRemovedColumns } from "./database";
 import {
   ChangedFiles,
   ChangesPanel,
   changedAmong,
-  CompareSelect,
   DesignBanner,
   designPrefix,
   diffKey,
   serviceFiles,
   tableSource,
   union,
+  useCaseChange,
 } from "./changes";
 import { DiffModal } from "./diff-modal";
 import { layout, modulePadding } from "./layout";
@@ -67,18 +82,32 @@ import {
   ChangeBadge,
   edgeTypes,
   type FrameNode,
+  type FrameToggleNode,
   type ModuleNode,
   type ModuleTitleNode,
   nodeTypes,
   type SchemaNode,
+  ToggleModule,
   type TableNode,
 } from "./nodes";
-
-type Tab = "services" | "schema";
-interface UseCase {
-  readonly manager: string;
-  readonly operation: string;
-}
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 
 const arrowColors: Record<Change, string> = {
   added: "#1f9d55",
@@ -92,18 +121,11 @@ const arrow = (queued: boolean, change?: Change) => ({
   color: change ? arrowColors[change] : queued ? "#8a8a8a" : "#111",
 });
 
+/** React Flow reads a number as pixels: a share of the canvas is a percentage. */
+const fitViewOptions = { padding: "8%" as const, maxZoom: 1.1 };
+
 /** The node for a module's title, inside its frame. */
 const moduleTitleId = (frame: string) => `${frame}#title`;
-
-/** A module's change, from its services': added or removed when all were, else changed if any. */
-const moduleChange = (changes: ReadonlyArray<Change | undefined>): Change | undefined =>
-  changes.every((each) => each === "added")
-    ? "added"
-    : changes.every((each) => each === "removed")
-      ? "removed"
-      : changes.some(Boolean)
-        ? "changed"
-        : undefined;
 
 /**
  * Positions the diagram's boxes and edges. A use case only changes emphasis and labels, never
@@ -151,6 +173,7 @@ const toFlow = (
       const members = membersOf(id);
       const data = {
         title: members[0]?.module?.title ?? id,
+        module: moduleOfNode(id) ?? id,
         kind: members[0]?.kind ?? "manager",
         dimmed: id !== selected && members.every((node) => nodeDimmed(node.id)),
         selected: id === selected,
@@ -207,6 +230,7 @@ const toFlow = (
           data: {
             kind: node.kind,
             title: node.title,
+            ...(node.collapsed ? { module: node.collapsed.module } : {}),
             dimmed: nodeDimmed(node.id),
             selected: node.id === selected,
             change: node.change,
@@ -232,8 +256,13 @@ const toFlow = (
         zIndex: chainLabels ? 1 : 0,
         data: {
           queued: edge.queued,
-          // In a use case, its numbered calls replace the overview's labels.
-          labels: highlight ? (chainLabels ?? []) : edge.labels,
+          // In a use case, its numbered calls; else only the selection's calls are named, so the
+          // plain diagram is just its lines.
+          labels: highlight
+            ? (chainLabels ?? [])
+            : focused.has(edge.source) || focused.has(edge.target)
+              ? edge.labels
+              : [],
           dimmed,
           around: side?.around ?? false,
           sides: side && { source: side.sourceSides, target: side.targetSides },
@@ -253,7 +282,14 @@ const obstaclesOf = (nodes: ReadonlyArray<Node>): Array<Obstacle> | undefined =>
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const obstacles: Array<Obstacle> = [];
   for (const node of nodes) {
-    if (node.type === "frame" || node.type === "module" || node.type === "moduleTitle") continue;
+    if (
+      node.type === "frame" ||
+      node.type === "frameToggle" ||
+      node.type === "module" ||
+      node.type === "moduleTitle"
+    ) {
+      continue;
+    }
     const width = node.measured?.width;
     const height = node.measured?.height;
     if (!width || !height) return undefined;
@@ -336,14 +372,23 @@ export const App = () => {
   const [selected, setSelected] = useState<string>();
   const [current, setCurrent] = useState<UseCase>();
   const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
-  const [showUtilities, setShowUtilities] = useState(true);
-  const [databaseView, setDatabaseView] = useState<DatabaseView>("tables");
   /** Manager modules left out, by module name. */
   const [hiddenModules, setHiddenModules] = useState<ReadonlySet<string>>(new Set());
+  /** Modules drawn open, around their services; every other module is one closed box. */
+  const [expandedModules, setExpandedModules] = useState<ReadonlySet<string>>(new Set());
+  const toggleExpanded = useCallback((module: string) => {
+    setExpandedModules((now) => {
+      const next = new Set(now);
+      if (next.has(module)) next.delete(module);
+      else next.add(module);
+      return next;
+    });
+  }, []);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   /** The types opened in the source window, the last one shown; empty when it is closed. */
   const [trail, setTrail] = useState<ReadonlyArray<string>>([]);
   const openType = useCallback((type: string) => setTrail([type]), []);
+  const fileInput = useRef<HTMLInputElement>(null);
   const closeSource = useCallback(() => setTrail([]), []);
 
   // Comparing with an earlier commit.
@@ -469,8 +514,8 @@ export const App = () => {
   );
 
   const options = useMemo<ViewOptions>(
-    () => ({ showUtilities, hiddenModules }),
-    [showUtilities, hiddenModules],
+    () => ({ hiddenModules, expandedModules }),
+    [hiddenModules, expandedModules],
   );
   const graph = useMemo(() => {
     if (!shown) return undefined;
@@ -487,8 +532,13 @@ export const App = () => {
     const table = selected
       ? (all ?? shown)?.schema.tables.find((each) => each.id === selected)
       : undefined;
-    return table ? schemaNodeId(schemaName(table)) : selected;
-  }, [selected, all, shown]);
+    if (table) return schemaNodeId(schemaName(table));
+    // A service in a closed module lights up the module's box.
+    const service = selected
+      ? (all ?? shown)?.services.find((each) => each.id === selected)
+      : undefined;
+    return (service && collapsedInto(service, options)) ?? selected;
+  }, [selected, all, shown, options]);
   const highlight = useMemo(
     () =>
       shown && current
@@ -497,7 +547,7 @@ export const App = () => {
     [shown, current, chosen, options],
   );
   // Re-fit when the set of boxes changes, but not for a use case or a selection.
-  const flowKey = `${tab}|${databaseView}|${showUtilities}|${[...hiddenModules].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
+  const flowKey = `${tab}|${[...hiddenModules].sort().join(",")}|${[...expandedModules].sort().join(",")}|${diff ? diffKey(diff.base) : ""}`;
   /** The tables' measured sizes, for the diagram they were measured in. */
   const [measured, setMeasured] = useState<{ key: string; sizes: Sizes }>();
   const sizes = measured?.key === flowKey ? measured.sizes : undefined;
@@ -505,7 +555,9 @@ export const App = () => {
   const layoutKey = `${flowKey}|${sizes ? "measured" : "estimated"}`;
   const flow = useMemo(() => {
     if (!shown || !graph) return { nodes: [], edges: [] };
-    if (tab === "schema") return databaseFlow(all ?? shown, diff, databaseView, selected, sizes);
+    if (tab === "schema") {
+      return databaseFlow(all ?? shown, diff, selected, expandedModules, hiddenModules, sizes);
+    }
     return toFlow(graph, highlight, selectedBox, proposed);
   }, [
     shown,
@@ -517,18 +569,29 @@ export const App = () => {
     selected,
     selectedBox,
     proposed,
-    databaseView,
+    expandedModules,
+    hiddenModules,
     sizes,
   ]);
 
-  type AnyNode = BoxNode | TableNode | FrameNode | SchemaNode | ModuleNode | ModuleTitleNode;
+  type AnyNode =
+    | BoxNode
+    | TableNode
+    | FrameNode
+    | FrameToggleNode
+    | SchemaNode
+    | ModuleNode
+    | ModuleTitleNode;
   const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   /** The diagram the boxes were laid out for: within it, boxes stay where they were dragged. */
   const laidOut = useRef<string>(undefined);
+  /** The layout `nodes` hold: until the effect below runs, they are still the last one's. */
+  const [nodesFor, setNodesFor] = useState<string>();
   useEffect(() => {
     const keep = laidOut.current === layoutKey;
     laidOut.current = layoutKey;
+    setNodesFor(layoutKey);
     setNodes((now) => {
       const fresh = flow.nodes as Array<AnyNode>;
       if (!keep) return fresh;
@@ -550,11 +613,12 @@ export const App = () => {
     setEdges(flow.edges as Array<Edge>);
   }, [flow, layoutKey, setNodes, setEdges]);
 
-  // The whole-database view is laid out on estimated table sizes first; once every table has been
-  // measured, it is laid out again on the real ones, so no two tables overlap.
+  // The Schema view is laid out on estimated sizes first; once every table and schema box has
+  // been measured, it is laid out again on the real ones, so no two overlap.
   useEffect(() => {
-    if (sizes || tab !== "schema" || databaseView !== "tables") return;
-    const tables = nodes.filter((node) => node.type === "table");
+    // Sizes measured for the last layout would place a table just opened at its closed height.
+    if (sizes || tab !== "schema" || nodesFor !== layoutKey) return;
+    const tables = nodes.filter((node) => node.type === "table" || node.type === "schema");
     if (tables.length === 0 || tables.some((node) => !node.measured?.width)) return;
     setMeasured({
       key: flowKey,
@@ -565,7 +629,7 @@ export const App = () => {
         ]),
       ),
     });
-  }, [nodes, sizes, tab, databaseView, flowKey]);
+  }, [nodes, nodesFor, layoutKey, sizes, tab, flowKey]);
 
   // Routes, from libavoid once it has loaded, made again whenever a box moves or is measured.
   const [avoid, setAvoid] = useState<Awaited<ReturnType<typeof loadRouter>>>();
@@ -590,6 +654,36 @@ export const App = () => {
     [edges, routes],
   );
 
+  /** Opens the module a service is in, on the diagram, so its own box shows. */
+  const reveal = (id: string) => {
+    const service = (all ?? shown)?.services.find((each) => each.id === id);
+    const module = service && inModule(service) ? moduleOf(service) : undefined;
+    if (module === undefined || expandedModules.has(module)) return;
+    setExpandedModules((now) => new Set(now).add(module));
+  };
+  /**
+   * Shows a table, or a schema, in the Schema view: its schema opened around it, and a table
+   * opened to its columns.
+   */
+  const showTable = (id: string) => {
+    const table = (all ?? shown)?.schema.tables.find((each) => each.id === id);
+    const open = table ? [schemaNodeId(schemaName(table)), table.id] : [id];
+    setExpandedModules((now) => new Set([...now, ...open]));
+    setTab("schema");
+    setCurrent(undefined);
+    setSelected(id);
+  };
+  /** From the sidebar: a use case or a box, with its module opened. */
+  const pickUseCase = (manager: string, operation: string) => {
+    // A service a comparison removed has no use case to trace: show what it was.
+    if (!services.some((each) => each.id === manager)) {
+      setCurrent(undefined);
+      setSelected(manager);
+      return;
+    }
+    reveal(manager);
+    openUseCase(manager, operation);
+  };
   const openUseCase = (manager: string, operation: string) => {
     setCurrent({ manager, operation });
     setChosen(new Map());
@@ -603,259 +697,342 @@ export const App = () => {
     setHiddenModules(next);
     const inIt = (id: string | undefined) => {
       const service = shown?.services.find((each) => each.id === id);
-      return id === moduleNodeId(module) || (service !== undefined && moduleOf(service) === module);
+      return (
+        id === module ||
+        id === moduleNodeId(module) ||
+        (service !== undefined && hideKey(service) === module)
+      );
     };
     if (inIt(current?.manager)) setCurrent(undefined);
     if (inIt(selected)) setSelected(undefined);
   };
 
-  const managers = shown?.services.filter((service) => service.kind === "manager") ?? [];
-  const modules = managerModules(managers);
-  const currentManager = current ? managers.find((each) => each.id === current.manager) : undefined;
+  const services = shown?.services ?? [];
+  /** Every module, or service in none, for the sidebar: with what a comparison removed. */
+  const modules = managerModules((all ?? shown)?.services ?? []);
+  /** The service whose operation is the use case: a manager's, or any other service's. */
+  const currentManager = current ? services.find((each) => each.id === current.manager) : undefined;
+
+  const inspecting = Boolean(
+    (map && showDiagnostics) ||
+    (all && diff) ||
+    (shown && tab === "services" && highlight && current && currentManager) ||
+    (map && selected),
+  );
+  // The canvas changes size as the sidebar settles on load, and when it or the inspector opens or
+  // closes: fit the diagram to its new size.
+  const flowInstance = useRef<ReactFlowInstance<AnyNode, Edge>>(undefined);
+  const canvas = useRef<HTMLElement>(null);
+  // Each new layout (a module opened or closed, utilities shown) mounts React Flow afresh: fit it
+  // once that instance is up and its boxes are measured, which its own fit can come before.
+  const [readyFor, setReadyFor] = useState<string>();
+  const fitted = useRef<string>(undefined);
+  useEffect(() => {
+    if (readyFor !== layoutKey || fitted.current === layoutKey || nodes.length === 0) return;
+    if (nodes.some((node) => !node.measured?.width)) return;
+    fitted.current = layoutKey;
+    requestAnimationFrame(
+      () => void flowInstance.current?.fitView({ ...fitViewOptions, duration: 200 }),
+    );
+  }, [nodes, layoutKey, readyFor]);
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(
+        () => void flowInstance.current?.fitView({ ...fitViewOptions, duration: 200 }),
+      );
+    });
+    observer.observe(element);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
+
+  /** The breadcrumb's steps, each but the last one a link. */
+  const crumbs = ((): Array<{ label: string; onClick?: () => void }> => {
+    const root = {
+      label: tab === "services" ? "Services" : "Schema",
+      onClick: () => {
+        setCurrent(undefined);
+        setSelected(undefined);
+      },
+    };
+    const known = all ?? shown;
+    if (!known) return [root];
+    if (tab === "services" && current && currentManager) {
+      const module = moduleOf(currentManager);
+      return [
+        root,
+        ...(module !== undefined && inModule(currentManager)
+          ? [{ label: moduleTitle(module), onClick: () => setSelected(moduleNodeId(module)) }]
+          : []),
+        { label: serviceTitle(currentManager), onClick: () => setSelected(currentManager.id) },
+        { label: current.operation },
+      ];
+    }
+    if (!selected) return [root];
+    const module = moduleOfNode(selected);
+    if (module !== undefined) return [root, { label: moduleTitle(module) }];
+    const schema = schemaOfNode(selected);
+    if (schema !== undefined) return [root, { label: schema }];
+    const table = known.schema.tables.find((each) => each.id === selected);
+    if (table) {
+      return [
+        root,
+        {
+          label: schemaName(table),
+          onClick: () => setSelected(schemaNodeId(schemaName(table))),
+        },
+        { label: table.name },
+      ];
+    }
+    const service = known.services.find((each) => each.id === selected);
+    if (service) {
+      const at = moduleOf(service);
+      return [
+        root,
+        ...(at !== undefined && inModule(service)
+          ? [{ label: moduleTitle(at), onClick: () => setSelected(moduleNodeId(at)) }]
+          : []),
+        { label: serviceTitle(service) },
+      ];
+    }
+    const client = known.clients.find((each) => each.id === selected);
+    return [root, { label: client?.name ?? "Job queue" }];
+  })();
 
   return (
-    <div className="app">
-      <header>
-        <h1>System map</h1>
-        <nav>
-          <button
-            type="button"
-            className={tab === "services" ? "active" : ""}
-            onClick={() => setTab("services")}
+    <SidebarProvider className="h-svh overflow-hidden">
+      <AppSidebar
+        map={all ?? shown}
+        tab={tab}
+        onTab={(next) => {
+          setTab(next);
+          setSelected(undefined);
+        }}
+        modules={modules}
+        hiddenModules={hiddenModules}
+        onToggleModule={toggleModule}
+        current={current}
+        onUseCase={pickUseCase}
+        selected={selected}
+        onSelect={(id) => {
+          reveal(id);
+          setSelected(id);
+          setCurrent(undefined);
+        }}
+        diff={diff}
+        onShowTable={showTable}
+        comparison={
+          map && !fromFile && (commitList || designs.length > 0)
+            ? {
+                list: commitList,
+                designs,
+                base,
+                busy: comparing,
+                onChange: (value) => {
+                  setBase(value);
+                  setSelected(undefined);
+                },
+              }
+            : undefined
+        }
+      />
+      <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 h-4 self-center" />
+          <Breadcrumb className="min-w-0 flex-1">
+            <BreadcrumbList className="flex-nowrap">
+              {crumbs.map((crumb, index) => {
+                const last = index === crumbs.length - 1;
+                return (
+                  <Fragment key={`${index}${crumb.label}`}>
+                    {index > 0 && <BreadcrumbSeparator />}
+                    <BreadcrumbItem className="min-w-0">
+                      {last || !crumb.onClick ? (
+                        <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
+                      ) : (
+                        <BreadcrumbLink
+                          render={<button type="button" />}
+                          className="truncate"
+                          onClick={crumb.onClick}
+                        >
+                          {crumb.label}
+                        </BreadcrumbLink>
+                      )}
+                    </BreadcrumbItem>
+                  </Fragment>
+                );
+              })}
+            </BreadcrumbList>
+          </Breadcrumb>
+          {tab === "services" && current && (
+            <Button variant="ghost" size="sm" onClick={() => setCurrent(undefined)}>
+              <X />
+              Clear use case
+            </Button>
+          )}
+          {map && (
+            <Button
+              variant={showDiagnostics ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setShowDiagnostics(!showDiagnostics)}
+              title="What the analysis could not resolve"
+            >
+              <TriangleAlert />
+              {map.diagnostics.length}
+              <span className="hidden lg:inline">
+                {map.diagnostics.length === 1 ? "diagnostic" : "diagnostics"}
+              </span>
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void load(true)}
+            disabled={loading}
+            title="Analyze the code again"
           >
-            Services
-          </button>
-          <button
-            type="button"
-            className={tab === "schema" ? "active" : ""}
-            onClick={() => setTab("schema")}
+            <RefreshCw className={loading ? "animate-spin" : ""} />
+            {loading ? "Analyzing…" : "Refresh"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fileInput.current?.click()}
+            title="Open a JSON file written by system-map json"
           >
-            Schema
-          </button>
-        </nav>
-        <div className="spacer" />
-        {map && !fromFile && (commitList || designs.length > 0) && (
-          <CompareSelect
-            list={commitList}
-            designs={designs}
-            base={base}
-            busy={comparing}
-            onChange={(sha) => {
-              setBase(sha);
-              setSelected(undefined);
-            }}
-          />
-        )}
-        {map && (
-          <button
-            type="button"
-            className="link"
-            onClick={() => setShowDiagnostics(!showDiagnostics)}
-          >
-            {map.diagnostics.length} diagnostics
-          </button>
-        )}
-        {map && (
-          <span className="muted">Analyzed {new Date(map.generatedAt).toLocaleTimeString()}</span>
-        )}
-        <button type="button" onClick={() => void load(true)} disabled={loading}>
-          {loading ? "Analyzing…" : "Refresh"}
-        </button>
-        <label className="button">
-          Open JSON…
+            <FolderOpen />
+            Open JSON
+          </Button>
           <input
+            ref={fileInput}
             type="file"
             accept="application/json,.json"
             onChange={(event) => void openFile(event)}
             hidden
           />
-        </label>
-      </header>
+        </header>
 
-      {tab === "services" && current && currentManager && (
-        <div className="breadcrumb">
-          <span className="muted">Use case</span>
-          {managerPath(currentManager).map((part) => (
-            <span key={part}>
-              {part} <span>›</span>
-            </span>
-          ))}
-          <strong>{current.operation}</strong>
-          <button type="button" className="link" onClick={() => setCurrent(undefined)}>
-            Clear
-          </button>
-        </div>
-      )}
+        {diff?.base.kind === "design" && (
+          <DesignBanner
+            diff={diff}
+            onClose={() => {
+              setBase(undefined);
+              setSelected(undefined);
+            }}
+          />
+        )}
 
-      {diff?.base.kind === "design" && (
-        <DesignBanner
-          diff={diff}
-          onClose={() => {
-            setBase(undefined);
-            setSelected(undefined);
-          }}
-        />
-      )}
-
-      <main>
-        <section className="canvas">
-          {error && <div className="notice">{error}</div>}
-          {compareError && <div className="notice">{compareError}</div>}
-          {map && (
-            <ReactFlow
-              key={layoutKey}
-              nodes={nodes}
-              edges={routedEdges}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              nodeTypes={nodeTypes}
-              edgeTypes={edgeTypes}
-              onNodeClick={(_, node) => {
-                // A module's title stands for its frame.
-                const id = node.type === "moduleTitle" ? (node.parentId ?? node.id) : node.id;
-                setSelected(id === selected ? undefined : id);
-              }}
-              onPaneClick={() => setSelected(undefined)}
-              nodesConnectable={false}
-              fitView
-              fitViewOptions={{ padding: 0.15, maxZoom: 1.1 }}
-              minZoom={0.2}
-              proOptions={{ hideAttribution: true }}
-            >
-              <Background gap={24} color="#e3e3e3" />
-              <Controls showInteractive={false} />
-            </ReactFlow>
-          )}
-        </section>
-        <aside>
-          {map && showDiagnostics && <Diagnostics map={map} />}
-          {all && diff && (
-            <ChangesPanel
-              map={all}
-              diff={diff}
-              onSelect={(id) => {
-                setSelected(id);
-                setCurrent(undefined);
-              }}
-              onOpenType={openType}
-              onOpenFile={setDiffFile}
-            />
-          )}
-          {map && tab === "services" && (
-            <div className="panel">
-              <h2>View</h2>
-              <label className="toggle">
-                <input
-                  type="checkbox"
-                  checked={showUtilities}
-                  onChange={(event) => setShowUtilities(event.target.checked)}
-                />
-                Show utilities
-              </label>
-              <h3>Managers</h3>
-              {modules.map((each) => (
-                <label
-                  key={each.module}
-                  className="toggle"
-                  title={each.framed ? `${each.services.map(serviceTitle).join(", ")}` : undefined}
+        <div className="flex min-h-0 flex-1">
+          <section className="canvas" ref={canvas}>
+            {error && <div className="notice">{error}</div>}
+            {compareError && <div className="notice">{compareError}</div>}
+            {map && (
+              <ToggleModule.Provider value={toggleExpanded}>
+                <ReactFlow
+                  key={layoutKey}
+                  nodes={nodes}
+                  edges={routedEdges}
+                  onNodesChange={onNodesChange}
+                  onEdgesChange={onEdgesChange}
+                  nodeTypes={nodeTypes}
+                  edgeTypes={edgeTypes}
+                  onNodeClick={(_, node) => {
+                    // A module's title stands for its frame.
+                    const id = node.type === "moduleTitle" ? (node.parentId ?? node.id) : node.id;
+                    setSelected(id === selected ? undefined : id);
+                  }}
+                  onNodeDoubleClick={(_, node) => {
+                    // Double-click opens a closed module, or closes an open one by its frame; a
+                    // schema's box or frame opens and closes it, and a table its columns.
+                    const module =
+                      node.type === "box"
+                        ? (node.data as BoxNode["data"]).module
+                        : node.type === "module" || node.type === "moduleTitle"
+                          ? (node.data as ModuleNode["data"]).module
+                          : node.type === "schema" || node.type === "frame" || node.type === "table"
+                            ? node.id
+                            : undefined;
+                    if (module !== undefined) toggleExpanded(module);
+                  }}
+                  onPaneClick={() => setSelected(undefined)}
+                  nodesConnectable={false}
+                  onInit={(instance) => {
+                    flowInstance.current = instance;
+                    setReadyFor(layoutKey);
+                  }}
+                  fitView
+                  fitViewOptions={fitViewOptions}
+                  minZoom={0.2}
+                  proOptions={{ hideAttribution: true }}
                 >
-                  <input
-                    type="checkbox"
-                    checked={!hiddenModules.has(each.module)}
-                    onChange={() => toggleModule(each.module)}
-                  />
-                  {each.title}
-                  {each.framed && <span className="muted"> ({each.services.length} services)</span>}
-                </label>
-              ))}
-            </div>
-          )}
-          {shown && tab === "services" && highlight && current && currentManager && (
-            <UseCasePanel
-              map={shown}
-              manager={currentManager}
-              operation={current.operation}
-              highlight={highlight}
-              chosen={chosen}
-              onChoose={(service, implementation) => {
-                const next = new Map(chosen);
-                if (implementation) next.set(service, implementation);
-                else next.delete(service);
-                setChosen(next);
-              }}
-              onClear={() => setCurrent(undefined)}
-              onOpenType={openType}
-              changedFiles={diff && !proposed ? changedFileSet : undefined}
-            />
-          )}
-          {map && selected && (
-            <Details
-              map={all ?? map}
-              id={selected}
-              diff={diff}
-              onUseCase={openUseCase}
-              onSelect={setSelected}
-              onOpenType={openType}
-              onOpenFile={setDiffFile}
-              onShowTable={(table) => {
-                setTab("schema");
-                setDatabaseView("tables");
-                setSelected(table);
-              }}
-            />
-          )}
-          {map && !selected && !current && tab === "services" && (
-            <div className="panel">
-              <h2>Use cases</h2>
-              <p className="muted">
-                Pick a manager's operation to highlight its call chain on the diagram, or click a
-                box for its details.
-              </p>
-              {modules
-                .filter((each) => !hiddenModules.has(each.module))
-                .map((each) => (
-                  <ModuleUseCases
-                    key={each.module}
-                    module={each}
-                    current={current}
+                  <Background gap={24} color="#e3e3e3" />
+                  <Controls showInteractive={false} />
+                </ReactFlow>
+              </ToggleModule.Provider>
+            )}
+          </section>
+          {inspecting && (
+            <aside className="inspector">
+              {map && showDiagnostics && (
+                <Closable label="Close diagnostics" onClose={() => setShowDiagnostics(false)}>
+                  <Diagnostics map={map} />
+                </Closable>
+              )}
+              {all && diff && (
+                <ChangesPanel
+                  map={all}
+                  diff={diff}
+                  onSelect={(id) => {
+                    setSelected(id);
+                    setCurrent(undefined);
+                  }}
+                  onOpenType={openType}
+                  onOpenFile={setDiffFile}
+                />
+              )}
+              {shown && tab === "services" && highlight && current && currentManager && (
+                <UseCasePanel
+                  map={shown}
+                  manager={currentManager}
+                  operation={current.operation}
+                  highlight={highlight}
+                  chosen={chosen}
+                  onChoose={(service, implementation) => {
+                    const next = new Map(chosen);
+                    if (implementation) next.set(service, implementation);
+                    else next.delete(service);
+                    setChosen(next);
+                  }}
+                  onClear={() => setCurrent(undefined)}
+                  onOpenType={openType}
+                  changedFiles={diff && !proposed ? changedFileSet : undefined}
+                />
+              )}
+              {map && selected && (
+                <Closable label="Close details" onClose={() => setSelected(undefined)}>
+                  <Details
+                    map={all ?? map}
+                    id={selected}
                     diff={diff}
                     onUseCase={openUseCase}
-                    onSelectService={setSelected}
+                    onSelect={setSelected}
+                    onOpenType={openType}
+                    onOpenFile={setDiffFile}
+                    onShowTable={showTable}
                   />
-                ))}
-            </div>
+                </Closable>
+              )}
+            </aside>
           )}
-          {map && tab === "schema" && !selected && (
-            <div className="panel">
-              <h2>View</h2>
-              <label className="toggle">
-                <input
-                  type="radio"
-                  name="database-view"
-                  checked={databaseView === "tables"}
-                  onChange={() => setDatabaseView("tables")}
-                />
-                Whole database
-              </label>
-              <label className="toggle">
-                <input
-                  type="radio"
-                  name="database-view"
-                  checked={databaseView === "schemas"}
-                  onChange={() => setDatabaseView("schemas")}
-                />
-                Schemas only
-              </label>
-              <p className="muted">
-                {(shown ?? map).schema.tables.length} tables in{" "}
-                {new Set((shown ?? map).schema.tables.map((table) => schemaName(table))).size}{" "}
-                schemas, from Drizzle table definitions. Each ResourceAccess keeps its tables in a
-                schema of its own. Click a schema or a table for its details.
-              </p>
-            </div>
-          )}
-        </aside>
-      </main>
+        </div>
+      </SidebarInset>
       {all && trail.length > 0 && (
         <SourceModal
           map={all}
@@ -872,7 +1049,7 @@ export const App = () => {
       {diff?.base.kind === "commit" && diffFile && (
         <DiffModal base={diff.base.commit} file={diffFile} onClose={closeDiff} />
       )}
-    </div>
+    </SidebarProvider>
   );
 };
 
@@ -885,20 +1062,6 @@ const operationsWithRemoved = (service: Service, diff: SystemDiff | undefined) =
     ) ?? [];
   return [...service.operations, ...gone];
 };
-
-/** Whether a use case changed: its signature, or the code of any implementation of it. */
-const useCaseChange = (
-  service: Service,
-  operation: string,
-  diff: SystemDiff | undefined,
-): Change | undefined =>
-  diff &&
-  (diff.changes[`${service.id}#${operation}`] ??
-    (service.implementations.some(
-      (implementation) => diff.changes[`${service.id}@${implementation.name}#${operation}`],
-    )
-      ? "changed"
-      : undefined));
 
 /** Where a manager service sits: its module and itself, or just itself in a module of one. */
 const managerPath = (service: Service): Array<string> => {
@@ -964,25 +1127,50 @@ const OperationButtons = ({
     {service.operations.map((operation) => {
       const change = useCaseChange(service, operation.name, diff);
       return (
-        <button
+        <Button
           key={operation.name}
-          type="button"
-          className={
-            current?.manager === service.id && current.operation === operation.name ? "active" : ""
+          variant={
+            current?.manager === service.id && current.operation === operation.name
+              ? "default"
+              : "outline"
           }
+          size="xs"
           onClick={() => onUseCase(service.id, operation.name)}
           title={change ? `${operation.signature}\n(${change})` : operation.signature}
         >
           {operation.name}
-          {change && (
-            <>
-              {" "}
-              <ChangeBadge change={change} />
-            </>
-          )}
-        </button>
+          {change && <ChangeBadge change={change} />}
+        </Button>
       );
     })}
+  </div>
+);
+
+/** The value of the "every implementation" choice, since a select's value can't be undefined. */
+const every = "every";
+
+/** A panel of the inspector, with a button that closes it. */
+const Closable = ({
+  label,
+  onClose,
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+}) => (
+  <div className="relative">
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      className="absolute top-3 right-3 z-10"
+      onClick={onClose}
+      aria-label={label}
+      title={label}
+    >
+      <X />
+    </Button>
+    {children}
   </div>
 );
 
@@ -1033,9 +1221,9 @@ const UseCasePanel = ({
         <h2>
           {managerPath(manager).join(" › ")}: {operation}
         </h2>
-        <button type="button" onClick={onClear}>
+        <Button variant="outline" size="sm" onClick={onClear}>
           Clear
-        </button>
+        </Button>
       </div>
       {contract && (
         <code className="signature">
@@ -1045,19 +1233,39 @@ const UseCasePanel = ({
       {choices(map, highlight.nodes).map((choice) => (
         <label key={choice.id} className="choice">
           {choice.className}
-          <select
-            value={chosen.get(choice.id) ?? ""}
-            onChange={(event) => onChoose(choice.id, event.target.value || undefined)}
+          <Select
+            value={chosen.get(choice.id) ?? every}
+            onValueChange={(value: unknown) =>
+              onChoose(choice.id, value === every || typeof value !== "string" ? undefined : value)
+            }
           >
-            <option value="">every implementation</option>
-            {choice.implementations.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger size="sm" className="min-w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={every}>Every implementation</SelectItem>
+              {choice.implementations.map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
       ))}
+      <h3>Called by</h3>
+      {highlight.callers.length === 0 ? (
+        <p className="muted">Nothing in the map calls this operation.</p>
+      ) : (
+        <ul className="plain">
+          {highlight.callers.map((caller) => (
+            <li key={`${caller.text} ${where(caller)}`}>
+              {caller.text}
+              <div className="where">{where(caller)}</div>
+            </li>
+          ))}
+        </ul>
+      )}
       <h3>Call chain</h3>
       {lines.length === 0 && <p className="muted">This operation calls no other service.</p>}
       <ol className="chain">
@@ -1252,9 +1460,9 @@ const Details = ({
           <div className="where">{where(service)}</div>
         ) : null}
         {note(service.id)}
-        {service.kind === "manager" && (
+        {service.operations.length > 0 && (
           <>
-            <h3>Use cases</h3>
+            <h3>{service.kind === "manager" ? "Use cases" : "Operations"}</h3>
             <OperationButtons service={service} diff={diff} onUseCase={onUseCase} />
           </>
         )}

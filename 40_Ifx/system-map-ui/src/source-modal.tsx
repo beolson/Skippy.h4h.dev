@@ -2,6 +2,8 @@ import type { Change, Commit, DiffBase, SystemMap, TypeReference } from "@h4hkit
 import { Fragment, useEffect, useState } from "react";
 import { parseDiff } from "./diff-modal";
 import { Modal } from "./modal";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
 import { ChangeBadge } from "./nodes";
 
 /**
@@ -148,9 +150,10 @@ export const SourceModal = ({
       onClose={onClose}
       actions={
         previous && (
-          <button type="button" onClick={onBack} title={`Back to ${previous.name}`}>
-            ← {previous.name}
-          </button>
+          <Button variant="outline" size="sm" onClick={onBack} title={`Back to ${previous.name}`}>
+            <ArrowLeft />
+            {previous.name}
+          </Button>
         )
       }
     >

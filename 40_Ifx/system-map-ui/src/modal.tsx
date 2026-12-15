@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 /** A window over the page. It closes on ×, Esc or a click outside it. */
 export const Modal = ({
@@ -17,35 +18,24 @@ export const Modal = ({
   actions?: ReactNode;
   onClose: () => void;
   children: ReactNode;
-}) => {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="modal-backdrop" onClick={onClose} role="presentation">
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="modal-head">
-          {actions}
-          <div className="modal-title">
-            <h2>{title}</h2>
-            {subtitle && <span className="muted">{subtitle}</span>}
-          </div>
-          <button type="button" className="close" onClick={onClose} aria-label="Close">
-            ×
-          </button>
+}) => (
+  <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogContent
+      aria-label={label}
+      className="flex max-h-[86vh] w-[min(900px,92vw)] flex-col gap-3 overflow-auto p-5 sm:max-w-none"
+    >
+      <div className="flex items-center gap-3 pr-8">
+        {actions}
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <DialogTitle className="text-base whitespace-nowrap">{title}</DialogTitle>
+          {subtitle && (
+            <DialogDescription className="text-sm [overflow-wrap:anywhere]">
+              {subtitle}
+            </DialogDescription>
+          )}
         </div>
-        {children}
       </div>
-    </div>
-  );
-};
+      {children}
+    </DialogContent>
+  </Dialog>
+);
