@@ -125,10 +125,23 @@ class CalendarSchedule
     );
   }
 
+  requestSync(accountId: number) {
+    return Effect.gen({ self: this }, function* () {
+      const now = toDate(yield* DateTime.now);
+      yield* this.db
+        .update(syncSchedules)
+        .set({ nextSyncAt: now, updatedAt: now })
+        .where(eq(syncSchedules.accountId, accountId));
+    }).pipe(
+      failing("The sync could not be requested."),
+      Effect.withSpan("CalendarAccessSchedule.requestSync"),
+    );
+  }
+
   claimDue(now: DateTime.Utc, limit: number) {
     return Effect.gen({ self: this }, function* () {
       const at = toDate(now);
-      // Moves each claimed schedule forward in the same statement, so overlapping sweeps (or
+      // Moves each claimed schedule forward in the same statement, so overlapping claims (or
       // several workers) never claim the same sync twice.
       const rows = yield* this.db.execute<{ account_id: string | number; due_at: Date | string }>(
         sql`with due as (
@@ -195,6 +208,9 @@ class CalendarSchedule
     return this.db
       .transaction((tx) =>
         Effect.gen(function* () {
+          // The lock ingest and digest take: never while either runs, and a sync that waits for
+          // this one finds no schedule, so it lands nothing.
+          yield* tx.execute(sql`select pg_advisory_xact_lock(${accountId}::bigint)`);
           const versions = tx
             .select({ id: calendarEvents.id })
             .from(calendarEvents)

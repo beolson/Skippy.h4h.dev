@@ -126,6 +126,15 @@ export abstract class CalendarAccessProviderBase
           // Syncs of one account never overlap: a second waits here for the first.
           yield* tx.execute(sql`select pg_advisory_xact_lock(${request.accountId}::bigint)`);
 
+          // Removed while this sync waited, or before: its data must not come back.
+          const [schedule] = yield* tx
+            .select()
+            .from(syncSchedules)
+            .where(eq(syncSchedules.accountId, request.accountId));
+          if (!schedule) {
+            return yield* new CalendarAccessError({ message: "The account has no sync schedule." });
+          }
+
           const [already] = yield* tx
             .select()
             .from(landingBatches)
@@ -142,13 +151,9 @@ export abstract class CalendarAccessProviderBase
             });
           }
 
-          const [schedule] = yield* tx
-            .select()
-            .from(syncSchedules)
-            .where(eq(syncSchedules.accountId, request.accountId));
           const day = DateTime.startOf(now, "day");
-          const from = DateTime.subtract(day, { days: schedule?.lookBackDays ?? 30 });
-          const to = DateTime.add(day, { days: schedule?.lookAheadDays ?? 183 });
+          const from = DateTime.subtract(day, { days: schedule.lookBackDays });
+          const to = DateTime.add(day, { days: schedule.lookAheadDays });
 
           const [last] = yield* tx
             .select()

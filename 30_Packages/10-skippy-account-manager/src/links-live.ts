@@ -7,7 +7,8 @@ import {
   type Provider,
   UserAccount,
 } from "@h4hkit/skippy-account-manager-contract";
-import { RemoveAccountJob, SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
+import { CalendarAccessSchedule } from "@h4hkit/skippy-calendar-access-contract";
+import { SyncCalendarsJob } from "@h4hkit/skippy-calendar-manager-contract";
 import { Manager } from "@h4hkit/service-ifx";
 import {
   AuthorizeRequest,
@@ -25,8 +26,8 @@ export const AccountManagerLinksLive = Manager.layer(
     const userAccounts = yield* UserAccessAccounts;
     const credentials = yield* UserAccessCredentials;
     const userMembers = yield* UserAccessMembers;
-    const syncs = yield* SyncAccountJob.Client;
-    const removals = yield* RemoveAccountJob.Client;
+    const schedule = yield* CalendarAccessSchedule;
+    const syncs = yield* SyncCalendarsJob.Client;
     const required = yield* RequiredFeatures;
     const account = toAccount(required);
 
@@ -80,14 +81,12 @@ export const AccountManagerLinksLive = Manager.layer(
         Effect.catchTag("CredentialsRejected", (error) => Effect.fail(linkRejected(error))),
         Effect.catchTag("UserAccessError", (error) => Effect.die(error)),
       );
-      // A new or reconnected account catches up at once; with no calendars chosen yet, the sync
-      // does nothing.
+      // A new or reconnected account catches up at once; with no calendars chosen yet, it
+      // has no schedule, so nothing is due.
+      yield* schedule.requestSync(record.id).pipe(Effect.orDie);
       const requestedAt = yield* DateTime.now;
       yield* syncs
-        .enqueue(
-          { accountId: record.id, requestedAt },
-          { id: `${record.id}/${DateTime.formatIso(requestedAt)}` },
-        )
+        .enqueue({}, { id: `${record.id}/${DateTime.formatIso(requestedAt)}` })
         .pipe(Effect.orDie);
       return account(record);
     });
@@ -117,9 +116,11 @@ export const AccountManagerLinksLive = Manager.layer(
       accountId: number,
     ) {
       yield* owned(memberId, accountId);
-      // At once: the credential is wiped and syncing stops. The data goes in the job.
+      // The credential first, so syncing stops; the account last, since its calendar data refers to
+      // it. Each step is safe to repeat: if one fails, unlinking again finishes the rest.
       yield* credentials.disconnect(accountId).pipe(Effect.orDie);
-      yield* removals.enqueue({ accountId }, { id: String(accountId) }).pipe(Effect.orDie);
+      yield* schedule.removeAccount(accountId).pipe(Effect.orDie);
+      yield* userAccounts.remove(accountId).pipe(Effect.orDie);
     });
 
     return { get, begin, complete, update, unlink };

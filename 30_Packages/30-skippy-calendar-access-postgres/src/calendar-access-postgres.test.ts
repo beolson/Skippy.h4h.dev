@@ -14,7 +14,7 @@ import { DatabaseUtility } from "@h4hkit/skippy-database-utility-contract";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/effect-postgres/migrator";
-import { DateTime, Effect, Layer, Option, Redacted } from "effect";
+import { DateTime, Deferred, Effect, Fiber, Layer, Option, Redacted } from "effect";
 import { expect, test } from "vite-plus/test";
 import {
   CalendarAccessEventsPostgres,
@@ -148,6 +148,12 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         expect(claimed.map((due) => due.accountId)).toContain(account.id);
         const again = yield* schedule.claimDue(DateTime.add(now, { seconds: 1 }), 100);
         expect(again.map((due) => due.accountId)).not.toContain(account.id);
+
+        // Asked for, it is due again; an account with no schedule isn't.
+        yield* schedule.requestSync(account.id);
+        yield* schedule.requestSync(999_999_999);
+        const asked = yield* schedule.claimDue(DateTime.add(now, { seconds: 1 }), 100);
+        expect(asked.map((due) => due.accountId)).toContain(account.id);
 
         // A failed sync shows until the next one finishes; the last finished sync's counts stay.
         const lastSync = () =>
@@ -313,7 +319,36 @@ test.skipIf(process.env["DB_URI"] === undefined)(
         expect((yield* events.list(new QueryRecord(mine))).map((e) => e.title)).toEqual([
           "Pizza night",
         ]);
+        // Removing waits while a sync holds the account's lock.
+        const held = yield* Deferred.make<void>();
+        const release = yield* Deferred.make<void>();
+        const running = yield* Effect.forkChild(
+          db.transaction((tx) =>
+            Effect.gen(function* () {
+              yield* tx.execute(sql`select pg_advisory_xact_lock(${account.id}::bigint)`);
+              yield* Deferred.succeed(held, undefined);
+              yield* Deferred.await(release);
+            }),
+          ),
+        );
+        yield* Deferred.await(held);
+        const removing = yield* Effect.forkChild(schedule.removeAccount(account.id));
+        yield* Effect.sleep("200 millis");
+        expect((yield* schedule.calendars([account.id]))[0]?.schedule).toBeDefined();
+        yield* Deferred.succeed(release, undefined);
+        yield* Fiber.join(running);
+        yield* Fiber.join(removing);
+        // Safe to repeat, and a sync that was waiting lands nothing.
         yield* schedule.removeAccount(account.id);
+        const late = yield* Effect.flip(
+          access.ingest({
+            syncId: `${account.id}/late`,
+            accountId: account.id,
+            memberId: ann.id,
+            ...login,
+          }),
+        );
+        expect(late.message).toBe("The account has no sync schedule.");
         expect(yield* schedule.calendars([account.id])).toMatchObject([
           { accountId: account.id, calendars: [] },
         ]);

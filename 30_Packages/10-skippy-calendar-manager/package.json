@@ -11,10 +11,8 @@
   },
   "dependencies": {
     "@h4hkit/service-ifx": "workspace:*",
-    "@h4hkit/skippy-account-manager-contract": "workspace:*",
     "@h4hkit/skippy-calendar-access-contract": "workspace:*",
     "@h4hkit/skippy-calendar-manager-contract": "workspace:*",
-    "@h4hkit/skippy-integration-manager-contract": "workspace:*",
     "@h4hkit/skippy-user-access-contract": "workspace:*",
     "effect": "catalog:"
   },

@@ -45,6 +45,39 @@ test("a member adds, changes, deletes and restores an event", async ({ page }) =
   await expect(deleted.getByRole("heading", { name: "Event", exact: true })).toBeVisible();
 });
 
+/** In dev, React runs the editor's loading effect twice. The slower answer must not undo typing. */
+test("a late load doesn't overwrite what was typed", async ({ page }) => {
+  const title = `Late ${Date.now().toString(36)}`;
+  await signInAsManager(page);
+  const editor = page.getByRole("complementary", { name: "New event" });
+  await clickUntil(() => page.getByRole("button", { name: "New event" }).click(), editor);
+  await editor.getByLabel("Title").fill(title);
+  await editor.getByRole("button", { name: "Add event" }).click();
+  const chip = page.getByRole("button", { name: new RegExp(title) });
+  await expect(chip).toBeVisible();
+  await expect(editor).toHaveCount(0);
+
+  // Every load after the first answers two seconds late.
+  let loads = 0;
+  let answered = 0;
+  await page.route("**/_serverFn/**", async (route) => {
+    const late = ++loads > 1;
+    const response = await route.fetch();
+    if (late) await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.fulfill({ response });
+    answered++;
+  });
+  await chip.click();
+  const event = page.getByRole("complementary", { name: "Event", exact: true });
+  await expect(event.getByLabel("Title")).toHaveValue(title);
+  await event.getByLabel("Where").fill("The pool");
+  await expect.poll(() => loads).toBe(2);
+  await expect.poll(() => answered).toBe(2);
+  // Time for the page to act on the last answer.
+  await page.waitForTimeout(500);
+  await expect(event.getByLabel("Where")).toHaveValue("The pool");
+});
+
 test("the accounts page offers to link Google and iCloud", async ({ page }) => {
   await signInAsManager(page);
   await clickUntil(

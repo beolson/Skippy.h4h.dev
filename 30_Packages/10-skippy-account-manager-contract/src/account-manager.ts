@@ -172,7 +172,10 @@ export class AccountManagerMembers extends Manager.Contract<
     ): Effect.Effect<Member, MemberRejected>;
     /** Invites the member to sign in with the email; also sends the invitation again. */
     invite(actorId: number, memberId: number, email: string): Effect.Effect<Member, MemberRejected>;
-    /** Removes the member; their linked calendars stop syncing. */
+    /**
+     * Removes the member; their linked calendars stop syncing. Removing their events too deletes
+     * them first and the member last, so if it fails part way, removing them again finishes it.
+     */
     remove(
       actorId: number,
       memberId: number,
@@ -183,8 +186,8 @@ export class AccountManagerMembers extends Manager.Contract<
 
 /**
  * The connections a member makes to Google (OAuth) and Apple (Apple ID with an app-specific
- * password), called only from the web app. It never touches calendars: choosing and syncing them
- * are CalendarManager's and IntegrationManager's.
+ * password), called only from the web app. Choosing and syncing their calendars is
+ * CalendarManager's; unlinking an account removes what it brought in.
  */
 export class AccountManagerLinks extends Manager.Contract<
   AccountManagerLinks,
@@ -200,7 +203,10 @@ export class AccountManagerLinks extends Manager.Contract<
       memberId: number,
       accountId: number,
     ): Effect.Effect<LinkUpdate, AccountNotFound | LinkRejected>;
-    /** Disconnects the account at once; its calendars and events are removed in the background. */
+    /**
+     * Disconnects the account, then removes its calendars, its events and the account itself. If
+     * that fails part way, it no longer syncs, and unlinking again finishes it.
+     */
     unlink(memberId: number, accountId: number): Effect.Effect<void, AccountNotFound>;
   }
 >()("@h4hkit/skippy-account-manager-contract/account-manager/links") {}

@@ -1,9 +1,11 @@
 export {
   AccountCalendars,
+  AccountNotFound,
   Calendar,
   CalendarEvent,
   CalendarManagerCalendars,
   CalendarManagerEvents,
+  CalendarManagerSync,
   CalendarRejected,
   DateRange,
   EventDraft,
@@ -12,6 +14,9 @@ export {
   EventQuery,
   EventRejected,
   HistoryEntry,
+  SyncCalendarsJob,
+  SyncFailed,
   SyncSettings,
+  SyncStarted,
   SyncSummary,
 } from "./calendar-manager";
