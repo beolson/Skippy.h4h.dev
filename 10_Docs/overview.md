@@ -16,7 +16,7 @@ Nothing imports an app, and packages never form a cycle.
 
 ## Business logic
 
-Business logic is built from managers, engines, ResourceAccess and utilities, each with its own contract package. `40_Ifx/service-ifx` enforces which may call which, and how they are named. Read [system-taxonomy.md](system-taxonomy.md) first, then [building-services.md](building-services.md) to add a service. To see them as diagrams, run `just map` ([system-map.md](system-map.md)).
+Business logic is built from managers, engines, ResourceAccess and utilities, each with its own contract package. `40_Ifx/service-ifx` enforces which may call which, and how they are named. Read the [system design rules](../.agents/skills/system-design-rules/SKILL.md) first, then [building-services.md](building-services.md) to add a service. To see them as diagrams, run `just map` ([system-map.md](system-map.md)).
 
 The services today, and the features they serve, are listed in [building-services.md](building-services.md#the-packages-today); each feature's as-is doc is in [features/](features/).
 

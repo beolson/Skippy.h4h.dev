@@ -139,7 +139,7 @@ type TwoPart<K extends ContractKind> =
 
 /**
  * Why the service name (the last `/` segment of the contract key) breaks the naming rules, or
- * `never` when it follows them (see `10_Docs/system-taxonomy.md`):
+ * `never` when it follows them (see the `system-design-rules` skill):
  *
  * - Two parts in kebab case: one lowercase word, a hyphen, then the kind's suffix.
  * - The suffix is the kind: `manager`, `engine`, `access` or `utility`.

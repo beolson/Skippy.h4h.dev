@@ -1,8 +1,8 @@
 # Building services
 
-How to add a service, from an empty folder to a running app. [system-taxonomy.md](system-taxonomy.md) says _what_ goes where and why; this page says _how_ to build it. Read the taxonomy first.
+How to add a service, from an empty folder to a running app. The [system design rules](../.agents/skills/system-design-rules/SKILL.md) say _what_ goes where and why; this page says _how_ to build it. Read the rules first, with the [guidelines](System_Design_Guidelines/) for Skippy itself.
 
-The examples use the [welcome sample](system-taxonomy.md#the-welcome-sample) (`WelcomeManager`, shown here as one service rather than its module of two). They are examples, not services in this repo.
+The examples use the [welcome sample](../.agents/skills/system-design-rules/references/packages.md#the-welcome-sample) (`WelcomeManager`, shown here as one service rather than its module of two). They are examples, not services in this repo.
 
 ## The order of work
 
@@ -35,7 +35,7 @@ The infrastructure every system needs, and the shared household calendar ([featu
 
 ## A new package
 
-Each service is two packages or more: its contract, and one per implementation. Name them by [the naming rules](system-taxonomy.md#naming): folder `30_Packages/<n>-skippy-<name>[-contract|-<backend>]`, package `@h4hkit/skippy-<name>[-contract|-<backend>]`, with `<n>` `10` for a manager, `20` an engine, `30` a ResourceAccess and `40` a utility.
+Each service is two packages or more: its contract, and one per implementation. Name them by [the naming rules](../.agents/skills/system-design-rules/SKILL.md#naming): folder `30_Packages/<n>-skippy-<name>[-contract|-<backend>]`, package `@h4hkit/skippy-<name>[-contract|-<backend>]`, with `<n>` `10` for a manager, `20` an engine, `30` a ResourceAccess and `40` a utility.
 
 ```text
 30_Packages/10-skippy-welcome-manager-contract/
@@ -104,9 +104,9 @@ An implementation package adds a test script, `vite-plus` and the contracts it u
 }
 ```
 
-Every package uses the same `tsconfig.json`; copy it from any package in `30_Packages`. Add third-party libraries to the `catalog` in `pnpm-workspace.yaml` and refer to them as `"catalog:"`. Only a utility may depend on one (see [the layers](system-taxonomy.md#the-layers)). Run `vp install` after adding or changing a package.
+Every package uses the same `tsconfig.json`; copy it from any package in `30_Packages`. Add third-party libraries to the `catalog` in `pnpm-workspace.yaml` and refer to them as `"catalog:"`. Only a utility may depend on one (see [the layers](../.agents/skills/system-design-rules/SKILL.md#the-layers)). Run `vp install` after adding or changing a package.
 
-`src/index.ts` exports the service and nothing else ([what a service package exports](system-taxonomy.md#what-a-service-package-exports)):
+`src/index.ts` exports the service and nothing else ([what a service package exports](../.agents/skills/system-design-rules/references/packages.md#what-a-service-package-exports)):
 
 ```ts
 export { InvalidName, Welcome, WelcomeManager, WelcomeUnavailable } from "./welcome-manager";
@@ -151,7 +151,7 @@ export class WelcomeManager extends Manager.Contract<
 >()("@h4hkit/skippy-welcome-manager-contract/welcome-manager") {}
 ```
 
-- The key is `<package>/<service-name>`, and the service name follows [the naming rules](system-taxonomy.md#service-names). The compiler rejects most bad names.
+- The key is `<package>/<service-name>`, and the service name follows [the naming rules](../.agents/skills/system-design-rules/SKILL.md#naming). The compiler rejects most bad names.
 - A manager is a module of services, one per family of use cases (see [a manager module](#a-manager-module)); this one has a single service, so it is named after the module.
 - Use `Engine.Contract`, `ResourceAccess.Contract` or `Utility.Contract` for the other kinds.
 - Every operation returns `Effect.Effect<A, E>` and requires nothing.
@@ -238,14 +238,14 @@ export const WelcomeManagerLive = Manager.layer(
 );
 ```
 
-- Use `<Kind>.layer(contract, buildEffect)`, or `<Kind>.succeed(contract, implementation)` when there are no dependencies. The compiler checks what the build effect asks for against [the layer table](system-taxonomy.md#the-layers).
+- Use `<Kind>.layer(contract, buildEffect)`, or `<Kind>.succeed(contract, implementation)` when there are no dependencies. The compiler checks what the build effect asks for against [the layer table](../.agents/skills/system-design-rules/SKILL.md#the-layers).
 - Wrap each operation in `Effect.fn("<Contract>.<operation>")`, which names its span in traces.
 - Map each dependency's errors and data to your own contract's. Callers never see a lower layer's types.
-- Name it [after the contract](system-taxonomy.md#implementations): `WelcomeManagerLive` when there is one implementation, otherwise by what makes it distinct (`MessageAccessPostgres`).
+- Name it [after the contract](../.agents/skills/system-design-rules/references/packages.md#implementation-names): `WelcomeManagerLive` when there is one implementation, otherwise by what makes it distinct (`MessageAccessPostgres`).
 
 ### A base class
 
-When implementations share most of their code, put it in an abstract base class in the package of the backend they share, or a `<service>-base` package (see [base classes](system-taxonomy.md#base-classes)). Declare it with `<Kind>.Base(contract)`, and make it implement the contract's shape, so a subclass that leaves an operation out doesn't compile:
+When implementations share most of their code, put it in an abstract base class in the package of the backend they share, or a `<service>-base` package (see [base classes](../.agents/skills/system-design-rules/references/packages.md#base-classes)). Declare it with `<Kind>.Base(contract)`, and make it implement the contract's shape, so a subclass that leaves an operation out doesn't compile:
 
 ```ts
 import { ResourceAccess } from "@h4hkit/service-ifx";
@@ -309,7 +309,7 @@ export const CalendarAccessProviderGoogle = ResourceAccess.layer(
 
 ### Code a module's services share
 
-A [ResourceAccess module](system-taxonomy.md#a-resourceaccess-module)'s services share code by composition: put it in a class of its own, private to the package, and give each service's implementation an instance. The calendar's `CalendarStore` holds the database and the events' versions; `CalendarAccessEventsPostgres`, `CalendarAccessSchedulePostgres` and the providers' base class each build one; the user module's services each build a `UserStore`. Don't make one class implement several contracts: each implementation serves one, so the map and the layer rules see each service on its own.
+A [ResourceAccess module](../.agents/skills/system-design-rules/SKILL.md#resourceaccess)'s services share code by composition: put it in a class of its own, private to the package, and give each service's implementation an instance. The calendar's `CalendarStore` holds the database and the events' versions; `CalendarAccessEventsPostgres`, `CalendarAccessSchedulePostgres` and the providers' base class each build one; the user module's services each build a `UserStore`. Don't make one class implement several contracts: each implementation serves one, so the map and the layer rules see each service on its own.
 
 ### Choosing an implementation per call: Strategy
 
@@ -427,7 +427,7 @@ A route's `loader` calls a server function, so the page is rendered with its dat
 
 ## A ResourceAccess on Postgres
 
-A ResourceAccess whose data lives in Postgres owns its tables, their migrations and its `migrate()`, all in one Postgres schema named after its prefix (`MessageAccess` → `message`). Follow the [table conventions](persistence.md#table-conventions); the example below is cut down and doesn't.
+A ResourceAccess whose data lives in Postgres owns its tables, their migrations and its `migrate()`, all in one Postgres schema named after its prefix (`MessageAccess` → `message`). Follow the [table conventions](System_Design_Guidelines/data.md#table-conventions); the example below is cut down and doesn't.
 
 ```text
 30_Packages/30-skippy-message-access-postgres/
@@ -601,7 +601,7 @@ A memory implementation's `migrate()` does nothing.
 
 ## Jobs
 
-A manager reaches another manager, or another service of its own module, only by queueing a **job** ([why](system-taxonomy.md#managers)). Jobs and durable workflows both come from Effect 4 itself (`effect/persistence` and `effect/workflow`); never use the Effect 3 packages `@effect/workflow` or `@effect/cluster`. Often both work together: a job starts a workflow manager.
+A manager reaches another manager, or another service of its own module, only by queueing a **job** ([why](../.agents/skills/system-design-rules/SKILL.md#managers)). Jobs and durable workflows both come from Effect 4 itself (`effect/persistence` and `effect/workflow`); never use the Effect 3 packages `@effect/workflow` or `@effect/cluster`. Often both work together: a job starts a workflow manager.
 
 1. **Declare the job** in the _target_ manager's contract package, next to its contract, and export it from `index.ts`:
 
