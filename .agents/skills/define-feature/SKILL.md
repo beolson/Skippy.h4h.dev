@@ -25,9 +25,10 @@ When the user offers a solution, ask what need is behind it and record the need.
 
 ## Before the first question
 
-1. If the user hasn't said what the feature is, ask them to describe it in their own words.
-2. Look up what you can: the project's docs, any existing requirements for this feature, and how the product behaves today. Never ask the user for a fact you could find. Use what you learn to ask sharper questions about behavior, not to start designing.
-3. Agree on a short kebab-case feature name, such as `guest-invitations`. Suggest one when the feature is clear enough to name.
+1. Read `10_Docs/Feature_Guidelines/project.md` and `10_Docs/Feature_Guidelines/define-feature.md`, if they exist: who uses the product, and what this project always asks about. They take precedence over this skill's defaults.
+2. If the user hasn't said what the feature is, ask them to describe it in their own words.
+3. Look up what you can: the project's docs, any existing requirements for this feature, and how the product behaves today. Never ask the user for a fact you could find. Use what you learn to ask sharper questions about behavior, not to start designing.
+4. Agree on a short kebab-case feature name, such as `guest-invitations`. Suggest one when the feature is clear enough to name.
 
 If the request is really several independent features, say so and ask which one to define first.
 
@@ -71,7 +72,9 @@ The interview is done when you could describe any reasonable situation in the fe
 3. If they want changes, make them and show what changed. If a change opens a new question, go back to the interview.
 4. Once they confirm, write it to `10_Docs/designs/{feature-name}/functional-requirements.md`, relative to the project root, creating the folder if needed. Don't write the file before they confirm. If it already exists, read it first and revise it, keeping what still holds.
 
-Then give the user the path and stop. Design and implementation are separate steps that they start.
+Then give the user the path, and offer to commit it to the feature's own branch. The later steps find the feature by its branch name, so it must end with the feature name: `feature/guest-invitations`. If they agree, create the branch from an up-to-date main branch, following the project's git rules, and commit only the requirements. Uncommitted changes that aren't this feature's stay out of it: if they get in the way, ask.
+
+Stop there. The next step is `design-feature-system`, which the user starts.
 
 ## Template
 

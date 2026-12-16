@@ -13,7 +13,7 @@ just dev
 
 `just dev` prints a link to the Aspire dashboard. It starts `postgres`, runs `startup` (migrations), then starts `worker` and `web`. Open `web` from the dashboard; Aspire picks its port.
 
-Then read [overview.md](overview.md), [system-taxonomy.md](system-taxonomy.md) and [building-services.md](building-services.md).
+Then read [overview.md](overview.md), the [system design rules](../.agents/skills/system-design-rules/SKILL.md) and [building-services.md](building-services.md).
 
 ## Commands
 
