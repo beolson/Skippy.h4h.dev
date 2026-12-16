@@ -6,7 +6,7 @@
 - each operation's **call chain**: the operations it calls, the jobs it queues and the tables it touches, in source order;
 - the **database schema**, from Drizzle table definitions, with the Postgres schema each table is in.
 
-It is exempt from the [service taxonomy](system-taxonomy.md#development-tools): it is a tool, not a service. It is self-contained, so it can be published to npm and run against any workspace built on `service-ifx`.
+It is exempt from the [service taxonomy](../.agents/skills/system-design-rules/references/packages.md#outside-the-taxonomy): it is a tool, not a service. It is self-contained, so it can be published to npm and run against any workspace built on `service-ifx`.
 
 ## Commands
 
@@ -51,76 +51,7 @@ A design is a `*.design.json` file in a feature's folder under `10_Docs/designs`
 
 The comparison is always with the code as it is now. A part already built matches the code and drops out. **"Nothing left to build"** means the code matches the design. `just design <file>` prints the same list, and exits non-zero while the design has errors.
 
-### The format
-
-```jsonc
-{
-  "designVersion": 1,
-  "title": "Read receipts",
-  "summary": "Why, and what it enables.",
-  "services": [
-    {
-      "className": "ReceiptManager",
-      "kind": "manager", // manager | engine | resource-access | utility
-      "package": "@h4hkit/skippy-receipt-manager-contract", // id: <package>/<kebab className>; ReceiptManagerAudits → <package>/receipt-manager/audits
-      "notes": "Shown in the details panel.",
-      "operations": [
-        {
-          "name": "confirm",
-          "signature": "confirm(messageId: string): Effect.Effect<Receipt, ReceiptRejected>",
-          "calls": ["receipt-engine#judge", "message-access#storeReceipt"],
-        },
-      ],
-    },
-    {
-      "id": "@h4hkit/skippy-message-access-contract/message-access",
-      "operations": [{ "name": "markDelivered", "remove": true }],
-    },
-  ],
-  "types": [
-    {
-      "name": "Receipt",
-      "package": "…",
-      "source": "export class Receipt extends Schema.Class<Receipt>(\"Receipt\")({ … }) {}",
-    },
-  ],
-  "tables": [
-    {
-      "name": "receipts",
-      "package": "@h4hkit/skippy-message-access-postgres", // id: <package>/<name>
-      "schema": "message", // optional: the Postgres schema; "public" if left out
-      "columns": [
-        {
-          "name": "message_id",
-          "type": "text",
-          "primaryKey": true,
-          "references": { "table": "messages", "column": "id" },
-        },
-      ],
-    },
-  ],
-  "jobs": [
-    {
-      "id": "receipt",
-      "package": "…",
-      "handler": { "client": "@h4hkit/skippy-worker", "calls": ["receipt-manager#confirm"] },
-    },
-  ],
-  "clients": [
-    { "id": "@h4hkit/skippy-web", "calls": ["welcome-manager#greet", "receipt-manager#confirm"] },
-  ],
-}
-```
-
-Every item can have `notes`.
-
-How a design is applied to the code:
-
-- **Matching.** Each item is matched to the code by id. An unknown id adds the item, a known one changes the fields given, and `"remove": true` removes it. Operations are matched within their service by name, and columns within their table by name. Anything the design doesn't mention stays as it is.
-- **Calls** are written as `<service>#<operation>`, `<service>` (a dependency with no known operation), `job:<id>` or `table:<table>`. A service can be named by its id, or by its name (`message-access`) when that is unambiguous. A table can be named by its id or its SQL name.
-- An operation's `calls` lists **every** call it makes. The calls are applied to each implementation: those not listed are removed, and new ones are added. Leave `calls` out to keep the calls the code makes. A new service gets one implementation, `<ClassName> (proposed)`.
-- **Restating isn't changing.** A signature, column or type source that matches the code, whitespace aside, is not marked. Neither are calls that match the code's, in any order.
-- **Problems.** Mistakes are reported as the design's problems: a call to an operation that doesn't exist, removing something that isn't there, a new item missing a field it needs, or an unknown key in the file. Calls to something the design removes are dropped, with a note.
+The format, and how a design is applied to the code, are in the [`system-map` skill](../.agents/skills/system-map/references/design-format.md). It checks that a design fits the code, not that it follows the layer rules: the [`system-design-rules` skill](../.agents/skills/system-design-rules/SKILL.md#checking-a-design) has a script for those.
 
 `--designs` names the folder, relative to `--root` (default `designs`). `just map` passes `10_Docs/designs`.
 
@@ -128,9 +59,9 @@ How a design is applied to the code:
 
 `system-map check` (in `just check`) reports the rules the compiler can't enforce, because they need every package at once. Each rule is described where it is defined:
 
-- **`service-package-exports`**: [what a service package exports](system-taxonomy.md#what-a-service-package-exports).
-- **`service-module`**: a contract package declares one service, or one [module](system-taxonomy.md#a-resourceaccess-module)'s services, each named.
+- **`service-package-exports`**: [what a service package exports](../.agents/skills/system-design-rules/references/packages.md#what-a-service-package-exports).
+- **`service-module`**: a contract package declares one service, or one [module](../.agents/skills/system-design-rules/SKILL.md#resourceaccess)'s services, each named.
 - **`resource-access-schema`**: a ResourceAccess's tables are in its own schema ([persistence.md](persistence.md#tables-and-migrations)). A design's proposed tables aren't checked until they are built.
-- **`table-key`**, **`table-audit`**, **`table-foreign-key`**: the [table conventions](persistence.md#table-conventions).
+- **`table-key`**, **`table-audit`**, **`table-foreign-key`**: the [table conventions](System_Design_Guidelines/data.md#table-conventions).
 
 They aren't oxlint rules because oxlint looks at one file at a time and can't tell what a re-exported name is; `check` resolves each one through the compiler.

@@ -333,7 +333,7 @@ const refersToRow = (column: M.Column) =>
   (column.name.endsWith("_id") || column.name === "created_by" || column.name === "updated_by");
 
 /**
- * The database conventions (`10_Docs/persistence.md`), for Postgres tables:
+ * The database conventions (`10_Docs/System_Design_Guidelines/data.md`), for Postgres tables:
  * - a primary key column that isn't a foreign key is an auto-numbered integer (an identity
  *   column). A lookup table, one with a unique `code` column, numbers its rows itself;
  * - a table with an auto-numbered key has the audit columns `created_at`, `created_by`,
