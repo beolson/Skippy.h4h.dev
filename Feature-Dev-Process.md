@@ -19,7 +19,7 @@ While a feature is being built, everything about it sits in one folder:
 
 ```text
 10_Docs/designs/<feature>/
-  FunctionalRequirements.md      what it must do (you write it; Claude records decisions in it)
+  functional-requirements.md     what it must do (you write it; Claude records decisions in it)
   <feature>.design.json          the proposed services, contracts, calls and tables
 ```
 
@@ -39,12 +39,14 @@ When the feature is done, that folder goes away and one document replaces it:
 
 ## 1. Requirements
 
-**You:** write `10_Docs/designs/<feature>/FunctionalRequirements.md`: the overview, what is in and
+**You:** write `10_Docs/designs/<feature>/functional-requirements.md`: the overview, what is in and
 out of scope, the concepts, the behaviour and the rules. It describes what the feature does, not
 which services do it.
 
+`/define-feature` interviews you and writes this file once you confirm it.
+
 **If you describe a feature in chat instead** (as we did for sign-in), Claude writes it down as
-`FunctionalRequirements.md` first and asks you to confirm it before designing anything. Otherwise
+`functional-requirements.md` first and asks you to confirm it before designing anything. Otherwise
 the requirements only exist in a conversation that `/clear` will throw away.
 
 **Claude:** creates the branch `feature/<feature>` from an up-to-date `main`. Design and build go on
@@ -54,7 +56,7 @@ this one branch and ship as one PR, so the branch is named for the feature, not 
 
 Start with a prompt like:
 
-> Review 10_Docs/designs/<feature>/FunctionalRequirements.md, ask me the technical questions, then
+> Review 10_Docs/designs/<feature>/functional-requirements.md, ask me the technical questions, then
 > write the design. Don't implement anything yet.
 
 **Claude:**
@@ -64,7 +66,7 @@ Start with a prompt like:
 2. **Asks** the technical questions that change the design, at most two per round, each with a
    recommended option. Typical ones: what is in v1 and what waits, where the identity comes from,
    how scheduled work runs, what external accounts or credentials are needed.
-3. **Records the answers** in a `## Decisions` section at the end of `FunctionalRequirements.md`:
+3. **Records the answers** in a `## Decisions` section at the end of `functional-requirements.md`:
    one line each, with the date. Scope cuts go there too ("v1 leaves out recurrence rules, privacy
    rules and duplicate merging").
 4. **Writes** `10_Docs/designs/<feature>/<feature>.design.json`, starting with the fewest services
@@ -88,7 +90,7 @@ reloads within 2 seconds of each edit.
   silently;
 - answers "what is X / why is X" questions before changing anything, and changes it only once you
   say so;
-- adds every decision to `## Decisions` in `FunctionalRequirements.md`;
+- adds every decision to `## Decisions` in `functional-requirements.md`;
 - ends with the numbered **Open questions**, or "none".
 
 **When the map or the framework gets in the way** (the map can't show something, the framework
@@ -123,7 +125,7 @@ written down during design and never left in the chat.
 5. Runs `just ci` and `just uat`. The two can't run at once: if `just dev` is running, Claude asks
    you to stop it, runs `just uat`, and tells you when to start `just dev` again. It never skips
    `just uat` instead.
-6. Hands over with a **requirements checklist**: every requirement in `FunctionalRequirements.md`
+6. Hands over with a **requirements checklist**: every requirement in `functional-requirements.md`
    marked **built**, **deferred** (with the decision that deferred it) or **built differently**
    (and how). This answers "is there anything else in this feature?" before you need to ask, and
    it becomes the outline of the as-is doc.
