@@ -5,10 +5,10 @@ import {
   Identity,
 } from "@h4hkit/skippy-account-manager-contract";
 import {
-  RemoveAccountJob,
-  RemoveMemberJob,
-  SyncAccountJob,
-} from "@h4hkit/skippy-integration-manager-contract";
+  CalendarAccessError,
+  CalendarAccessSchedule,
+} from "@h4hkit/skippy-calendar-access-contract";
+import { SyncCalendarsJob } from "@h4hkit/skippy-calendar-manager-contract";
 import { Job, JobQueue, ResourceAccess } from "@h4hkit/service-ifx";
 import {
   AccountRecord,
@@ -131,7 +131,7 @@ const usersStub = (
       list: () => Effect.succeed([account]),
       get: (id) => Effect.succeed(id === account.id ? Option.some(account) : Option.none()),
       recordFailure: () => Effect.void,
-      remove: () => Effect.succeed(Option.none()),
+      remove: (id) => Effect.sync(() => (calls.push(`remove account ${id}`), Option.some(account))),
     }),
     ResourceAccess.succeed(UserAccessCredentials, {
       authorize: (request) =>
@@ -152,11 +152,33 @@ const usersStub = (
     }),
   );
 
+/** The calendar's schedule. `failures` is how many removals of an account's data fail first. */
+const scheduleStub = (calls: Array<string>, failures = 0) => {
+  let left = failures;
+  return ResourceAccess.succeed(CalendarAccessSchedule, {
+    migrate: () => Effect.void,
+    calendars: () => Effect.die("unused"),
+    configure: () => Effect.die("unused"),
+    requestSync: (id) => Effect.sync(() => void calls.push(`request sync ${id}`)),
+    claimDue: () => Effect.die("unused"),
+    recordSync: () => Effect.die("unused"),
+    recordSyncFailure: () => Effect.die("unused"),
+    removeAccount: (id) =>
+      Effect.suspend(() => {
+        if (left-- > 0) return Effect.fail(new CalendarAccessError({ message: "No database." }));
+        calls.push(`remove data ${id}`);
+        return Effect.void;
+      }),
+    removeMember: (id) => Effect.sync(() => void calls.push(`remove tags ${id}`)),
+  });
+};
+
 const run = <A, E>(
   effect: Effect.Effect<A, E, Members | Links | Session>,
   users: Layer.Layer<UserAccessMembers | UserAccessAccounts | UserAccessCredentials>,
   features = "calendar.read",
   bootstrap = "",
+  schedule = scheduleStub([]),
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -164,13 +186,12 @@ const run = <A, E>(
       const queue = yield* JobQueue;
       // What was queued, by job name.
       const queued: Array<string> = [];
-      for (const name of [SyncAccountJob.name, RemoveAccountJob.name, RemoveMemberJob.name]) {
-        yield* queue
-          .take(name, (item) =>
-            Effect.sync(() => void queued.push(`${name} ${JSON.stringify(item)}`)),
-          )
-          .pipe(Effect.timeoutOption("20 millis"));
-      }
+      const name = SyncCalendarsJob.name;
+      yield* queue
+        .take(name, (item) =>
+          Effect.sync(() => void queued.push(`${name} ${JSON.stringify(item)}`)),
+        )
+        .pipe(Effect.timeoutOption("20 millis"));
       return { result, queued };
     }).pipe(
       Effect.provide(
@@ -179,12 +200,7 @@ const run = <A, E>(
           AccountManagerLinksLive,
           AccountManagerSessionLive,
         ).pipe(
-          Layer.provide([
-            users,
-            Job.client(SyncAccountJob),
-            Job.client(RemoveAccountJob),
-            Job.client(RemoveMemberJob),
-          ]),
+          Layer.provide([users, schedule, Job.client(SyncCalendarsJob)]),
           Layer.provideMerge(Job.queueMemory),
         ),
       ),
@@ -212,14 +228,18 @@ describe("links", () => {
     expect(calls).toEqual(["authorize google calendar.read "]);
   });
 
-  test("complete connects, then queues a first sync", async () => {
+  test("complete connects, makes the account due, then queues a sync", async () => {
+    const calls: Array<string> = [];
     const { result, queued } = await run(
       Links.use((m) => m.complete(1, { _tag: "oauth", state: "s", code: "c" })),
       usersStub([]),
+      undefined,
+      undefined,
+      scheduleStub(calls),
     );
     expect(result).toMatchObject({ id: 10, missing: [] });
-    expect(queued).toHaveLength(1);
-    expect(queued[0]).toContain("sync-account");
+    expect(calls).toEqual(["request sync 10"]);
+    expect(queued).toEqual(["sync-calendars {}"]);
   });
 
   test("rejected credentials are LinkRejected", async () => {
@@ -252,18 +272,37 @@ describe("links", () => {
     expect(calls.at(-1)).toBe("authorize google calendar.read ann@example.com");
   });
 
-  test("unlink disconnects at once and queues the removal; others' accounts are not found", async () => {
+  test("unlink disconnects, then removes the data, then the account; others' are not found", async () => {
     const calls: Array<string> = [];
-    const { result, queued } = await run(
+    const { queued } = await run(
       Links.use((m) => m.unlink(1, 10)),
       usersStub(calls),
+      undefined,
+      undefined,
+      scheduleStub(calls),
     );
-    expect(result).toBeUndefined();
-    expect(calls).toEqual(["disconnect 10"]);
-    expect(queued).toEqual(['remove-account {"accountId":10}']);
+    expect(calls).toEqual(["disconnect 10", "remove data 10", "remove account 10"]);
+    expect(queued).toEqual([]);
 
     const other = await run(Effect.flip(Links.use((m) => m.unlink(2, 10))), usersStub([]));
     expect(other.result).toMatchObject({ _tag: "AccountNotFound", id: 10 });
+  });
+
+  test("an unlink that fails part way keeps the account, and unlinking again finishes it", async () => {
+    const calls: Array<string> = [];
+    await run(
+      Links.use((m) => Effect.andThen(Effect.exit(m.unlink(1, 10)), m.unlink(1, 10))),
+      usersStub(calls),
+      undefined,
+      undefined,
+      scheduleStub(calls, 1),
+    );
+    expect(calls).toEqual([
+      "disconnect 10",
+      "disconnect 10",
+      "remove data 10",
+      "remove account 10",
+    ]);
   });
 });
 
@@ -427,26 +466,60 @@ describe("members", () => {
     expect(self.result).toMatchObject({ reason: "self-remove" });
   });
 
-  test("removing keeps the events, or queues their removal", async () => {
+  test("removing keeps the events, or removes them first and the member last", async () => {
     const calls: Array<string> = [];
     const kept = await run(
       Members.use((m) => m.remove(1, 2, "keep")),
       usersStub(calls, undefined, [ann, kid]),
+      undefined,
+      undefined,
+      scheduleStub(calls),
     );
     expect(kept.result).toMatchObject({ id: 2, status: "removed" });
-    expect(kept.queued).toEqual([]);
     expect(calls).toEqual(["removeMember 2 keep"]);
 
+    calls.length = 0;
     const removed = await run(
       Members.use((m) => m.remove(1, 2, "remove")),
-      usersStub([], undefined, [ann, kid]),
+      usersStub(calls, undefined, [ann, kid]),
+      undefined,
+      undefined,
+      scheduleStub(calls),
     );
-    expect(removed.queued).toEqual(['remove-member {"memberId":2}']);
+    expect(removed.result).toMatchObject({ id: 2, status: "removed" });
+    expect(calls).toEqual([
+      "remove data 10",
+      "remove account 10",
+      "remove tags 2",
+      "removeMember 2 remove",
+    ]);
 
     const gone = await run(
       Effect.flip(Members.use((m) => m.remove(1, 9, "keep"))),
       usersStub([], undefined, [ann, kid]),
     );
     expect(gone.result).toMatchObject({ reason: "not-found" });
+  });
+
+  test("a removal that fails part way keeps the member, and removing again finishes it", async () => {
+    const calls: Array<string> = [];
+    const members = [ann, kid];
+    const { result } = await run(
+      Members.use((m) =>
+        Effect.gen(function* () {
+          yield* Effect.exit(m.remove(1, 2, "remove"));
+          const between = members[1]?.status;
+          yield* m.remove(1, 2, "remove");
+          return between;
+        }),
+      ),
+      usersStub(calls, undefined, members),
+      undefined,
+      undefined,
+      scheduleStub(calls, 1),
+    );
+    expect(result).toBe("active");
+    expect(members[1]?.status).toBe("removed");
+    expect(calls.at(-1)).toBe("removeMember 2 remove");
   });
 });

@@ -4,12 +4,13 @@ import {
   type NewMember,
   type RemovedEvents,
 } from "@h4hkit/skippy-account-manager-contract";
-import { RemoveMemberJob } from "@h4hkit/skippy-integration-manager-contract";
+import { CalendarAccessSchedule } from "@h4hkit/skippy-calendar-access-contract";
 import { Manager } from "@h4hkit/service-ifx";
 import {
   MemberChanges,
   MemberDraft,
   type MemberRecord,
+  UserAccessAccounts,
   UserAccessMembers,
 } from "@h4hkit/skippy-user-access-contract";
 import { Effect, Option } from "effect";
@@ -22,7 +23,8 @@ export const AccountManagerMembersLive = Manager.layer(
   AccountManagerMembers,
   Effect.gen(function* () {
     const userMembers = yield* UserAccessMembers;
-    const memberRemovals = yield* RemoveMemberJob.Client;
+    const userAccounts = yield* UserAccessAccounts;
+    const schedule = yield* CalendarAccessSchedule;
 
     /** The household, once the actor is known to be an active manager. */
     const asManager = (actorId: number) =>
@@ -58,6 +60,16 @@ export const AccountManagerMembersLive = Manager.layer(
           Option.match({ onNone: () => Effect.fail(notFound()), onSome: Effect.succeed }),
         ),
       );
+
+    /** What a member brought in: each account's calendar data, the account, then the member's tags. */
+    const removeEvents = (memberId: number) =>
+      Effect.gen(function* () {
+        for (const account of yield* userAccounts.list(memberId)) {
+          yield* schedule.removeAccount(account.id);
+          yield* userAccounts.remove(account.id);
+        }
+        yield* schedule.removeMember(memberId);
+      }).pipe(Effect.orDie);
 
     const list = Effect.fn("AccountManagerMembers.list")(function* () {
       const members = yield* userMembers.list().pipe(Effect.orDie);
@@ -135,6 +147,9 @@ export const AccountManagerMembersLive = Manager.layer(
       if (member.role === "manager" && lastManager(members, member.id)) {
         return yield* rejected("last-manager", "The household needs at least one manager.");
       }
+      // The member goes last: one already removed can't be removed again, so if this fails part way
+      // a manager can still finish it.
+      if (events === "remove") yield* removeEvents(member.id);
       const removed = yield* userMembers.remove(actorId, member.id, events).pipe(
         Effect.catchTags({
           // The member is removed already; only the guest is left in Entra, to delete by hand.
@@ -145,11 +160,6 @@ export const AccountManagerMembersLive = Manager.layer(
           UserAccessError: (error) => Effect.die(error),
         }),
       );
-      if (events === "remove") {
-        yield* memberRemovals
-          .enqueue({ memberId: member.id }, { id: String(member.id) })
-          .pipe(Effect.orDie);
-      }
       return yield* Option.match(removed, {
         onNone: () => Effect.fail(notFound()),
         onSome: (record) => Effect.succeed(toMember(record, { removed: true })),

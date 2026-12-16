@@ -174,6 +174,7 @@ export class CalendarAccessProvider extends ResourceAccess.Contract<
     discover(
       request: DiscoverRequest,
     ): Effect.Effect<ReadonlyArray<CalendarRecord>, CalendarAccessError | CredentialsRevoked>;
+    /** Fails, landing nothing, if the account has no schedule, as when it was removed meanwhile. */
     ingest(
       request: IngestRequest,
     ): Effect.Effect<IngestResult, CalendarAccessError | CredentialsRevoked>;
@@ -199,6 +200,8 @@ export class CalendarAccessSchedule extends ResourceAccess.Contract<
       accountId: number,
       setup: SetupRecord,
     ): Effect.Effect<AccountCalendarsRecord, CalendarAccessError>;
+    /** Makes the account due now. Does nothing if it has no schedule. */
+    requestSync(accountId: number): Effect.Effect<void, CalendarAccessError>;
     claimDue(
       now: DateTime.Utc,
       limit: number,
@@ -215,7 +218,10 @@ export class CalendarAccessSchedule extends ResourceAccess.Contract<
       at: DateTime.Utc,
       reason: string,
     ): Effect.Effect<void, CalendarAccessError>;
-    /** Everything an account brought in: its calendars, schedule, landed batches and events. */
+    /**
+     * Everything an account brought in: its calendars, schedule, landed batches and events. Waits
+     * for the step a running sync of the account is in.
+     */
     removeAccount(accountId: number): Effect.Effect<void, CalendarAccessError>;
     /** A removed member's tags on the events they are assigned to. */
     removeMember(memberId: number): Effect.Effect<void, CalendarAccessError>;

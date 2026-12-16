@@ -4,31 +4,43 @@ import {
   SyncCounts,
 } from "@h4hkit/skippy-calendar-access-contract";
 import {
-  IntegrationFailed,
-  IntegrationManagerCleanup,
-  IntegrationManagerSync,
-  SweepOutcome,
+  CalendarManagerSync,
   SyncFailed,
-  SyncOutcome,
-  type SyncRequest,
-} from "@h4hkit/skippy-integration-manager-contract";
+  SyncStarted,
+} from "@h4hkit/skippy-calendar-manager-contract";
 import { Manager, Strategy } from "@h4hkit/service-ifx";
 import { UserAccessAccounts, UserAccessCredentials } from "@h4hkit/skippy-user-access-contract";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { Activity, Workflow } from "effect/workflow";
 
-/** How many due syncs one sweep starts at most. The rest wait for the next minute. */
-const sweepLimit = 100;
+/** How many due accounts are claimed at once. The rest wait for the worker's next tick. */
+const claimLimit = 100;
 
 /** The sync's id, `<accountId>/<dueAt>`: also its landing batch's, so a retried ingest replaces it. */
 const syncId = (payload: { readonly accountId: number; readonly dueAt: string }) =>
   `${payload.accountId}/${payload.dueAt}`;
 
+/** What one account's sync did. */
+class SyncOutcome extends Schema.Class<SyncOutcome>("SyncOutcome")({
+  status: Schema.Literals(["synced", "credentials-revoked", "account-removed"]),
+  landed: Schema.Int,
+  upserted: Schema.Int,
+  removed: Schema.Int,
+  skipped: Schema.Int,
+}) {}
+
+/** One account's sync failed. The member sees why on its schedule. */
+class AccountSyncFailed extends Schema.TaggedError<AccountSyncFailed>()("AccountSyncFailed", {
+  accountId: Schema.Int,
+  message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
+
 /** One sync of one account: open, ingest, digest, record. Kept in Postgres by the workflow engine. */
 const Sync = Workflow.make("sync", {
   payload: { accountId: Schema.Int, dueAt: Schema.String },
   success: SyncOutcome,
-  error: SyncFailed,
+  error: AccountSyncFailed,
   idempotencyKey: syncId,
 });
 
@@ -50,10 +62,10 @@ const Ingested = Schema.Union([
 const Digested = Schema.Struct({ upserted: Schema.Int, removed: Schema.Int, skipped: Schema.Int });
 
 const failed = (accountId: number, message: string) => (cause: unknown) =>
-  new SyncFailed({ accountId, message, cause });
+  new AccountSyncFailed({ accountId, message, cause });
 
 /** Why a sync failed, for the member: what didn't work, and the provider's or database's reason. */
-const failureReason = (error: SyncFailed) => {
+const failureReason = (error: AccountSyncFailed) => {
   const cause: unknown = error.cause;
   const detail =
     typeof cause === "object" && cause !== null && "message" in cause
@@ -62,18 +74,15 @@ const failureReason = (error: SyncFailed) => {
   return detail && detail !== error.message ? `${error.message} ${detail}` : error.message;
 };
 
-const integrationFailed = (message: string) => (cause: unknown) =>
-  new IntegrationFailed({ message, cause });
-
 const emptyOutcome = (status: SyncOutcome["status"]) =>
   new SyncOutcome({ status, landed: 0, upserted: 0, removed: 0, skipped: 0 });
 
 /**
- * Syncing, in the worker. `sync` is the durable workflow; `sweep` starts the ones that are due.
- * Ingest and digest reach a provider's format, so they choose the CalendarAccessProvider
+ * Syncing, in the worker. `sync` claims the accounts that are due, then starts the durable workflow
+ * for each. Ingest and digest reach a provider's format, so they choose the CalendarAccessProvider
  * implementation by the account's provider; the schedule is the same for every provider.
  */
-export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSync, {
+export const CalendarManagerSyncLive = Manager.workflow(CalendarManagerSync, {
   workflow: Sync,
   body: (payload) =>
     Effect.gen(function* () {
@@ -87,7 +96,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
       const opened = yield* Activity.make({
         name: "open",
         success: Opened,
-        error: SyncFailed,
+        error: AccountSyncFailed,
         execute: credentials.open(accountId).pipe(
           Effect.map(
             Option.match({
@@ -107,14 +116,14 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
       const provider = providers.select(opened.provider);
 
       // 2–4. A failure from here on is recorded on the schedule, for the member to see, before the
-      // sync fails. The next sweep tries again at the account's next due time.
+      // sync fails. It is tried again when the account is next due.
       return yield* Effect.gen(function* () {
         // 2. Ingest: the provider's raw changes into a landing batch. A revoked credential marks
         // the account failed; the events from the last good sync stay.
         const ingested = yield* Activity.make({
           name: "ingest",
           success: Ingested,
-          error: SyncFailed,
+          error: AccountSyncFailed,
           execute: Effect.gen(function* () {
             const account = yield* credentials.open(accountId);
             if (Option.isNone(account)) return { _tag: "revoked" as const };
@@ -145,7 +154,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
         const digested = yield* Activity.make({
           name: "digest",
           success: Digested,
-          error: SyncFailed,
+          error: AccountSyncFailed,
           execute: CalendarAccessProvider.use((access) => access.digest(ingested.batchId)).pipe(
             Effect.provide(provider),
             Effect.map(({ upserted, removed, skipped }) => ({ upserted, removed, skipped })),
@@ -156,7 +165,7 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
         // 4. Record when it last synced, and what it did.
         yield* Activity.make({
           name: "record",
-          error: SyncFailed,
+          error: AccountSyncFailed,
           execute: Effect.gen(function* () {
             const at = yield* DateTime.now;
             const counts = new SyncCounts({
@@ -188,65 +197,25 @@ export const IntegrationManagerSyncLive = Manager.workflow(IntegrationManagerSyn
     }),
   make: (handle) =>
     Effect.gen(function* () {
-      const calendar = yield* CalendarAccessSchedule;
+      const schedule = yield* CalendarAccessSchedule;
 
       return {
-        sweep: Effect.fn("IntegrationManagerSync.sweep")(function* (tick: DateTime.Utc) {
-          const due = yield* calendar
-            .claimDue(tick, sweepLimit)
-            .pipe(Effect.mapError(integrationFailed("The due syncs could not be claimed.")));
+        sync: Effect.fn("CalendarManagerSync.sync")(function* () {
+          const now = yield* DateTime.now;
+          const due = yield* schedule
+            .claimDue(now, claimLimit)
+            .pipe(
+              Effect.mapError(
+                (cause) =>
+                  new SyncFailed({ message: "The due accounts could not be claimed.", cause }),
+              ),
+            );
           // Started without waiting; a repeated start of the same sync runs once.
           yield* Effect.forEach(due, (each) =>
             handle.start({ accountId: each.accountId, dueAt: DateTime.formatIso(each.dueAt) }),
           );
-          return new SweepOutcome({ started: due.length });
+          return new SyncStarted({ started: due.length });
         }),
-        sync: (request: SyncRequest) =>
-          handle
-            .execute({ accountId: request.accountId, dueAt: DateTime.formatIso(request.dueAt) })
-            .pipe(Effect.withSpan("IntegrationManagerSync.sync")),
       };
     }),
 });
-
-/** Removes an unlinked account's data, or a removed member's. Every step is safe to repeat. */
-export const IntegrationManagerCleanupLive = Manager.layer(
-  IntegrationManagerCleanup,
-  Effect.gen(function* () {
-    const calendar = yield* CalendarAccessSchedule;
-    const userAccounts = yield* UserAccessAccounts;
-
-    /** The account's calendar rows refer to it, so they go first. */
-    const removeOne = (accountId: number) =>
-      Effect.gen(function* () {
-        yield* calendar
-          .removeAccount(accountId)
-          .pipe(
-            Effect.mapError(integrationFailed("The account's calendar data could not be removed.")),
-          );
-        yield* userAccounts
-          .remove(accountId)
-          .pipe(Effect.mapError(integrationFailed("The account could not be removed.")));
-      });
-
-    return {
-      removeAccount: Effect.fn("IntegrationManagerCleanup.removeAccount")(function* (
-        accountId: number,
-      ) {
-        yield* removeOne(accountId);
-      }),
-      removeMember: Effect.fn("IntegrationManagerCleanup.removeMember")(function* (
-        memberId: number,
-      ) {
-        // Each account goes as an unlinked one does; then the member's tags.
-        const owned = yield* userAccounts
-          .list(memberId)
-          .pipe(Effect.mapError(integrationFailed("The member's accounts could not be read.")));
-        for (const account of owned) yield* removeOne(account.id);
-        yield* calendar
-          .removeMember(memberId)
-          .pipe(Effect.mapError(integrationFailed("The member's tags could not be removed.")));
-      }),
-    };
-  }),
-);

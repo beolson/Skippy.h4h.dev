@@ -17,22 +17,21 @@ The examples use the [welcome sample](system-taxonomy.md#the-welcome-sample) (`W
 
 The infrastructure every system needs, and the shared household calendar ([features/calendar.md](features/calendar.md)):
 
-| Package                                       | What it is                                                                         |
-| --------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `10-skippy-startup-manager-contract`, `…`     | `StartupManager`: the startup steps, run by `skippy startup` before the apps start |
-| `10-skippy-account-manager-contract`, `…`     | `AccountManager`: `members`, the accounts they `links`, and sign-in (`session`)    |
-| `10-skippy-calendar-manager-contract`, `…`    | `CalendarManager`: which `calendars` sync, and the shared calendar's `events`      |
-| `10-skippy-integration-manager-contract`, `…` | `IntegrationManager`: `sync` (the durable workflow, the sweep) and `cleanup`       |
-| `30-skippy-user-access-contract`, `-postgres` | `UserAccess`: a module of `members`, `accounts` and `credentials`, in `user.*`     |
-| `30-skippy-calendar-access-contract`          | `CalendarAccess`: a module of `provider`, `schedule` and `events`                  |
-| `30-skippy-calendar-access-postgres`          | `calendar.*`: the schedule, the events, and the providers' base class              |
-| `30-skippy-calendar-access-google`, `-apple`  | The providers: Google's REST API and iCloud's CalDAV                               |
-| `40-skippy-database-utility-contract`         | `DatabaseUtility`: the Postgres database, through Drizzle                          |
-| `40-skippy-database-utility-postgres`         | `DatabaseUtilityPostgres`: opens the app's connection pool from `DB_URI`           |
-| `40-skippy-queue-utility-contract`            | `QueueUtility`: durable queues, which jobs run on                                  |
-| `40-skippy-queue-utility-postgres`            | `QueueUtilityPostgres`: the queues in Postgres                                     |
+| Package                                       | What it is                                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `10-skippy-startup-manager-contract`, `…`     | `StartupManager`: the startup steps, run by `skippy startup` before the apps start                                        |
+| `10-skippy-account-manager-contract`, `…`     | `AccountManager`: `members`, the accounts they `links`, and sign-in (`session`)                                           |
+| `10-skippy-calendar-manager-contract`, `…`    | `CalendarManager`: which `calendars` sync, the shared calendar's `events`, and `sync` (a durable workflow, in the worker) |
+| `30-skippy-user-access-contract`, `-postgres` | `UserAccess`: a module of `members`, `accounts` and `credentials`, in `user.*`                                            |
+| `30-skippy-calendar-access-contract`          | `CalendarAccess`: a module of `provider`, `schedule` and `events`                                                         |
+| `30-skippy-calendar-access-postgres`          | `calendar.*`: the schedule, the events, and the providers' base class                                                     |
+| `30-skippy-calendar-access-google`, `-apple`  | The providers: Google's REST API and iCloud's CalDAV                                                                      |
+| `40-skippy-database-utility-contract`         | `DatabaseUtility`: the Postgres database, through Drizzle                                                                 |
+| `40-skippy-database-utility-postgres`         | `DatabaseUtilityPostgres`: opens the app's connection pool from `DB_URI`                                                  |
+| `40-skippy-queue-utility-contract`            | `QueueUtility`: durable queues, which jobs run on                                                                         |
+| `40-skippy-queue-utility-postgres`            | `QueueUtilityPostgres`: the queues in Postgres                                                                            |
 
-`skippy-web` calls `AccountManager`'s and `CalendarManager`'s services from its server functions (`src/server/functions.ts`), `skippy-worker` runs IntegrationManager's jobs, workflow and sweep (`src/worker.ts`), and `skippy-cli` runs `StartupManager`. [SystemSetup.md](../SystemSetup.md) lists the secrets they need.
+`skippy-web` calls `AccountManager`'s and `CalendarManager`'s services from its server functions (`src/server/functions.ts`), `skippy-worker` runs `CalendarManager`'s `sync`, on a timer and for its job (`src/worker.ts`), and `skippy-cli` runs `StartupManager`. [SystemSetup.md](../SystemSetup.md) lists the secrets they need.
 
 ## A new package
 
@@ -193,8 +192,8 @@ export class AccountManagerLinks extends Manager.Contract<
 - The key ends with the module, then one noun for the family of use cases: `account-manager/members`. The class joins them: `AccountManagerMembers`.
 - The data types and errors belong to the module: its services share them.
 - The implementation package exports one layer per service (`AccountManagerMembersLive`, `AccountManagerLinksLive`), each in its own file. What they share, such as configuration or mapping a record to the contract's type, is a private module in the package (`src/shared.ts`), which the entry doesn't export.
-- The services never call each other. An app provides each one it uses: `Layer.mergeAll(AccountManagerMembersLive, AccountManagerLinksLive)`.
-- A job is handled by one service: the worker's `Job.worker(RemoveMemberJob, …)` calls `IntegrationManagerCleanup.removeMember`.
+- The services never call each other directly; one that needs another queues a [job](#jobs), as any manager does. An app provides each one it uses: `Layer.mergeAll(AccountManagerMembersLive, AccountManagerLinksLive)`.
+- A job is handled by one service: the worker's `Job.worker(SyncCalendarsJob, …)` calls `CalendarManagerSync.sync`.
 
 ## The implementation
 
@@ -602,7 +601,7 @@ A memory implementation's `migrate()` does nothing.
 
 ## Jobs
 
-A manager reaches another manager only by queueing a **job** ([why](system-taxonomy.md#managers)). Jobs and durable workflows both come from Effect 4 itself (`effect/persistence` and `effect/workflow`); never use the Effect 3 packages `@effect/workflow` or `@effect/cluster`. Often both work together: a job starts a workflow manager.
+A manager reaches another manager, or another service of its own module, only by queueing a **job** ([why](system-taxonomy.md#managers)). Jobs and durable workflows both come from Effect 4 itself (`effect/persistence` and `effect/workflow`); never use the Effect 3 packages `@effect/workflow` or `@effect/cluster`. Often both work together: a job starts a workflow manager.
 
 1. **Declare the job** in the _target_ manager's contract package, next to its contract, and export it from `index.ts`:
 
@@ -689,18 +688,19 @@ export const DeliveryManagerWorkflow = Manager.workflow(DeliveryManager, {
 });
 ```
 
-`make` may also be an effect, when operations beside the workflow need dependencies. IntegrationManager's `sweep` claims the due accounts, then starts the workflow for each:
+`make` may also be an effect, when operations beside the workflow need dependencies. `CalendarManagerSync.sync` claims the due accounts, then starts the workflow, which the contract doesn't show, for each:
 
 ```ts
 make: (handle) =>
   Effect.gen(function* () {
     const schedule = yield* CalendarAccessSchedule;
     return {
-      sync: (request) => handle.execute(request),
-      sweep: (tick) =>
-        Effect.flatMap(schedule.claimDue(tick, 100), (due) =>
-          Effect.forEach(due, (each) => handle.start({ accountId: each.accountId, … })),
-        ),
+      sync: () =>
+        Effect.gen(function* () {
+          const due = yield* schedule.claimDue(yield* DateTime.now, 100);
+          yield* Effect.forEach(due, (each) => handle.start({ accountId: each.accountId, … }));
+          // …
+        }),
     };
   }),
 ```

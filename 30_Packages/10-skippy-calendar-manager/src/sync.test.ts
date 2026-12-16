@@ -7,11 +7,7 @@ import {
   DueRecord,
   IngestResult,
 } from "@h4hkit/skippy-calendar-access-contract";
-import {
-  IntegrationManagerCleanup as Cleanup,
-  IntegrationManagerSync as Sync,
-  SyncRequest,
-} from "@h4hkit/skippy-integration-manager-contract";
+import { CalendarManagerSync as Sync } from "@h4hkit/skippy-calendar-manager-contract";
 import { ResourceAccess, Strategy } from "@h4hkit/service-ifx";
 import {
   AccountRecord,
@@ -22,7 +18,7 @@ import {
 import { DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { WorkflowEngine } from "effect/workflow";
 import { describe, expect, test } from "vite-plus/test";
-import { IntegrationManagerCleanupLive, IntegrationManagerSyncLive } from "./index";
+import { CalendarManagerSyncLive } from "./index";
 
 const dueAt = DateTime.makeUnsafe("2026-12-12T10:00:00Z");
 const account = (id: number, provider: "google" | "apple") =>
@@ -38,15 +34,21 @@ const account = (id: number, provider: "google" | "apple") =>
 
 const setup = (
   calls: Array<string>,
-  options: { connected?: boolean; revoked?: boolean; digestFails?: boolean } = {},
+  due: ReadonlyArray<number>,
+  options: {
+    connected?: boolean;
+    revoked?: boolean;
+    digestFails?: boolean;
+    claimFails?: boolean;
+    stuck?: number;
+  } = {},
 ) => {
   const users = Layer.mergeAll(
     ResourceAccess.succeed(UserAccessAccounts, {
-      list: (memberId) =>
-        Effect.succeed(memberId === 1 ? [account(10, "google"), account(11, "apple")] : []),
+      list: () => Effect.die("unused"),
       get: () => Effect.succeed(Option.none()),
       recordFailure: (id, reason) => Effect.sync(() => void calls.push(`failed ${id} ${reason}`)),
-      remove: (id) => Effect.sync(() => (calls.push(`user remove ${id}`), Option.none())),
+      remove: () => Effect.die("unused"),
     }),
     ResourceAccess.succeed(UserAccessCredentials, {
       authorize: () => Effect.die("unused"),
@@ -70,11 +72,11 @@ const setup = (
     migrate: () => Effect.void,
     calendars: () => Effect.succeed([]),
     configure: () => Effect.die("unused"),
+    requestSync: () => Effect.die("unused"),
     claimDue: () =>
-      Effect.succeed([
-        new DueRecord({ accountId: 10, dueAt }),
-        new DueRecord({ accountId: 11, dueAt }),
-      ]),
+      options.claimFails
+        ? Effect.fail(new CalendarAccessError({ message: "The database is unavailable." }))
+        : Effect.succeed(due.map((accountId) => new DueRecord({ accountId, dueAt }))),
     recordSync: (id, _at, counts) =>
       Effect.sync(
         () =>
@@ -84,8 +86,8 @@ const setup = (
       ),
     recordSyncFailure: (id, _at, reason) =>
       Effect.sync(() => void calls.push(`record failure ${id}: ${reason}`)),
-    removeAccount: (id) => Effect.sync(() => void calls.push(`calendar remove ${id}`)),
-    removeMember: (id) => Effect.sync(() => void calls.push(`calendar remove member ${id}`)),
+    removeAccount: () => Effect.die("unused"),
+    removeMember: () => Effect.die("unused"),
   });
   const provider = (name: string) =>
     ResourceAccess.succeed(CalendarAccessProvider, {
@@ -93,6 +95,7 @@ const setup = (
       ingest: (request) =>
         Effect.suspend(() => {
           calls.push(`${name} ingest ${request.syncId} ${request.login}`);
+          if (options.stuck === request.accountId) return Effect.never;
           return options.revoked
             ? Effect.fail(new CredentialsRevoked({ message: "token revoked" }))
             : Effect.succeed(new IngestResult({ batchId: 7, landed: 3, full: true }));
@@ -105,7 +108,7 @@ const setup = (
             : Effect.succeed(new DigestResult({ upserted: 2, removed: 1, skipped: 0 }));
         }),
     });
-  return Layer.mergeAll(IntegrationManagerSyncLive, IntegrationManagerCleanupLive).pipe(
+  return CalendarManagerSyncLive.pipe(
     Layer.provide([
       users,
       schedule,
@@ -118,19 +121,20 @@ const setup = (
   );
 };
 
-const run = <A, E>(
-  effect: Effect.Effect<A, E, Sync | Cleanup>,
-  layer: Layer.Layer<Sync | Cleanup>,
-) => Effect.runPromise(effect.pipe(Effect.provide(layer)));
+/** Syncs, then leaves the workflows it started, which it doesn't wait for, time to finish. */
+const sync = (layer: Layer.Layer<Sync>) =>
+  Effect.runPromise(
+    Sync.use((m) => m.sync()).pipe(
+      Effect.tap(() => Effect.sleep("50 millis")),
+      Effect.provide(layer),
+    ),
+  );
 
-describe("integration-manager", () => {
-  test("a sync ingests then digests with the account's provider, then records it", async () => {
+describe("calendar-manager/sync", () => {
+  test("ingests then digests with the account's provider, then records it", async () => {
     const calls: Array<string> = [];
-    const outcome = await run(
-      Sync.use((m) => m.sync(new SyncRequest({ accountId: 11, dueAt }))),
-      setup(calls),
-    );
-    expect(outcome).toMatchObject({ status: "synced", landed: 3, upserted: 2, removed: 1 });
+    const outcome = await sync(setup(calls, [11]));
+    expect(outcome.started).toBe(1);
     expect(calls).toEqual([
       "apple ingest 11/2026-12-12T10:00:00.000Z apple@example.com",
       "apple digest 7",
@@ -138,15 +142,9 @@ describe("integration-manager", () => {
     ]);
   });
 
-  test("a failed sync records why on the schedule, then fails", async () => {
+  test("a failed sync records why on the schedule", async () => {
     const calls: Array<string> = [];
-    const result = await Effect.runPromise(
-      Sync.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))).pipe(
-        Effect.provide(setup(calls, { digestFails: true })),
-        Effect.flip,
-      ),
-    );
-    expect(result).toMatchObject({ _tag: "SyncFailed", accountId: 10 });
+    await sync(setup(calls, [10], { digestFails: true }));
     expect(calls).toEqual([
       "google ingest 10/2026-12-12T10:00:00.000Z google@example.com",
       "google digest 7",
@@ -156,65 +154,50 @@ describe("integration-manager", () => {
 
   test("a revoked credential marks the account failed and stops", async () => {
     const calls: Array<string> = [];
-    const outcome = await run(
-      Sync.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))),
-      setup(calls, { revoked: true }),
-    );
-    expect(outcome.status).toBe("credentials-revoked");
+    await sync(setup(calls, [10], { revoked: true }));
     expect(calls).toEqual([
       "google ingest 10/2026-12-12T10:00:00.000Z google@example.com",
       "failed 10 token revoked",
     ]);
   });
 
-  test("an account that isn't connected ends the sync at once", async () => {
+  test("an account that isn't connected ends its sync at once", async () => {
     const calls: Array<string> = [];
-    const outcome = await run(
-      Sync.use((m) => m.sync(new SyncRequest({ accountId: 10, dueAt }))),
-      setup(calls, { connected: false }),
-    );
-    expect(outcome.status).toBe("account-removed");
+    const outcome = await sync(setup(calls, [10], { connected: false }));
+    expect(outcome.started).toBe(1);
     expect(calls).toEqual([]);
   });
 
-  test("sweep starts every due sync", async () => {
+  test("syncs every due account, each with its own provider", async () => {
     const calls: Array<string> = [];
-    const outcome = await run(
-      Sync.use((m) => Effect.tap(m.sweep(dueAt), () => Effect.sleep("50 millis"))),
-      setup(calls),
-    );
+    const outcome = await sync(setup(calls, [10, 11]));
     expect(outcome.started).toBe(2);
-    expect(calls.filter((call) => call.includes("record")).toSorted()).toEqual([
+    expect(calls.filter((call) => call.startsWith("record")).toSorted()).toEqual([
       "record 10: 3 landed, 2 upserted, 1 removed",
       "record 11: 3 landed, 2 upserted, 1 removed",
     ]);
-    // Each sync ingests through its own account's provider.
     expect(
       calls.filter((call) => call.includes("ingest")).map((call) => call.split(" ")[0]),
     ).toEqual(expect.arrayContaining(["google", "apple"]));
   });
 
-  test("removing an account removes its calendar data first", async () => {
+  test("a slow account doesn't hold up the others", async () => {
     const calls: Array<string> = [];
-    await run(
-      Cleanup.use((m) => m.removeAccount(10)),
-      setup(calls),
-    );
-    expect(calls).toEqual(["calendar remove 10", "user remove 10"]);
+    await sync(setup(calls, [10, 11], { stuck: 10 }));
+    expect(calls.filter((call) => call.startsWith("record"))).toEqual([
+      "record 11: 3 landed, 2 upserted, 1 removed",
+    ]);
   });
 
-  test("removing a member removes each of their accounts, then their tags", async () => {
+  test("does nothing when nothing is due, and fails when that can't be read", async () => {
     const calls: Array<string> = [];
-    await run(
-      Cleanup.use((m) => m.removeMember(1)),
-      setup(calls),
+    expect((await sync(setup(calls, []))).started).toBe(0);
+    expect(calls).toEqual([]);
+    const error = await Effect.runPromise(
+      Effect.flip(Sync.use((m) => m.sync())).pipe(
+        Effect.provide(setup(calls, [], { claimFails: true })),
+      ),
     );
-    expect(calls).toEqual([
-      "calendar remove 10",
-      "user remove 10",
-      "calendar remove 11",
-      "user remove 11",
-      "calendar remove member 1",
-    ]);
+    expect(error._tag).toBe("SyncFailed");
   });
 });

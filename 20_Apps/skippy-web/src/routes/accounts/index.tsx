@@ -418,7 +418,8 @@ function AccountCard({
         <Button
           variant="destructive"
           size="sm"
-          disabled={busy || account.status === "removing"}
+          // Still enabled for one being removed: unlinking again finishes a removal that failed.
+          disabled={busy}
           onClick={() => {
             if (window.confirm(`Unlink ${account.label}? Its events leave the calendar.`)) {
               void act(() => unlink({ data: { accountId: account.id } }), "Unlinked.");

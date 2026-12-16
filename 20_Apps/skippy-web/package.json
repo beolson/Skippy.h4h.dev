@@ -41,7 +41,6 @@
     "@h4hkit/skippy-calendar-manager": "workspace:*",
     "@h4hkit/skippy-calendar-manager-contract": "workspace:*",
     "@h4hkit/skippy-database-utility-postgres": "workspace:*",
-    "@h4hkit/skippy-integration-manager-contract": "workspace:*",
     "@h4hkit/skippy-queue-utility-contract": "workspace:*",
     "@h4hkit/skippy-queue-utility-postgres": "workspace:*",
     "@h4hkit/skippy-ui": "workspace:*",
