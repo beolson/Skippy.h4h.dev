@@ -100,12 +100,19 @@ export function EventEditor({
 
   useEffect(() => {
     if (eventId === undefined) return;
+    // A load that was replaced (another event, or React's second run in dev) is ignored: answering
+    // late, it would overwrite what has been typed since.
+    let replaced = false;
     void getEvent({ data: { id: eventId } }).then((json) => {
+      if (replaced) return;
       if (json === null) return setError("That event no longer exists.");
       const loaded = decode(CalendarEvent, json);
       setEvent(loaded);
       setDraft(fromEvent(loaded));
     });
+    return () => {
+      replaced = true;
+    };
   }, [eventId]);
 
   const readOnly = event !== undefined && event.provider !== "local";
