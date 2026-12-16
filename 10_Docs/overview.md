@@ -18,7 +18,7 @@ Nothing imports an app, and packages never form a cycle.
 
 Business logic is built from managers, engines, ResourceAccess and utilities, each with its own contract package. `40_Ifx/service-ifx` enforces which may call which, and how they are named. Read [system-taxonomy.md](system-taxonomy.md) first, then [building-services.md](building-services.md) to add a service. To see them as diagrams, run `just map` ([system-map.md](system-map.md)).
 
-The project starts with only the infrastructure services: `StartupManager`, `DatabaseUtility` and `QueueUtility`. The apps are shells waiting for managers.
+The services today, and the features they serve, are listed in [building-services.md](building-services.md#the-packages-today); each feature's as-is doc is in [features/](features/).
 
 ## The apps
 
@@ -36,6 +36,6 @@ The project starts with only the infrastructure services: `StartupManager`, `Dat
 2. The server function, in `20_Apps/skippy-web/src/server`, is a **client**. It runs one Effect on the app's `Client.runtime` (`src/server/runtime.ts`), which lets it call only managers.
 3. The manager does the work through engines, ResourceAccess and utilities.
 4. The page is rendered on the server, so its data is in the initial HTML.
-5. Work that should happen later is queued as a job. `20_Apps/skippy-worker` picks it up and hands it to the manager it targets, often a durable workflow. See [workflows.md](workflows.md).
+5. Work that should happen later is queued as a job. `20_Apps/skippy-worker` picks it up and hands it to the manager it targets, often a durable workflow. See [jobs](building-services.md#jobs) and [durable workflows](building-services.md#durable-workflows).
 
 The runtimes are built on `RuntimeLayer` from `40_Ifx/service-ifx`, which supplies configuration, logging and OpenTelemetry export. Under Aspire, traces, metrics and logs appear in the dashboard; elsewhere, telemetry is off. Data is in Postgres; before the apps start, `20_Apps/skippy-cli` runs `skippy startup`, which brings it up to date. See [persistence.md](persistence.md).

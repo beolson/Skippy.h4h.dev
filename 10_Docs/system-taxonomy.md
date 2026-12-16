@@ -4,7 +4,7 @@ The system is decomposed by **volatility**: each layer, and each service in it, 
 
 `40_Ifx/service-ifx` (`@h4hkit/service-ifx`) enforces most of these rules in the TypeScript compiler, on top of Effect's `Context.Service` and `Layer`. [Building services](#building-services) shows the API; [building-services.md](building-services.md) walks through adding a service, step by step.
 
-The examples on this page come from the **welcome sample**, a small system kept as a test fixture in [`40_Ifx/system-map/test/__fixtures__/sample`](../40_Ifx/system-map/test/__fixtures__/sample). Of the services named here, only `StartupManager`, `DatabaseUtility` and `QueueUtility` exist in `30_Packages`.
+Most examples come from the [welcome sample](#the-welcome-sample), a small system kept as a test fixture; the rest are Skippy's own services, listed in [building-services.md](building-services.md#the-packages-today).
 
 ## The layers
 
@@ -68,7 +68,7 @@ A ResourceAccess encapsulates **how a resource is reached**: which database or A
 - One contract can have several implementations, one per backend (`MessageAccessMemory`, `MessageAccessPostgres`).
 - A ResourceAccess may call only utilities. It reaches its resource through a utility that wraps the driver (`DatabaseUtility`).
 - A ResourceAccess whose resource has storage exposes `migrate()`, which `StartupManager` calls at startup.
-- A ResourceAccess on Postgres owns **one schema**, named after its prefix (`calendar-access` → `calendar`, `user-access` → `user`), and every table it owns is in it. Implementations of the same contract share its schema; so do the services of one [module](#a-resourceaccess-module); no two modules share one. Its migration journal lives there too.
+- A ResourceAccess on Postgres owns **one schema**, named after its prefix (`calendar-access` → `calendar`), shared by its implementations and its module's services; see [persistence.md](persistence.md#tables-and-migrations).
 - A ResourceAccess with many verbs over one resource may be a **module** of services, each over one part of it; see [a ResourceAccess module](#a-resourceaccess-module).
 - A ResourceAccess never calls another ResourceAccess, an engine or a manager.
 
@@ -105,16 +105,12 @@ Each service is defined by a **contract**, which lives in its own package, separ
 
 ```text
 30_Packages/
-├── 10-skippy-startup-manager-contract/    10-skippy-startup-manager/
-├── 40-skippy-database-utility-contract/   40-skippy-database-utility-postgres/
+├── 10-skippy-account-manager-contract/    10-skippy-account-manager/
+├── 30-skippy-user-access-contract/        30-skippy-user-access-postgres/
 └── 40-skippy-queue-utility-contract/      40-skippy-queue-utility-postgres/
 ```
 
-| Contract                    | Implementations                                                        |
-| --------------------------- | ---------------------------------------------------------------------- |
-| `startup-manager-contract`  | `startup-manager`                                                      |
-| `database-utility-contract` | `database-utility-postgres`                                            |
-| `queue-utility-contract`    | `queue-utility-postgres` (tests run jobs on `Job.queueMemory` instead) |
+Every package today is listed in [building-services.md](building-services.md#the-packages-today).
 
 ### A ResourceAccess module
 
@@ -237,37 +233,7 @@ A ResourceAccess contract can ship a conformance suite that every implementation
 
 ### Manager to manager: queued jobs
 
-To hand work to another manager, a manager queues a **job**, declared in the target manager's contract package:
-
-```ts
-export const DeliveryJob = Job.make("delivery", {
-  payload: { messageId: Schema.String },
-});
-```
-
-- The calling manager depends on `DeliveryJob.Client` and calls `enqueue(payload)`.
-- A worker app runs the job with `Job.worker(DeliveryJob, (payload) => …)`. The handler is a **client**, so it may call only managers.
-- Jobs run on the `JobQueue` port. Apps provide it from `QueueUtility`: `Job.queueFrom(QueueUtility)`, with `QueueUtilityPostgres` (`30_Packages/40-skippy-queue-utility-postgres`) below it. Tests use `Job.queueMemory`. Delivery is at least once, so handlers must be safe to repeat.
-- A failed run is logged as a warning and retried with backoff (from 1 second, up to 5 minutes). After `maxAttempts` failed runs (10 unless `Job.make` says otherwise) the job is **dead-lettered**: it is logged as an error, counted in the `job_dead_lettered` metric, and never run again. Whatever it was meant to do must then be handled by hand.
-- When the queue itself fails, such as when the database is unreachable, the worker logs it and backs off (200 ms, doubling, up to 30 seconds) rather than retrying at once.
-
-### Managers as durable workflows
-
-`Manager.workflow` implements a manager contract with an `effect/workflow` workflow. The workflow body is held to the manager rules.
-
-```ts
-export const DeliveryManagerWorkflow = Manager.workflow(DeliveryManager, {
-  workflow: Delivery, // Workflow.make(…)
-  body: ({ messageId }) =>
-    Effect.gen(function* () {
-      yield* DurableClock.sleep({ name: "in-transit", duration: "5 seconds" });
-      yield* Activity.make({ name: "mark-delivered", execute: … });
-    }),
-  make: (handle) => ({ deliver: (id) => handle.execute({ messageId: id }) }),
-});
-```
-
-The app chooses the engine by providing `WorkflowEngine`: the worker uses the cluster engine on Postgres; tests use `WorkflowEngine.layerMemory`. Use `Manager.layer` for managers that aren't workflows. See [workflows.md](workflows.md).
+To hand work to another manager, a manager queues a **job**, declared in the target manager's contract package (`Job.make`). The calling manager depends on the job's client; a worker app runs it with `Job.worker`, whose handler is a **client**, so it may call only managers. Delivery is at least once. A manager whose sequence must survive restarts is implemented with `Manager.workflow`, which holds the workflow body to the manager rules. [Jobs](building-services.md#jobs) and [durable workflows](building-services.md#durable-workflows) show how, with retries, dead-lettering and testing.
 
 ### Clients
 
@@ -280,13 +246,9 @@ client.run(MessageAccess.use((a) => a.listRecent(10))); // compile error: Client
 
 Where an entry point runs effects some other way, such as an `effect/cli` command handler, wrap the effect in `Client.call(...)`. It applies the same check and returns the effect unchanged.
 
-### System startup
+### The welcome sample
 
-Before the apps start, `20_Apps/skippy-cli` runs `skippy startup`. The command is a client of `StartupManager`, which runs the startup steps in order. Those are migrations: `migrate()` on each ResourceAccess with storage, then on `QueueUtility` (today, the only step). Every schema change happens there, never in the apps. See [persistence.md](persistence.md).
-
-### The sample, end to end
-
-How the welcome sample's pieces fit together, as an example of a whole use case:
+A small system kept, analyzed but never run, in [`40_Ifx/system-map/test/__fixtures__/sample`](../40_Ifx/system-map/test/__fixtures__/sample), where you can read whole files. `WelcomeManager` welcomes someone now or later (a module of two services, `greetings` and `history`), `FormattingEngine` and `PunctuationEngine` build the text, `IdUtility` makes ids, `MessageAccess` stores the message and `DeliveryManager` delivers it later in a durable workflow. A whole use case:
 
 1. `web`'s home page calls `WelcomeManagerGreetings.greet("world")`, which builds the text with `FormattingEngine`, then ends it with `PunctuationEngine`, and stores nothing. `WelcomeManagerGreetings.welcome` does the same, then gets an id from `IdUtility` (which wraps `nanoid`) and stores the message through `MessageAccess`.
 2. **Welcome slowly** calls `WelcomeManagerGreetings.welcomeLater`. That stores a pending message and queues `DeliveryJob`.

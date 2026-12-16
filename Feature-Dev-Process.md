@@ -3,7 +3,7 @@
 How we take a feature from requirements to merged code. You (the product owner) own the
 requirements and every sign-off; Claude does the analysis, the design and the build. The process
 comes from the shared household calendar, with the changes we learned from it built in
-([what we changed and why](#lessons-from-the-calendar-feature)).
+([why](#why-the-process-looks-like-this)).
 
 ```text
 1. Requirements ─▶ 2. Design ─▶ 3. Refine ─▶ 4. Build ─▶ 5. Review ─▶ 6. Close out
@@ -19,12 +19,15 @@ While a feature is being built, everything about it sits in one folder:
 
 ```text
 10_Docs/designs/<feature>/
-  FunctionalRequirements.md      what it must do (you write it; Claude records decisions in it)
+  functional-requirements.md     what it must do (you write it; Claude records decisions in it)
   <feature>.design.json          the proposed services, contracts, calls and tables
 ```
 
-`just map` finds designs in these feature folders (and still in `10_Docs/designs/` itself), and
-`just design 10_Docs/designs/<feature>/<feature>.design.json` checks one.
+A design proposes changes to the services, their contracts, the calls between them and the tables,
+before any code is written; it doesn't cover how an operation does its work. Its format is in
+[system-map.md](10_Docs/system-map.md#designing-changes). `just map` finds designs in these feature
+folders, and `just design 10_Docs/designs/<feature>/<feature>.design.json` checks one: it lists what
+is still to build, and fails on any problem.
 
 When the feature is done, that folder goes away and one document replaces it:
 
@@ -36,12 +39,14 @@ When the feature is done, that folder goes away and one document replaces it:
 
 ## 1. Requirements
 
-**You:** write `10_Docs/designs/<feature>/FunctionalRequirements.md`: the overview, what is in and
+**You:** write `10_Docs/designs/<feature>/functional-requirements.md`: the overview, what is in and
 out of scope, the concepts, the behaviour and the rules. It describes what the feature does, not
 which services do it.
 
+`/define-feature` interviews you and writes this file once you confirm it.
+
 **If you describe a feature in chat instead** (as we did for sign-in), Claude writes it down as
-`FunctionalRequirements.md` first and asks you to confirm it before designing anything. Otherwise
+`functional-requirements.md` first and asks you to confirm it before designing anything. Otherwise
 the requirements only exist in a conversation that `/clear` will throw away.
 
 **Claude:** creates the branch `feature/<feature>` from an up-to-date `main`. Design and build go on
@@ -51,7 +56,7 @@ this one branch and ship as one PR, so the branch is named for the feature, not 
 
 Start with a prompt like:
 
-> Review 10_Docs/designs/<feature>/FunctionalRequirements.md, ask me the technical questions, then
+> Review 10_Docs/designs/<feature>/functional-requirements.md, ask me the technical questions, then
 > write the design. Don't implement anything yet.
 
 **Claude:**
@@ -61,7 +66,7 @@ Start with a prompt like:
 2. **Asks** the technical questions that change the design, at most two per round, each with a
    recommended option. Typical ones: what is in v1 and what waits, where the identity comes from,
    how scheduled work runs, what external accounts or credentials are needed.
-3. **Records the answers** in a `## Decisions` section at the end of `FunctionalRequirements.md`:
+3. **Records the answers** in a `## Decisions` section at the end of `functional-requirements.md`:
    one line each, with the date. Scope cuts go there too ("v1 leaves out recurrence rules, privacy
    rules and duplicate merging").
 4. **Writes** `10_Docs/designs/<feature>/<feature>.design.json`, starting with the fewest services
@@ -85,7 +90,7 @@ reloads within 2 seconds of each edit.
   silently;
 - answers "what is X / why is X" questions before changing anything, and changes it only once you
   say so;
-- adds every decision to `## Decisions` in `FunctionalRequirements.md`;
+- adds every decision to `## Decisions` in `functional-requirements.md`;
 - ends with the numbered **Open questions**, or "none".
 
 **When the map or the framework gets in the way** (the map can't show something, the framework
@@ -120,7 +125,7 @@ written down during design and never left in the chat.
 5. Runs `just ci` and `just uat`. The two can't run at once: if `just dev` is running, Claude asks
    you to stop it, runs `just uat`, and tells you when to start `just dev` again. It never skips
    `just uat` instead.
-6. Hands over with a **requirements checklist**: every requirement in `FunctionalRequirements.md`
+6. Hands over with a **requirements checklist**: every requirement in `functional-requirements.md`
    marked **built**, **deferred** (with the decision that deferred it) or **built differently**
    (and how). This answers "is there anything else in this feature?" before you need to ask, and
    it becomes the outline of the as-is doc.
@@ -170,8 +175,9 @@ against them before showing it to you.
 
 - **Few, deep services.** Start from the fewest that do the job. Most of the logic lives in the
   ResourceAccess, not in more services.
-- **One manager per area of the user's work**, each with few use cases: one `manage…` operation
-  that takes a tagged command, and one `query…` operation that takes a query object.
+- **One manager per area of the user's work**, a [module](10_Docs/system-taxonomy.md#managers) with
+  one service per family of use cases and one method per use case. Never a method that takes a
+  command union hiding several.
 - **Managers split by who drives them:** interactive setup (AccountManager) is not syncing
   (IntegrationManager, in the worker). A manager starts another manager's work only through a
   queued job.
@@ -185,30 +191,13 @@ against them before showing it to you.
 - **External grants are tracked**: store which scopes a token was granted, so a new feature knows
   when to ask for more.
 
-**Database:** the [table conventions](10_Docs/persistence.md#table-conventions). In short:
+**Database:** every [table convention](10_Docs/persistence.md#table-conventions) applies.
 
-- One Postgres schema per ResourceAccess, named after its prefix.
-- Auto-numbered `bigint` identity keys, the four audit columns, and a foreign key on every column
-  that refers to a row. `just check` enforces these.
-- Lookup tables for shared value sets, link tables for many-to-many, versioned rows for history,
-  no `household_id`, and no column without a purpose.
+## Why the process looks like this
 
-## Lessons from the calendar feature
-
-What happened while we built the calendar, and what this process does about it.
-
-| What happened                                                                                                                                                                                            | What we do now                                                                                                                         |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| The first design had about 20 services; it took a full round to cut it to 4. The second draft put the provider strategy on the manager.                                                                  | The [design checklist](#design-checklist) records these preferences, and Claude checks each draft against it.                          |
-| The schema took five rounds of review (single household, many-to-many, lookup tables, auto-numbered keys, audit fields, versioning) for things that are really standing conventions.                     | The same: they are in the checklist's **Database** section.                                                                            |
-| Decisions made in the design chat (v1 leaves out recurrence, privacy rules and merging; the member picker) weren't in any file. After `/clear`, you had to ask "is there anything else in this feature?" | Decisions go into `## Decisions` in the requirements as they are made, and the build ends with a requirements checklist.               |
-| The design session ran out of context twice, mostly because of map and framework work done in the middle of it.                                                                                          | Files carry the state, not the chat. Tooling fixes get their own commits, and a big one is offered its own branch.                     |
-| Map, framework and feature changes all landed in one PR of 131 files.                                                                                                                                    | Separate commits per concern, and the PR description has a section for each.                                                           |
-| The branch was named `docs/calendar-design` but carried the whole build.                                                                                                                                 | One branch per feature, `feature/<feature>`, from the start.                                                                           |
-| The design was saved in `10_Docs/designs/` instead of beside the requirements, because the map only looked there.                                                                                        | The map finds designs in feature folders.                                                                                              |
-| Google failed with a 403 that the log reported as just "HTTP 403".                                                                                                                                       | Errors from external services keep the provider's reason. When a cause was hard to find, the fix includes a better log line.           |
-| The setup steps in the sign-in doc were wrong (`aspire secret set` won't read a pipe), and the first manager email was never set.                                                                        | Setup is a `just` script with `setup` and `teardown` that checks what it depends on and fails loudly; Claude tries manual steps first. |
-| `just uat` sent real Entra invitations to fake addresses.                                                                                                                                                | UAT never calls a real external service, and the code refuses test addresses.                                                          |
-| `just uat` wasn't rerun before a push because it would have stopped your `just dev`.                                                                                                                     | Claude asks you to stop `just dev` for it, rather than skipping it.                                                                    |
-| Open questions were buried in long reports ("say if you'd rather…").                                                                                                                                     | Every design round ends with a numbered **Open questions** list.                                                                       |
-| The sign-in requirements were given only in chat.                                                                                                                                                        | Claude writes chat requirements to `FunctionalRequirements.md` and asks you to confirm them first.                                     |
+It comes from building the shared calendar. Most of its rules answer something that went wrong
+there: a first design of about 20 services, five schema review rounds over what are really
+standing conventions (now the checklist above), decisions lost to `/clear` (now `## Decisions` and
+the requirements checklist), a 131-file PR mixing map, framework and feature work (now separate
+commits), setup steps that were wrong (now `just` scripts Claude tries first), and `just uat`
+sending real Entra invitations (now UAT never calls a real external service).
