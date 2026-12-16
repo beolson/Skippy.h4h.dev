@@ -1,0 +1,176 @@
+{
+  "designVersion": 1,
+  "title": "Remove IntegrationManager",
+  "summary": "Syncing becomes a service of CalendarManager with one method, which claims the due accounts and syncs each. Other manager services ask for a sync through a queued job, even within CalendarManager. Unlinking an account and removing a member delete their data directly. The IntegrationManager packages and its three jobs go away.",
+  "services": [
+    {
+      "id": "@h4hkit/skippy-integration-manager-contract/integration-manager/sync",
+      "remove": true
+    },
+    {
+      "id": "@h4hkit/skippy-integration-manager-contract/integration-manager/cleanup",
+      "remove": true
+    },
+    {
+      "className": "CalendarManagerSync",
+      "id": "@h4hkit/skippy-calendar-manager-contract/calendar-manager/sync",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "notes": "Called only by the worker: every minute, and by the sync-calendars job. A service of its own so the web app doesn't have to provide the workflow engine, nor the worker the events.",
+      "operations": [
+        {
+          "name": "sync",
+          "signature": "sync(): Effect.Effect<SyncStarted, SyncFailed>",
+          "calls": [
+            "calendar-access/schedule#claimDue",
+            "user-access/credentials#open",
+            "calendar-access/provider#ingest",
+            "user-access/accounts#recordFailure",
+            "calendar-access/provider#digest",
+            "calendar-access/schedule#recordSync",
+            "calendar-access/schedule#recordSyncFailure"
+          ],
+          "notes": "Claims the due accounts (at most 100), then starts a durable workflow for each, without waiting for them. The workflow (open, ingest, digest, record) is private to the service and keeps its name and id, <accountId>/<dueAt>."
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-calendar-manager-contract/calendar-manager/calendars",
+      "operations": [
+        {
+          "name": "configure",
+          "calls": [
+            "user-access/accounts#get",
+            "calendar-access/schedule#calendars",
+            "calendar-access/schedule#configure",
+            "job:sync-calendars"
+          ],
+          "notes": "The first configure already makes the account due now; the job makes the sync start at once. Whichever of the job and the timer comes first claims it, so it syncs once."
+        },
+        {
+          "name": "sync",
+          "calls": [
+            "user-access/accounts#get",
+            "calendar-access/schedule#requestSync",
+            "job:sync-calendars",
+            "calendar-access/schedule#calendars"
+          ],
+          "notes": "Sync now: makes the account due, then queues the job. Never calls CalendarManagerSync directly, though it is in the same module."
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-account-manager-contract/account-manager/links",
+      "operations": [
+        {
+          "name": "complete",
+          "calls": [
+            "user-access/credentials#connect",
+            "calendar-access/schedule#requestSync",
+            "job:sync-calendars"
+          ],
+          "notes": "A reconnected account is made due, then the job is queued. One with no calendars chosen yet has no schedule, so the job finds nothing due."
+        },
+        {
+          "name": "unlink",
+          "calls": [
+            "user-access/accounts#get",
+            "user-access/credentials#disconnect",
+            "calendar-access/schedule#removeAccount",
+            "user-access/accounts#remove"
+          ],
+          "notes": "In this order, each step safe to repeat. If one fails, the account stays 'removing' and unlinking again finishes it, so the accounts page must keep Unlink enabled for such an account."
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-account-manager-contract/account-manager/members",
+      "operations": [
+        {
+          "name": "remove",
+          "calls": [
+            "user-access/members#list",
+            "user-access/accounts#list",
+            "calendar-access/schedule#removeAccount",
+            "user-access/accounts#remove",
+            "calendar-access/schedule#removeMember",
+            "user-access/members#remove"
+          ],
+          "notes": "When the events go too: each account's data, the account, the member's tags, and the member last. A member already removed can't be removed again, so the member must still be active for a retry to work. Keeping the events makes only the first and last calls."
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-calendar-access-contract/calendar-access/schedule",
+      "operations": [
+        {
+          "name": "requestSync",
+          "signature": "requestSync(accountId: number): Effect.Effect<void, CalendarAccessError>",
+          "calls": ["table:sync_schedules"],
+          "notes": "Makes the account due now. Does nothing if it has no schedule."
+        },
+        {
+          "name": "removeAccount",
+          "notes": "Now takes the account's advisory lock first, the one ingest and digest take, so it never runs during either."
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-calendar-access-contract/calendar-access/provider",
+      "operations": [
+        {
+          "name": "ingest",
+          "notes": "Once it has the lock, stops and lands nothing if the account's schedule is gone: the account was removed while it waited."
+        }
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "SyncStarted",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class SyncStarted extends Schema.Class<SyncStarted>(\"SyncStarted\")({\n  started: Schema.Int, // how many accounts were due\n}) {}"
+    },
+    {
+      "name": "SyncFailed",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class SyncFailed extends Schema.TaggedError<SyncFailed>()(\"SyncFailed\", {\n  message: Schema.String,\n  cause: Schema.optional(Schema.Defect()),\n}) {}",
+      "notes": "The due accounts couldn't be claimed. One account's failed sync is recorded on its schedule instead."
+    },
+    {
+      "name": "AccountNotFound",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "source": "export class AccountNotFound extends Schema.TaggedError<AccountNotFound>()(\"AccountNotFound\", {\n  id: Schema.Int,\n}) {}",
+      "notes": "CalendarManager's own, in place of AccountManager's: each contract owns its errors, so this one no longer depends on AccountManager's."
+    }
+  ],
+  "jobs": [
+    {
+      "id": "sync-account",
+      "remove": true
+    },
+    {
+      "id": "remove-account",
+      "remove": true
+    },
+    {
+      "id": "remove-member",
+      "remove": true
+    },
+    {
+      "id": "sync-calendars",
+      "package": "@h4hkit/skippy-calendar-manager-contract",
+      "handler": {
+        "client": "@h4hkit/skippy-worker",
+        "calls": ["calendar-manager/sync#sync"]
+      },
+      "notes": "SyncCalendarsJob: sync whatever is due, now rather than at the next minute. No payload: the schedule says which accounts are due. Each request is queued with its own id, <accountId>/<requestedAt>."
+    }
+  ],
+  "clients": [
+    {
+      "id": "@h4hkit/skippy-worker",
+      "calls": ["calendar-manager/sync#sync"]
+    }
+  ]
+}
