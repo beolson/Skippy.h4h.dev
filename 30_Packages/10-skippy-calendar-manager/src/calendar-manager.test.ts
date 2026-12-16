@@ -14,9 +14,9 @@ import {
   CalendarManagerCalendars as Calendars,
   CalendarManagerEvents as Events,
   EventDraft,
+  SyncCalendarsJob,
   SyncSettings,
 } from "@h4hkit/skippy-calendar-manager-contract";
-import { SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
 import { Job, JobQueue, ResourceAccess, Strategy } from "@h4hkit/service-ifx";
 import {
   AccountRecord,
@@ -146,6 +146,7 @@ const scheduleStub = (calls: Array<string>, scheduled: Set<number>) =>
         scheduled.add(accountId);
         return new AccountCalendarsRecord({ accountId, calendars: [] });
       }),
+    requestSync: (accountId) => Effect.sync(() => void calls.push(`request ${accountId}`)),
     claimDue: () => Effect.succeed([]),
     recordSync: () => Effect.void,
     recordSyncFailure: () => Effect.void,
@@ -183,7 +184,7 @@ const run = async <A, E>(
       const queue = yield* JobQueue;
       const queued: Array<unknown> = [];
       yield* queue
-        .take(SyncAccountJob.name, (item) => Effect.sync(() => void queued.push(item)))
+        .take(SyncCalendarsJob.name, (item) => Effect.sync(() => void queued.push(item)))
         .pipe(Effect.timeoutOption("20 millis"));
       return { result, queued };
     }).pipe(
@@ -194,7 +195,7 @@ const run = async <A, E>(
             providers,
             scheduleStub(calls, scheduled),
             eventsStub,
-            Job.client(SyncAccountJob),
+            Job.client(SyncCalendarsJob),
           ]),
           Layer.provideMerge(Job.queueMemory),
         ),
@@ -237,6 +238,16 @@ describe("calendar-manager", () => {
       Effect.flip(Calendars.use((m) => m.configure(1, 10, [999], settings))),
     );
     expect(unknown.result).toMatchObject({ reason: "unknown-calendar" });
+  });
+
+  test("sync now makes the account due, then queues the job", async () => {
+    const calls: Array<string> = [];
+    const { queued } = await run(
+      Calendars.use((m) => m.sync(1, 10)),
+      calls,
+    );
+    expect(calls).toEqual(["request 10"]);
+    expect(queued).toEqual([{}]);
   });
 
   test("calendars.list leaves out accounts being removed, and carries the last error", async () => {

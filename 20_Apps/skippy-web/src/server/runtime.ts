@@ -15,12 +15,8 @@ import {
   CalendarManagerCalendarsLive,
   CalendarManagerEventsLive,
 } from "@h4hkit/skippy-calendar-manager";
+import { SyncCalendarsJob } from "@h4hkit/skippy-calendar-manager-contract";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
-import {
-  RemoveAccountJob,
-  RemoveMemberJob,
-  SyncAccountJob,
-} from "@h4hkit/skippy-integration-manager-contract";
 import { QueueUtility } from "@h4hkit/skippy-queue-utility-contract";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
 import {
@@ -58,11 +54,7 @@ const Managers = Layer.mergeAll(
     UserAccessCredentialsPostgres,
     Calendar,
   ]),
-  Layer.provide([
-    Job.client(SyncAccountJob),
-    Job.client(RemoveAccountJob),
-    Job.client(RemoveMemberJob),
-  ]),
+  Layer.provide(Job.client(SyncCalendarsJob)),
   Layer.provide(Job.queueFrom(QueueUtility)),
   Layer.provide(QueueUtilityPostgres),
   Layer.provide(DatabaseUtilityPostgres),

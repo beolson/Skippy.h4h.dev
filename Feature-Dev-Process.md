@@ -178,9 +178,9 @@ against them before showing it to you.
 - **One manager per area of the user's work**, a [module](10_Docs/system-taxonomy.md#managers) with
   one service per family of use cases and one method per use case. Never a method that takes a
   command union hiding several.
-- **Managers split by who drives them:** interactive setup (AccountManager) is not syncing
-  (IntegrationManager, in the worker). A manager starts another manager's work only through a
-  queued job.
+- **Managers split by area of the business; services within a manager split by who drives them:**
+  syncing is CalendarManager's, in a service of its own because the worker runs it. A manager
+  service starts another's work only through a queued job, even in the same module.
 - **Variations are strategies inside one service**: one contract, a base class with the shared
   work, and one implementation per provider in its own package. Strategies go at the
   ResourceAccess layer, not the manager layer.

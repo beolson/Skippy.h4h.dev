@@ -8,7 +8,6 @@
   },
   "dependencies": {
     "@h4hkit/service-ifx": "workspace:*",
-    "@h4hkit/skippy-account-manager-contract": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

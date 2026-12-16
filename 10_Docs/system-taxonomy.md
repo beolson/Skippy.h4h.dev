@@ -24,13 +24,13 @@ Utilities        IdUtility, QueueUtility, …             cross-cutting, used by
 
 Calls go **down** the layers, never up. Sideways calls are allowed only where the table below says so.
 
-| Layer              | Encapsulates the volatility in…                                                      | May call                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| **Client**         | Who uses the system and how: web pages, server functions, job workers, a CLI         | Managers only                                                                |
-| **Manager**        | The sequence of a use case: the order and timing of its steps                        | Engines, ResourceAccess, utilities; another manager **only by a queued job** |
-| **Engine**         | How a business activity is carried out: rules, calculations, algorithms              | Utilities                                                                    |
-| **ResourceAccess** | How a resource is reached: where data is kept, which backend, the resource's own API | Utilities                                                                    |
-| **Utility**        | A cross-cutting capability any layer may need: ids, queues, a 3rd-party library      | Services that aren't ours, never managers, engines or ResourceAccess         |
+| Layer              | Encapsulates the volatility in…                                                      | May call                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| **Client**         | Who uses the system and how: web pages, server functions, job workers, a CLI         | Managers only                                                                        |
+| **Manager**        | The sequence of a use case: the order and timing of its steps                        | Engines, ResourceAccess, utilities; another manager service **only by a queued job** |
+| **Engine**         | How a business activity is carried out: rules, calculations, algorithms              | Utilities                                                                            |
+| **ResourceAccess** | How a resource is reached: where data is kept, which backend, the resource's own API | Utilities                                                                            |
+| **Utility**        | A cross-cutting capability any layer may need: ids, queues, a 3rd-party library      | Services that aren't ours, never managers, engines or ResourceAccess                 |
 
 ### Clients
 
@@ -44,10 +44,11 @@ Clients are the system's entry points: the web app's server functions, the worke
 A manager encapsulates the **sequence** of a family of use cases: which steps happen, in what order and when. When the business changes _what we do_, the change belongs in a manager.
 
 - A manager is a **module** of services, one for each family of use cases it runs: `AccountManager` is its `members`, `links` and `session` services. Each service has its own contract with one method per use case (`members.add`, `members.invite`, `members.remove`), so the system map shows every use case, and no method takes a command that hides several. A manager with one family of use cases is a module of one service, named after the module: `StartupManager`.
-- The services of a module never call each other: like managers, they are separate entry points. What they share (configuration, mapping records to the contract's types) is private code in the module's implementation package.
+- **Managers split by area of the business; services within a manager split by who drives them.** Syncing is the calendar's work, so it is `calendar-manager/sync`, not a manager of its own; it is a service of its own because the worker runs it, and the web app shouldn't have to provide what it needs.
+- The services of a module never call each other directly: like managers, they are separate entry points. One that needs another queues a job, as below. What they share (configuration, mapping records to the contract's types) is private code in the module's implementation package.
 - Managers orchestrate; they don't hold business rules (those go in engines) or know how data is stored (that goes in ResourceAccess).
 - A manager may call engines, ResourceAccess and utilities.
-- A manager **never calls another manager directly**. To hand work on, it queues a job that the other manager runs later. This is how long-running work, such as background jobs, leaves the request that started it.
+- A manager service **never calls another directly**, whether it is in another manager or in the same module. To hand work on, it queues a job that the other service runs later: `CalendarManagerCalendars` queues `SyncCalendarsJob` for `CalendarManagerSync`. This is how long-running work, such as background jobs, leaves the request that started it.
 - A manager whose sequence must survive restarts, or that waits a long time, is a **durable workflow**. Others are plain managers, including `StartupManager`, which runs before there is a database to hold workflow state.
 - Examples: `StartupManager` (what must happen before the apps start), `AccountManager` (`members`, `links`, `session`); in the sample, `WelcomeManager` (`greetings`, now or later, and `history`) and `DeliveryManager` (delivering a message after a delay).
 
@@ -135,7 +136,7 @@ A ResourceAccess with many verbs over one resource may be split, like a manager,
 | `user-access/accounts`    | `UserAccessAccounts`    | the connected accounts and their status, never their credentials                    |
 | `user-access/credentials` | `UserAccessCredentials` | connecting (Google OAuth, iCloud), and encrypting, opening and revoking credentials |
 
-Only the services that call `credentials` can reach a secret, and the map shows which they are: AccountManager's `links`, CalendarManager's `calendars` and IntegrationManager's `sync`. Only its layer reads `CREDENTIALS_KEY`, so an app that doesn't build it, such as `skippy startup`, never gets the key.
+Only the services that call `credentials` can reach a secret, and the map shows which they are: AccountManager's `links`, CalendarManager's `calendars` and CalendarManager's `sync`. Only its layer reads `CREDENTIALS_KEY`, so an app that doesn't build it, such as `skippy startup`, never gets the key.
 
 ### Base classes
 
@@ -173,7 +174,7 @@ These rules come from a C# method, where names are written in Pascal case. In Ja
 1. **A service name has two parts.** One word for the prefix, then the service's type as the suffix: `welcome-manager` (class `WelcomeManager`). `background-welcome-manager` breaks the rule. A module's service adds one more word, a noun for its family of use cases or its part of the resource, after the module: `account-manager/members` (class `AccountManagerMembers`), `calendar-access/events` (class `CalendarAccessEvents`). Only managers and ResourceAccess form modules.
 2. **The suffix is always the type:** `manager`, `engine`, `access` (for ResourceAccess) or `utility`.
 3. **The prefix depends on the type:**
-   - **Managers:** a noun for the volatility the manager encapsulates in its use cases: `welcome-manager`, `delivery-manager`, `startup-manager`. A module's service: a noun for the family of use cases, `account-manager/members`, `integration-manager/cleanup`.
+   - **Managers:** a noun for the volatility the manager encapsulates in its use cases: `welcome-manager`, `delivery-manager`, `startup-manager`. A module's service: a noun for the family of use cases, `account-manager/members`, `calendar-manager/events`.
    - **Engines:** a noun for the activity the engine encapsulates: `formatting-engine`, `punctuation-engine`.
    - **ResourceAccess:** a noun for the resource, or for the data it provides to the use cases: `message-access`.
    - **Utilities:** a noun for what it provides: `id-utility`, `queue-utility`.
@@ -233,7 +234,7 @@ A ResourceAccess contract can ship a conformance suite that every implementation
 
 ### Manager to manager: queued jobs
 
-To hand work to another manager, a manager queues a **job**, declared in the target manager's contract package (`Job.make`). The calling manager depends on the job's client; a worker app runs it with `Job.worker`, whose handler is a **client**, so it may call only managers. Delivery is at least once. A manager whose sequence must survive restarts is implemented with `Manager.workflow`, which holds the workflow body to the manager rules. [Jobs](building-services.md#jobs) and [durable workflows](building-services.md#durable-workflows) show how, with retries, dead-lettering and testing.
+To hand work to another manager, or to another service of its own module, a manager queues a **job**, declared in the target manager's contract package (`Job.make`). The calling manager depends on the job's client; a worker app runs it with `Job.worker`, whose handler is a **client**, so it may call only managers. Delivery is at least once. A manager whose sequence must survive restarts is implemented with `Manager.workflow`, which holds the workflow body to the manager rules. [Jobs](building-services.md#jobs) and [durable workflows](building-services.md#durable-workflows) show how, with retries, dead-lettering and testing.
 
 ### Clients
 

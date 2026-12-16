@@ -1,5 +1,4 @@
-import { AccountNotFound } from "@h4hkit/skippy-account-manager-contract";
-import { Manager } from "@h4hkit/service-ifx";
+import { Job, Manager } from "@h4hkit/service-ifx";
 import { type Effect, Schema } from "effect";
 
 /** Where an event comes from: local for one created here. The codes of the `providers` lookup table. */
@@ -41,6 +40,11 @@ export class AccountCalendars extends Schema.Class<AccountCalendars>("AccountCal
   syncFailedAt: Schema.optional(Schema.DateTimeUtc), // only while the last sync failed
   syncFailure: Schema.optional(Schema.String),
   lastError: Schema.optional(Schema.String), // the connection's: a revoked credential
+}) {}
+
+/** The account isn't there, or isn't the member's. */
+export class AccountNotFound extends Schema.TaggedError<AccountNotFound>()("AccountNotFound", {
+  id: Schema.Int,
 }) {}
 
 export class CalendarRejected extends Schema.TaggedError<CalendarRejected>()("CalendarRejected", {
@@ -122,8 +126,8 @@ export class EventRejected extends Schema.TaggedError<EventRejected>()("EventRej
 
 /**
  * For each of a member's connected accounts, which of its calendars to sync and how often, called
- * only from the web app. It never connects an account (AccountManager) and never syncs
- * (IntegrationManager): `sync` queues IntegrationManager's `sync-account` job.
+ * only from the web app. It never connects an account (AccountManager) and never syncs itself: it
+ * makes the account due and queues `SyncCalendarsJob`, which runs CalendarManagerSync in the worker.
  */
 export class CalendarManagerCalendars extends Manager.Contract<
   CalendarManagerCalendars,
@@ -142,7 +146,7 @@ export class CalendarManagerCalendars extends Manager.Contract<
       calendarIds: ReadonlyArray<number>,
       settings: SyncSettings,
     ): Effect.Effect<AccountCalendars, AccountNotFound | CalendarRejected>;
-    /** Sync now: queues a sync of the account. */
+    /** Sync now: makes the account due, and queues a sync. */
     sync(
       memberId: number,
       accountId: number,
@@ -180,3 +184,34 @@ export class CalendarManagerEvents extends Manager.Contract<
     ): Effect.Effect<CalendarEvent, EventNotFound>;
   }
 >()("@h4hkit/skippy-calendar-manager-contract/calendar-manager/events") {}
+
+/** How many accounts were due, and so had a sync started. */
+export class SyncStarted extends Schema.Class<SyncStarted>("SyncStarted")({
+  started: Schema.Int,
+}) {}
+
+/** The due accounts couldn't be claimed. One account's failed sync is on its schedule instead. */
+export class SyncFailed extends Schema.TaggedError<SyncFailed>()("SyncFailed", {
+  message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
+
+/**
+ * Syncs whatever is due now, rather than at the worker's next tick. Queued by a manager service
+ * that has just made an account due; the schedule says which accounts those are, so the job
+ * carries nothing. Queued with id `<accountId>/<requestedAt>`.
+ */
+export const SyncCalendarsJob = Job.make("sync-calendars", { payload: {} });
+
+/**
+ * Syncing, in the worker only: on its timer, and for `SyncCalendarsJob`. `sync` claims the
+ * accounts that are due and starts a durable workflow for each, which ingests the provider's raw
+ * changes into landing tables, then digests them into the shared calendar.
+ */
+export class CalendarManagerSync extends Manager.Contract<
+  CalendarManagerSync,
+  {
+    /** Starts a sync of every account that is due, without waiting for them. */
+    sync(): Effect.Effect<SyncStarted, SyncFailed>;
+  }
+>()("@h4hkit/skippy-calendar-manager-contract/calendar-manager/sync") {}

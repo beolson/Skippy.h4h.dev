@@ -34,11 +34,13 @@ uat`), a dev-only sign-in takes its place.
   - **Keep their events on the calendar.** The events stay, tagged with the member as before (the
     removed member keeps their name and color for those tags). Their linked accounts are
     disconnected and never sync again.
-  - **Remove their events.** A queued job removes each linked account with its synced events, takes
+  - **Remove their events.** Skippy removes each linked account with its synced events, takes
     the member's tag off the household's own events, and deletes an event of ours that no one else
     is on, as a new version, so it stays recoverable from its history.
 
-  Either way, the member is out at once: their next request goes to sign-in, and their linked
+    The member is removed last, so if this fails part way a manager can remove them again.
+
+  Once removed, the member is out at once: their next request goes to sign-in, and their linked
   accounts' credentials are wiped. A guest Skippy invited is also deleted from Entra.
 
 - **Bulk changes** (managers). **Select** shows checkboxes on the household list; with members
@@ -59,11 +61,10 @@ uat`), a dev-only sign-in takes its place.
   `members`, whose changes each take the actor's id, and whose `list()` returns removed members
   too, so their tags on kept events still show a name and color.
   `UserAccessMembers` ([30-skippy-user-access-postgres](../../30_Packages/30-skippy-user-access-postgres))
-  keeps the members and reaches the Entra directory. `just map` shows every operation. Removing events is the
-  `remove-member` job, run in the worker by IntegrationManager's `cleanup.removeMember`, which calls
-  `CalendarAccessSchedule.removeAccount` and `UserAccessAccounts.remove` for each of the member's accounts
-  and then `CalendarAccessSchedule.removeMember` for the tags. The job's id is the member's id, and every
-  step is safe to repeat.
+  keeps the members and reaches the Entra directory. `just map` shows every operation. To remove a
+  member with their events, `members.remove` calls `CalendarAccessSchedule.removeAccount` and
+  `UserAccessAccounts.remove` for each of their accounts, then `CalendarAccessSchedule.removeMember`
+  for the tags, then `UserAccessMembers.remove`. Every step before the last is safe to repeat.
 - **Signing in.** `/auth/login` sends the browser to Entra (the OIDC authorization code flow, with
   PKCE, as a confidential client, `prompt=select_account`). What the callback must check (state,
   nonce, PKCE verifier, where to return) waits in a second sealed cookie, `skippy-sign-in`, for 10
@@ -96,8 +97,8 @@ uat`), a dev-only sign-in takes its place.
   is how "send again" works. If a removed member still holds that object id, it is released to the
   new member first.
 - **Removing.** `UserAccessMembers.remove`, in one transaction: the member's status becomes
-  `removed` and their email is cleared; every linked account loses its credential and scopes and
-  becomes `removing` (events removed) or `disconnected` (events kept). Then, only if Skippy invited
+  `removed` and their email is cleared; every linked account still there (those of a member whose events are
+  kept) loses its credential and scopes and becomes `disconnected`. Then, only if Skippy invited
   the member, it asks Graph for the user and deletes it only if its `userType` is `Guest`: a member
   of the tenant (someone with a hero4hire account) is never deleted. If Graph refuses, the member is
   removed anyway and AccountManager logs a warning; the guest is left for you to delete by hand.

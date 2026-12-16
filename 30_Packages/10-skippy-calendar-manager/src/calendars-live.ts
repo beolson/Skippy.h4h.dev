@@ -1,4 +1,3 @@
-import { AccountNotFound } from "@h4hkit/skippy-account-manager-contract";
 import {
   type AccountCalendarsRecord,
   CalendarAccessProvider,
@@ -7,13 +6,14 @@ import {
 } from "@h4hkit/skippy-calendar-access-contract";
 import {
   AccountCalendars,
+  AccountNotFound,
   Calendar,
   CalendarManagerCalendars,
   CalendarRejected,
+  SyncCalendarsJob,
   SyncSettings,
   SyncSummary,
 } from "@h4hkit/skippy-calendar-manager-contract";
-import { SyncAccountJob } from "@h4hkit/skippy-integration-manager-contract";
 import { Manager, Strategy } from "@h4hkit/service-ifx";
 import {
   type AccountRecord,
@@ -64,7 +64,7 @@ const toCalendars = (account: AccountRecord, record: AccountCalendarsRecord | un
 
 /**
  * Each account's calendars and their sync settings. It never syncs: Sync now, and the first sync
- * after calendars are chosen, queue IntegrationManager's `sync-account` job.
+ * after calendars are chosen, queue `SyncCalendarsJob` for CalendarManagerSync, in the worker.
  */
 export const CalendarManagerCalendarsLive = Manager.layer(
   CalendarManagerCalendars,
@@ -75,15 +75,13 @@ export const CalendarManagerCalendarsLive = Manager.layer(
     // the implementation by the account's provider.
     const calendar = yield* CalendarAccessSchedule;
     const providers = yield* Strategy.of(CalendarAccessProvider);
-    const syncs = yield* SyncAccountJob.Client;
+    const syncs = yield* SyncCalendarsJob.Client;
 
+    /** Syncs the account at once; it must be due already. If the job is lost, the timer finds it. */
     const queueSync = (accountId: number) =>
       Effect.gen(function* () {
         const requestedAt = yield* DateTime.now;
-        yield* syncs.enqueue(
-          { accountId, requestedAt },
-          { id: `${accountId}/${DateTime.formatIso(requestedAt)}` },
-        );
+        yield* syncs.enqueue({}, { id: `${accountId}/${DateTime.formatIso(requestedAt)}` });
       }).pipe(Effect.orDie);
 
     /** The account, if it is the member's and connected. */
@@ -195,7 +193,7 @@ export const CalendarManagerCalendarsLive = Manager.layer(
           }),
         )
         .pipe(Effect.orDie);
-      // The first configure: catch up at once rather than wait for the sweep.
+      // The first configure makes the account due: catch up at once rather than wait for the timer.
       if (!before?.schedule) yield* queueSync(account.id);
       return toCalendars(account, after);
     });
@@ -205,6 +203,7 @@ export const CalendarManagerCalendarsLive = Manager.layer(
       accountId: number,
     ) {
       const account = yield* connected(memberId, accountId);
+      yield* calendar.requestSync(account.id).pipe(Effect.orDie);
       yield* queueSync(account.id);
       return yield* current(account);
     });
