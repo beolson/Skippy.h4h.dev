@@ -31,7 +31,8 @@ Signing in and managing the household's members are a separate feature: see
   ones the household sees. Calendars gone from the provider show as "no longer there".
 - Sync settings per account: every 5–1440 minutes (default 15), 0–365 days back (default 30),
   1–365 days ahead (default 183). **Save** stores them; the first save syncs at once.
-- **Sync now** queues an immediate sync.
+- **Sync now** queues an immediate sync. The card shows "Syncing…" and reads the account again every 2
+  seconds until the result appears, for at most 2 minutes; so does the first save.
 - **Approve it** appears when a connected account's grant misses a feature the app now requires
   (Google only; see [Scopes and features](#scopes-and-features)).
 - **Unlink** removes the account and all its events from the calendar.

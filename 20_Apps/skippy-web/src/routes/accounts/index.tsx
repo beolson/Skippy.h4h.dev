@@ -2,10 +2,10 @@ import { Button } from "@h4hkit/skippy-ui/components/button";
 import { Input } from "@h4hkit/skippy-ui/components/input";
 import { Label } from "@h4hkit/skippy-ui/components/label";
 import { type Account, LinkStart, LinkUpdate } from "@h4hkit/skippy-account-manager-contract";
-import type { AccountCalendars, SyncSummary } from "@h4hkit/skippy-calendar-manager-contract";
+import { AccountCalendars, type SyncSummary } from "@h4hkit/skippy-calendar-manager-contract";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Schema } from "effect";
-import { useMemo, useState } from "react";
+import { DateTime, Schema } from "effect";
+import { useEffect, useMemo, useState } from "react";
 import { Header } from "@/components/header";
 import { useSession } from "@/lib/session";
 import { dateTimeLabel } from "@/lib/time";
@@ -45,6 +45,40 @@ const syncSummaryLabel = (sync: SyncSummary) => {
     sync.removed > 0 ? `${sync.removed} removed` : undefined,
   ].filter((each) => each !== undefined);
   return `${events(sync.fetched)} fetched, ${changes.length > 0 ? changes.join(", ") : "no changes"}`;
+};
+
+/** Tells one sync's result from the next: when it finished or failed, or why the account stopped. */
+const syncResult = (calendars: AccountCalendars | undefined) =>
+  [
+    calendars?.lastSyncedAt && DateTime.toEpochMillis(calendars.lastSyncedAt),
+    calendars?.syncFailedAt && DateTime.toEpochMillis(calendars.syncFailedAt),
+    calendars?.lastError,
+  ].join("|");
+
+/**
+ * Follows a sync that was just queued. The worker runs it, so the page reads the account again
+ * every 2 seconds until its result changes, for at most 2 minutes.
+ */
+const useSyncing = (calendars: AccountCalendars | undefined) => {
+  const router = useRouter();
+  const [queued, setQueued] = useState<{ before: string; slow: boolean }>();
+  const waiting = queued !== undefined && queued.before === syncResult(calendars);
+  const polling = waiting && !queued.slow;
+  useEffect(() => {
+    if (!polling) return;
+    const poll = setInterval(() => void router.invalidate(), 2_000);
+    const giveUp = setTimeout(() => setQueued((now) => now && { ...now, slow: true }), 120_000);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(giveUp);
+    };
+  }, [polling, router]);
+  return {
+    state: waiting ? (queued.slow ? ("slow" as const) : ("syncing" as const)) : undefined,
+    /** Starts following, from the account as it was when its sync was queued. */
+    follow: (queuedFrom: AccountCalendars) =>
+      setQueued({ before: syncResult(queuedFrom), slow: false }),
+  };
 };
 
 /** What beginLink (where to go) or updateLink (where to go, or nothing missing) answers. */
@@ -225,14 +259,22 @@ function AccountCard({
   }));
   const [message, setMessage] = useState<{ text: string; error: boolean }>();
   const [busy, setBusy] = useState(false);
+  const syncing = useSyncing(calendars);
 
-  const act = async (action: () => Promise<Outcome<unknown>>, done: string) => {
+  const act = async (
+    action: () => Promise<Outcome<unknown>>,
+    done: string | undefined,
+    queuesSync = false,
+  ) => {
     setBusy(true);
     setMessage(undefined);
     const result = await action();
     setBusy(false);
-    setMessage(result.ok ? { text: done, error: false } : { text: result.message, error: true });
-    if (result.ok) await onChanged();
+    if (!result.ok) return setMessage({ text: result.message, error: true });
+    if (done !== undefined) setMessage({ text: done, error: false });
+    // From the answer, not the page: a scheduled sync may have finished since the page was read.
+    if (queuesSync) syncing.follow(decode(AccountCalendars, result.value));
+    await onChanged();
   };
 
   const connected = account.status === "connected";
@@ -303,16 +345,20 @@ function AccountCard({
                 size="sm"
                 disabled={busy}
                 onClick={() =>
-                  act(
-                    () => syncNow({ data: { accountId: account.id } }),
-                    "Sync queued: events appear shortly.",
-                  )
+                  act(() => syncNow({ data: { accountId: account.id } }), undefined, true)
                 }
               >
                 Sync now
               </Button>
             )}
           </div>
+          {syncing.state && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {syncing.state === "syncing"
+                ? "Syncing…"
+                : "Still syncing. Refresh the page later to see the result."}
+            </p>
+          )}
           {calendars?.syncFailedAt && (
             <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
               The last sync failed {dateTimeLabel(calendars.syncFailedAt)}
@@ -347,6 +393,8 @@ function AccountCard({
                       },
                     }),
                   "Saved.",
+                  // The first save syncs at once.
+                  calendars?.settings === undefined,
                 );
               }}
             >
