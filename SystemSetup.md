@@ -132,23 +132,30 @@ again.
 `just dev` and `just uat` go through the apphost, which sets everything above from its secrets. This
 is every variable the apps read, for running one on its own:
 
-| Variable                   | Apps      | Required   | Meaning                                                                         |
-| -------------------------- | --------- | ---------- | ------------------------------------------------------------------------------- |
-| `DB_URI`                   | all       | yes        | The Postgres connection string.                                                 |
-| `LOG_LEVEL`                | all       | no         | Minimum Effect log level; `Info` by default.                                    |
-| `CREDENTIALS_KEY`          | all       | yes        | The credentials key: a random string of at least 32 characters.                 |
-| `CREDENTIALS_KEY_ID`       | all       | no         | The key's id, stored with every ciphertext; `k1` by default.                    |
-| `GOOGLE_CLIENT_ID`         | all       | for Google | The OAuth client's id.                                                          |
-| `GOOGLE_CLIENT_SECRET`     | all       | for Google | The OAuth client's secret.                                                      |
-| `GOOGLE_REDIRECT_URI`      | all       | for Google | The registered redirect URI. Google is offered only when all three are set.     |
-| `REQUIRED_FEATURES`        | web       | no         | What every connection must allow, comma-separated; `calendar.read` by default.  |
-| `ENTRA_TENANT_ID`          | all       | for Entra  | The tenant. ID tokens must carry it as `tid`.                                   |
-| `ENTRA_CLIENT_ID`          | all       | for Entra  | The app registration.                                                           |
-| `ENTRA_CLIENT_SECRET`      | all       | for Entra  | Its secret: for sign-in (web) and Graph (UserAccessMembers).                    |
-| `ENTRA_REDIRECT_URI`       | all       | for Entra  | The registered callback. Its origin is where invited guests land.               |
-| `BOOTSTRAP_MANAGER_EMAILS` | all       | no         | Comma-separated: who becomes a manager on first sign-in, without an invitation. |
-| `SESSION_KEY`              | web       | yes        | Seals the session cookie: a random string of at least 32 characters.            |
-| `AUTH_DEV_LOGIN`           | web (dev) | no         | `true` turns on dev sign-in, in a dev build only.                               |
+| Variable                   | Apps         | Required   | Meaning                                                                         |
+| -------------------------- | ------------ | ---------- | ------------------------------------------------------------------------------- |
+| `DB_URI`                   | all          | yes        | The Postgres connection string.                                                 |
+| `LOG_LEVEL`                | all          | no         | Minimum Effect log level; `Info` by default.                                    |
+| `CREDENTIALS_KEY`          | all          | yes        | The credentials key: a random string of at least 32 characters.                 |
+| `CREDENTIALS_KEY_ID`       | all          | no         | The key's id, stored with every ciphertext; `k1` by default.                    |
+| `GOOGLE_CLIENT_ID`         | all          | for Google | The OAuth client's id.                                                          |
+| `GOOGLE_CLIENT_SECRET`     | all          | for Google | The OAuth client's secret.                                                      |
+| `GOOGLE_REDIRECT_URI`      | all          | for Google | The registered redirect URI. Google is offered only when all three are set.     |
+| `REQUIRED_FEATURES`        | web          | no         | What every connection must allow, comma-separated; `calendar.read` by default.  |
+| `ENTRA_TENANT_ID`          | all          | for Entra  | The tenant. ID tokens must carry it as `tid`.                                   |
+| `ENTRA_CLIENT_ID`          | all          | for Entra  | The app registration.                                                           |
+| `ENTRA_CLIENT_SECRET`      | all          | for Entra  | Its secret: for sign-in (web) and Graph (UserAccessMembers).                    |
+| `ENTRA_REDIRECT_URI`       | all          | for Entra  | The registered callback. Its origin is where invited guests land.               |
+| `BOOTSTRAP_MANAGER_EMAILS` | all          | no         | Comma-separated: who becomes a manager on first sign-in, without an invitation. |
+| `SESSION_KEY`              | web          | yes        | Seals the session cookie: a random string of at least 32 characters.            |
+| `AUTH_DEV_LOGIN`           | web (dev)    | no         | `true` turns on dev sign-in, in a dev build only.                               |
+| `S3_ENDPOINT`              | startup, web | yes        | The S3 endpoint photos are kept at, such as Garage's S3 API.                    |
+| `S3_REGION`                | startup, web | no         | The bucket's region; `garage` by default.                                       |
+| `S3_ACCESS_KEY_ID`         | startup, web | yes        | The access key's id.                                                            |
+| `S3_SECRET_ACCESS_KEY`     | startup, web | yes        | The access key's secret.                                                        |
+| `S3_BUCKET`                | startup, web | yes        | The bucket. `startup` makes it if it isn't there.                               |
+
+Locally, Aspire runs [Garage](https://garagehq.deuxfleurs.fr/) (`50_Infrastructure/garage/garage.toml`) with one node and its data in the `skippy-garage` volume, makes a key for each run and sets the `S3_*` variables; there is nothing to set up. Elsewhere, give the apps a bucket and a key that can read and write it.
 
 `startup` needs the credentials key too, because it builds the same services to migrate their
 tables. Without all four `ENTRA_*` settings, sign-in with Entra is off and the directory is local.

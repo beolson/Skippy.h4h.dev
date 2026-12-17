@@ -36,6 +36,8 @@ skippy startup  (20_Apps/skippy-cli: a client)
        ├─ UserAccessMembers.migrate() — user.*: members, accounts (first: calendar.* refers to them)
        ├─ CalendarAccessSchedule.migrate() — calendar.*, for the whole calendar-access module
        │    └─ DatabaseUtility     — Drizzle
+       ├─ StorageUtility.migrate() — the photo bucket, if it isn't there
+       ├─ KitchenAccessGroceries.migrate() — kitchen.*, for the whole kitchen-access module
        └─ QueueUtility.migrate()   — the job queue table
 ```
 

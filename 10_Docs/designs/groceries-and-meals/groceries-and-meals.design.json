@@ -17,16 +17,16 @@
         },
         {
           "name": "add",
-          "signature": "add(actorId: number, draft: ItemDraft, duplicate: \"refuse\" | \"allow\"): Effect.Effect<GroceryItem, DuplicateItem | ItemRejected>",
+          "signature": "add( actorId: number, draft: ItemDraft, duplicate: \"refuse\" | \"allow\", ): Effect.Effect<GroceryItem, DuplicateItem | ItemRejected>",
           "calls": ["kitchen-access/groceries#add"],
           "notes": "FR-1–4. With duplicate \"refuse\", a name already on the list fails with DuplicateItem carrying the existing item, so the page can offer leave, add a second, or change it."
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, itemId: number, draft: ItemDraft): Effect.Effect<GroceryItem, ItemNotFound | ItemRejected>",
+          "signature": "update( actorId: number, itemId: number, draft: ItemDraft, ): Effect.Effect<GroceryItem, ItemNotFound | ItemRejected>",
           "calls": [
-            "user-access/members#get",
             "kitchen-access/groceries#get",
+            "user-access/members#get",
             "kitchen-access/groceries#update"
           ],
           "notes": "FR-5: own items, or any for a manager."
@@ -35,8 +35,8 @@
           "name": "remove",
           "signature": "remove(actorId: number, itemId: number): Effect.Effect<void, ItemNotFound | ItemRejected>",
           "calls": [
-            "user-access/members#get",
             "kitchen-access/groceries#get",
+            "user-access/members#get",
             "kitchen-access/groceries#remove"
           ],
           "notes": "FR-5."
@@ -71,7 +71,7 @@
         },
         {
           "name": "markNotFound",
-          "signature": "markNotFound(actorId: number, itemId: number, storeId: Option.Option<number>): Effect.Effect<GroceryItem, ItemNotFound>",
+          "signature": "markNotFound( actorId: number, itemId: number, storeId: Option.Option<number>, ): Effect.Effect<GroceryItem, ItemNotFound>",
           "calls": ["kitchen-access/groceries#markNotFound"],
           "notes": "FR-18."
         },
@@ -89,7 +89,7 @@
         },
         {
           "name": "markWrong",
-          "signature": "markWrong(actorId: number, itemId: number, reason: string): Effect.Effect<GroceryItem, ItemNotFound>",
+          "signature": "markWrong( actorId: number, itemId: number, reason: string, ): Effect.Effect<GroceryItem, ItemNotFound | ItemRejected>",
           "calls": ["kitchen-access/groceries#markWrong"],
           "notes": "FR-23."
         },
@@ -125,7 +125,7 @@
         },
         {
           "name": "rename",
-          "signature": "rename(actorId: number, storeId: number, name: string): Effect.Effect<Store, StoreNotFound | StoreRejected>",
+          "signature": "rename( actorId: number, storeId: number, name: string, ): Effect.Effect<Store, StoreNotFound | StoreRejected>",
           "calls": ["user-access/members#get", "kitchen-access/groceries#renameStore"]
         },
         {
@@ -162,10 +162,10 @@
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, recipeId: number, draft: RecipeDraft): Effect.Effect<Recipe, RecipeNotFound | RecipeRejected>",
+          "signature": "update( actorId: number, recipeId: number, draft: RecipeDraft, ): Effect.Effect<Recipe, RecipeNotFound | RecipeRejected>",
           "calls": [
-            "user-access/members#get",
             "kitchen-access/recipes#get",
+            "user-access/members#get",
             "kitchen-access/recipes#update"
           ],
           "notes": "FR-27."
@@ -174,15 +174,15 @@
           "name": "remove",
           "signature": "remove(actorId: number, recipeId: number): Effect.Effect<void, RecipeNotFound | RecipeRejected>",
           "calls": [
-            "user-access/members#get",
             "kitchen-access/recipes#get",
+            "user-access/members#get",
             "kitchen-access/recipes#remove"
           ],
           "notes": "FR-27, 31."
         },
         {
           "name": "review",
-          "signature": "review(actorId: number, recipeId: number, review: ReviewDraft): Effect.Effect<Recipe, RecipeNotFound>",
+          "signature": "review( actorId: number, recipeId: number, review: ReviewDraft, ): Effect.Effect<Recipe, RecipeNotFound>",
           "calls": ["kitchen-access/recipes#review"],
           "notes": "FR-28: one per member, replaced when changed."
         },
@@ -214,7 +214,7 @@
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, mealId: number, draft: MealDraft): Effect.Effect<PlannedMeal, MealNotFound | MealRejected>",
+          "signature": "update( actorId: number, mealId: number, draft: MealDraft, ): Effect.Effect<PlannedMeal, MealNotFound | MealRejected>",
           "calls": ["user-access/members#get", "kitchen-access/meals#update"],
           "notes": "FR-35: change or move."
         },
@@ -232,25 +232,25 @@
         },
         {
           "name": "suggest",
-          "signature": "suggest(actorId: number, draft: SuggestionDraft): Effect.Effect<MealSuggestion, SuggestionRejected>",
+          "signature": "suggest( actorId: number, draft: SuggestionDraft, ): Effect.Effect<MealSuggestion, SuggestionRejected>",
           "calls": ["kitchen-access/meals#suggest"],
           "notes": "FR-37."
         },
         {
           "name": "withdraw",
-          "signature": "withdraw(actorId: number, suggestionId: number): Effect.Effect<void, SuggestionNotFound | SuggestionRejected>",
+          "signature": "withdraw( actorId: number, suggestionId: number, ): Effect.Effect<void, SuggestionNotFound | SuggestionRejected>",
           "calls": ["kitchen-access/meals#suggestions", "kitchen-access/meals#closeSuggestion"],
           "notes": "FR-37: only the member's own."
         },
         {
           "name": "accept",
-          "signature": "accept(actorId: number, suggestionId: number, draft: MealDraft): Effect.Effect<PlannedMeal, SuggestionNotFound | MealRejected>",
+          "signature": "accept( actorId: number, suggestionId: number, draft: MealDraft, ): Effect.Effect<PlannedMeal, SuggestionNotFound | MealRejected>",
           "calls": ["user-access/members#get", "kitchen-access/meals#accept"],
           "notes": "FR-38: puts it on the plan and stops it waiting, in one step."
         },
         {
           "name": "dismiss",
-          "signature": "dismiss(actorId: number, suggestionId: number): Effect.Effect<void, SuggestionNotFound | SuggestionRejected>",
+          "signature": "dismiss( actorId: number, suggestionId: number, ): Effect.Effect<void, SuggestionNotFound | SuggestionRejected>",
           "calls": ["user-access/members#get", "kitchen-access/meals#closeSuggestion"],
           "notes": "FR-38."
         }
@@ -271,97 +271,82 @@
         {
           "name": "list",
           "signature": "list(): Effect.Effect<ReadonlyArray<ItemRecord>, KitchenAccessError>",
-          "calls": [
-            "table:grocery_items",
-            "table:item_states",
-            "table:products",
-            "table:item_stores"
-          ],
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"],
           "notes": "Items to get and in the cart for under 24 hours."
         },
         {
           "name": "get",
           "signature": "get(itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
-          "calls": [
-            "table:grocery_items",
-            "table:item_states",
-            "table:products",
-            "table:item_stores"
-          ]
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"]
         },
         {
           "name": "add",
-          "signature": "add(actorId: number, draft: ItemDraftRecord, duplicate: \"refuse\" | \"allow\"): Effect.Effect<ItemRecord, KitchenAccessError | DuplicateName>",
+          "signature": "add( actorId: number, draft: ItemDraftRecord, duplicate: \"refuse\" | \"allow\", ): Effect.Effect<ItemRecord, KitchenAccessError | DuplicateName>",
           "calls": [
             "table:products",
-            "storage-utility#put",
-            "table:photos",
             "table:grocery_items",
-            "table:item_stores"
+            "table:item_stores",
+            "storage-utility#put",
+            "table:photos"
           ]
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, itemId: number, draft: ItemDraftRecord): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "signature": "update( actorId: number, itemId: number, draft: ItemDraftRecord, ): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
           "calls": [
-            "table:grocery_items",
-            "table:products",
             "storage-utility#put",
             "table:photos",
+            "table:grocery_items",
+            "table:products",
             "table:item_stores"
           ]
         },
         {
           "name": "remove",
           "signature": "remove(actorId: number, itemId: number): Effect.Effect<boolean, KitchenAccessError>",
-          "calls": ["table:grocery_items", "table:item_stores"]
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"]
         },
         {
           "name": "copy",
-          "signature": "copy(actorId: number, itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
-          "calls": ["table:grocery_items", "table:item_stores"],
+          "signature": "copy( actorId: number, itemId: number, ): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"],
           "notes": "Adds a new item to get with a bought item's details, pointing to the same photo."
         },
         {
           "name": "staples",
-          "signature": "staples(since: DateTime.Utc, limit: number): Effect.Effect<ReadonlyArray<ItemRecord>, KitchenAccessError>",
-          "calls": [
-            "table:grocery_items",
-            "table:item_states",
-            "table:products",
-            "table:item_stores"
-          ],
+          "signature": "staples( since: DateTime.Utc, limit: number, ): Effect.Effect<ReadonlyArray<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"],
           "notes": "The most-bought names since a time, each as its latest purchase. Items marked wrong went back to get, so they don't count (FR-10)."
         },
         {
           "name": "checkOff",
-          "signature": "checkOff(actorId: number, itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
-          "calls": ["table:grocery_items"]
+          "signature": "checkOff( actorId: number, itemId: number, ): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"]
         },
         {
           "name": "uncheck",
-          "signature": "uncheck(actorId: number, itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
-          "calls": ["table:grocery_items"]
+          "signature": "uncheck( actorId: number, itemId: number, ): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"]
         },
         {
           "name": "markNotFound",
-          "signature": "markNotFound(actorId: number, itemId: number, storeId: Option.Option<number>): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
-          "calls": ["table:grocery_items"]
+          "signature": "markNotFound( actorId: number, itemId: number, storeId: Option.Option<number>, ): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"]
         },
         {
           "name": "clearNotFound",
-          "signature": "clearNotFound(actorId: number, itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
-          "calls": ["table:grocery_items"]
+          "signature": "clearNotFound( actorId: number, itemId: number, ): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"]
         },
         {
           "name": "confirm",
-          "signature": "confirm(actorId: number, itemIds: ReadonlyArray<number>): Effect.Effect<void, KitchenAccessError>",
-          "calls": ["table:grocery_items"]
+          "signature": "confirm( actorId: number, itemIds: ReadonlyArray<number>, ): Effect.Effect<void, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"]
         },
         {
           "name": "markWrong",
-          "signature": "markWrong(actorId: number, itemId: number, reason: string): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
-          "calls": ["table:grocery_items"]
+          "signature": "markWrong( actorId: number, itemId: number, reason: string, ): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:products", "table:item_stores"]
         },
         {
           "name": "history",
@@ -382,18 +367,18 @@
         },
         {
           "name": "addStore",
-          "signature": "addStore(actorId: number, name: string): Effect.Effect<StoreRecord, KitchenAccessError | DuplicateName>",
+          "signature": "addStore( actorId: number, name: string, ): Effect.Effect<StoreRecord, KitchenAccessError | DuplicateName>",
           "calls": ["table:stores"]
         },
         {
           "name": "renameStore",
-          "signature": "renameStore(actorId: number, storeId: number, name: string): Effect.Effect<Option.Option<StoreRecord>, KitchenAccessError | DuplicateName>",
+          "signature": "renameStore( actorId: number, storeId: number, name: string, ): Effect.Effect<Option.Option<StoreRecord>, KitchenAccessError | DuplicateName>",
           "calls": ["table:stores"]
         },
         {
           "name": "removeStore",
           "signature": "removeStore(actorId: number, storeId: number): Effect.Effect<boolean, KitchenAccessError>",
-          "calls": ["table:grocery_items", "table:item_stores", "table:stores"]
+          "calls": ["table:item_stores", "table:grocery_items", "table:stores"]
         }
       ]
     },
@@ -406,12 +391,36 @@
         {
           "name": "find",
           "signature": "find(name: string): Effect.Effect<ReadonlyArray<RecipeSummaryRecord>, KitchenAccessError>",
-          "calls": ["table:dishes", "table:recipes", "table:recipe_reviews", "table:thumbs"]
+          "calls": [
+            "table:recipes",
+            "table:dishes",
+            "table:recipe_reviews",
+            "table:recipe_ingredients",
+            "table:recipe_steps"
+          ]
         },
         {
           "name": "get",
-          "signature": "get(recipeId: number, today: LocalDate): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
+          "signature": "get( recipeId: number, today: LocalDate, ): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
           "calls": [
+            "table:recipes",
+            "table:dishes",
+            "table:recipe_photos",
+            "table:products",
+            "table:recipe_ingredients",
+            "table:recipe_sections",
+            "table:recipe_steps",
+            "table:recipe_reviews",
+            "table:meals",
+            "table:meal_dishes"
+          ]
+        },
+        {
+          "name": "add",
+          "signature": "add( actorId: number, draft: RecipeDraftRecord, ): Effect.Effect<RecipeRecord, KitchenAccessError | DuplicateName>",
+          "calls": [
+            "storage-utility#put",
+            "table:photos",
             "table:dishes",
             "table:recipes",
             "table:recipe_photos",
@@ -420,39 +429,26 @@
             "table:recipe_sections",
             "table:recipe_steps",
             "table:recipe_reviews",
-            "table:thumbs",
-            "table:meal_dishes",
-            "table:meals"
-          ]
-        },
-        {
-          "name": "add",
-          "signature": "add(actorId: number, draft: RecipeDraftRecord): Effect.Effect<RecipeRecord, KitchenAccessError>",
-          "calls": [
-            "table:dishes",
-            "table:products",
-            "storage-utility#put",
-            "table:photos",
-            "table:recipes",
-            "table:recipe_photos",
-            "table:recipe_ingredients",
-            "table:recipe_sections",
-            "table:recipe_steps"
+            "table:meals",
+            "table:meal_dishes"
           ]
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, recipeId: number, draft: RecipeDraftRecord): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
+          "signature": "update( actorId: number, recipeId: number, draft: RecipeDraftRecord, ): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError | DuplicateName>",
           "calls": [
-            "table:dishes",
-            "table:products",
             "storage-utility#put",
             "table:photos",
             "table:recipes",
-            "table:recipe_photos",
-            "table:recipe_ingredients",
+            "table:dishes",
+            "table:recipe_steps",
             "table:recipe_sections",
-            "table:recipe_steps"
+            "table:recipe_ingredients",
+            "table:recipe_photos",
+            "table:products",
+            "table:recipe_reviews",
+            "table:meals",
+            "table:meal_dishes"
           ]
         },
         {
@@ -460,22 +456,44 @@
           "signature": "remove(actorId: number, recipeId: number): Effect.Effect<boolean, KitchenAccessError>",
           "calls": [
             "table:recipe_reviews",
-            "table:recipe_photos",
-            "table:recipe_ingredients",
-            "table:recipe_sections",
             "table:recipe_steps",
+            "table:recipe_sections",
+            "table:recipe_ingredients",
+            "table:recipe_photos",
             "table:recipes"
           ]
         },
         {
           "name": "review",
-          "signature": "review(actorId: number, recipeId: number, review: ReviewRecord): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
-          "calls": ["table:thumbs", "table:recipe_reviews"]
+          "signature": "review( actorId: number, recipeId: number, review: ReviewRecord, ): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
+          "calls": [
+            "table:recipes",
+            "table:recipe_reviews",
+            "table:dishes",
+            "table:recipe_photos",
+            "table:products",
+            "table:recipe_ingredients",
+            "table:recipe_sections",
+            "table:recipe_steps",
+            "table:meals",
+            "table:meal_dishes"
+          ]
         },
         {
           "name": "removeReview",
-          "signature": "removeReview(actorId: number, recipeId: number): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
-          "calls": ["table:thumbs", "table:recipe_reviews"]
+          "signature": "removeReview( actorId: number, recipeId: number, ): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
+          "calls": [
+            "table:recipe_reviews",
+            "table:recipes",
+            "table:dishes",
+            "table:recipe_photos",
+            "table:products",
+            "table:recipe_ingredients",
+            "table:recipe_sections",
+            "table:recipe_steps",
+            "table:meals",
+            "table:meal_dishes"
+          ]
         }
       ]
     },
@@ -487,12 +505,12 @@
       "operations": [
         {
           "name": "list",
-          "signature": "list(from: LocalDate, to: LocalDate): Effect.Effect<ReadonlyArray<MealRecord>, KitchenAccessError>",
+          "signature": "list( from: LocalDate, to: LocalDate, ): Effect.Effect<ReadonlyArray<MealRecord>, KitchenAccessError>",
           "calls": ["table:meals", "table:meal_dishes", "table:dishes", "table:recipes"]
         },
         {
           "name": "upcoming",
-          "signature": "upcoming(today: LocalDate): Effect.Effect<ReadonlyArray<UpcomingMealRecord>, KitchenAccessError>",
+          "signature": "upcoming( today: LocalDate, ): Effect.Effect<ReadonlyArray<UpcomingMealRecord>, KitchenAccessError>",
           "calls": [
             "table:meals",
             "table:meal_dishes",
@@ -506,12 +524,12 @@
         {
           "name": "add",
           "signature": "add(actorId: number, draft: MealDraftRecord): Effect.Effect<MealRecord, KitchenAccessError>",
-          "calls": ["table:dishes", "table:meals", "table:meal_dishes"]
+          "calls": ["table:meals", "table:meal_dishes", "table:recipes", "table:dishes"]
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, mealId: number, draft: MealDraftRecord): Effect.Effect<Option.Option<MealRecord>, KitchenAccessError>",
-          "calls": ["table:dishes", "table:meals", "table:meal_dishes"]
+          "signature": "update( actorId: number, mealId: number, draft: MealDraftRecord, ): Effect.Effect<Option.Option<MealRecord>, KitchenAccessError>",
+          "calls": ["table:meals", "table:meal_dishes", "table:recipes", "table:dishes"]
         },
         {
           "name": "remove",
@@ -525,13 +543,19 @@
         },
         {
           "name": "suggest",
-          "signature": "suggest(actorId: number, draft: SuggestionDraftRecord): Effect.Effect<SuggestionRecord, KitchenAccessError>",
-          "calls": ["table:dishes", "table:meal_suggestions"]
+          "signature": "suggest( actorId: number, draft: SuggestionDraftRecord, ): Effect.Effect<SuggestionRecord, KitchenAccessError>",
+          "calls": ["table:recipes", "table:dishes", "table:meal_suggestions"]
         },
         {
           "name": "accept",
-          "signature": "accept(actorId: number, suggestionId: number, draft: MealDraftRecord): Effect.Effect<Option.Option<MealRecord>, KitchenAccessError>",
-          "calls": ["table:meal_suggestions", "table:dishes", "table:meals", "table:meal_dishes"],
+          "signature": "accept( actorId: number, suggestionId: number, draft: MealDraftRecord, ): Effect.Effect<Option.Option<MealRecord>, KitchenAccessError>",
+          "calls": [
+            "table:meal_suggestions",
+            "table:meals",
+            "table:meal_dishes",
+            "table:recipes",
+            "table:dishes"
+          ],
           "notes": "Adds the meal and deletes the suggestion in one transaction."
         },
         {
@@ -574,8 +598,8 @@
           "calls": [
             "user-access/members#migrate",
             "calendar-access/schedule#migrate",
-            "kitchen-access/groceries#migrate",
             "storage-utility#migrate",
+            "kitchen-access/groceries#migrate",
             "queue-utility#migrate"
           ]
         }
@@ -1386,6 +1410,8 @@
         "calendar-manager/events#restore",
         "calendar-manager/events#assign",
         "calendar-manager/events#list",
+        "kitchen-manager/list#history",
+        "kitchen-manager/list#suggest",
         "account-manager/links#complete",
         "account-manager/links#get",
         "calendar-manager/calendars#list",
@@ -1396,45 +1422,42 @@
         "calendar-manager/calendars#configure",
         "account-manager/links#unlink",
         "account-manager/session#signIn",
+        "kitchen-manager/list#list",
+        "kitchen-manager/list#add",
+        "kitchen-manager/list#update",
+        "kitchen-manager/list#addStaple",
+        "kitchen-manager/list#checkOff",
+        "kitchen-manager/list#clearNotFound",
+        "kitchen-manager/list#markNotFound",
+        "kitchen-manager/list#remove",
+        "kitchen-manager/list#confirm",
+        "kitchen-manager/list#markWrong",
+        "kitchen-manager/list#uncheck",
+        "kitchen-manager/stores#rename",
+        "kitchen-manager/stores#remove",
+        "kitchen-manager/stores#add",
         "account-manager/members#add",
         "account-manager/members#update",
         "account-manager/members#invite",
         "account-manager/members#remove",
-        "account-manager/members#list",
-        "kitchen-manager/list#list",
-        "kitchen-manager/list#add",
-        "kitchen-manager/list#update",
-        "kitchen-manager/list#remove",
-        "kitchen-manager/list#suggest",
-        "kitchen-manager/list#addStaple",
-        "kitchen-manager/list#checkOff",
-        "kitchen-manager/list#uncheck",
-        "kitchen-manager/list#markNotFound",
-        "kitchen-manager/list#clearNotFound",
-        "kitchen-manager/list#confirm",
-        "kitchen-manager/list#markWrong",
-        "kitchen-manager/list#history",
-        "kitchen-manager/list#photo",
-        "kitchen-manager/stores#list",
-        "kitchen-manager/stores#add",
-        "kitchen-manager/stores#rename",
-        "kitchen-manager/stores#remove",
-        "kitchen-manager/recipes#find",
-        "kitchen-manager/recipes#get",
-        "kitchen-manager/recipes#add",
-        "kitchen-manager/recipes#update",
-        "kitchen-manager/recipes#remove",
-        "kitchen-manager/recipes#review",
-        "kitchen-manager/recipes#removeReview",
         "kitchen-manager/plan#meals",
+        "account-manager/members#list",
+        "kitchen-manager/list#photo",
+        "kitchen-manager/plan#suggestions",
+        "kitchen-manager/recipes#find",
         "kitchen-manager/plan#add",
         "kitchen-manager/plan#update",
-        "kitchen-manager/plan#remove",
-        "kitchen-manager/plan#suggestions",
-        "kitchen-manager/plan#suggest",
-        "kitchen-manager/plan#withdraw",
         "kitchen-manager/plan#accept",
-        "kitchen-manager/plan#dismiss"
+        "kitchen-manager/plan#remove",
+        "kitchen-manager/plan#dismiss",
+        "kitchen-manager/plan#withdraw",
+        "kitchen-manager/plan#suggest",
+        "kitchen-manager/recipes#get",
+        "kitchen-manager/recipes#update",
+        "kitchen-manager/recipes#review",
+        "kitchen-manager/recipes#remove",
+        "kitchen-manager/recipes#removeReview",
+        "kitchen-manager/recipes#add"
       ],
       "notes": "The calendar page also calls kitchen-manager/plan#meals (FR-39)."
     }

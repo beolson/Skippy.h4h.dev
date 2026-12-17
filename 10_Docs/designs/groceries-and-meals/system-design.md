@@ -89,6 +89,12 @@ All new, in the `kitchen` schema; no existing data changes.
 - 2026-12-17: An item's history is shown (new FR-41): `kitchen-manager/list#history` reads every version through `kitchen-access/groceries#history`. Each change is named by comparing consecutive versions, as the calendar does, rather than by storing a change type.
 - 2026-12-17: Fixed sets of values are lookup tables, never text enums, so the data can't drift; a lookup has a seeded `smallint` key and a unique `code`, and other columns only when something uses them. The data guideline was rewritten to say so; earlier features keep their enums. Here: `kitchen.item_states` (to get, in the cart, bought) and `kitchen.thumbs` (up, down). Couldn't find, wrong one and removed stay marks on the item, not states.
 - 2026-12-17: Recipes are named by their dish, and a dish has at most one recipe, so two recipes can't share a name.
+- 2026-12-17 (build): Removing a store deletes its tags from every version of every item and clears the "couldn't find" marks that name it, without appending versions: the store and the rows that point to it go together, so the keys hold. An item's history then no longer shows that store.
+- 2026-12-17 (build): `kitchen-manager/list#markWrong` also fails with `ItemRejected` when no reason is given, since FR-23 asks why.
+- 2026-12-17 (build): `kitchen-access/recipes#add` and `#update` also fail with `DuplicateName` when the dish already has a recipe, following "a dish has at most one recipe". Renaming a recipe renames its dish, or moves the recipe to an existing dish of that name that has none.
+- 2026-12-17 (build): No operation reads `item_states` or `thumbs`: their seeded keys are constants in the access. Each change reads the item or recipe back whole, so the call lists name the tables that read touches.
+- 2026-12-17 (build): The web app gets the stores with the list (`list#list` returns both), so it doesn't call `stores#list`.
+- 2026-12-17 (build): Locally, the S3 container Aspire runs is Garage too, as in the cluster: one node, keys made fresh each run, data in a volume. The bucket is made by a startup step through `storage-utility#migrate`. Photos are served to signed-in members at `/photos/<id>`.
 
 ## Open questions
 
