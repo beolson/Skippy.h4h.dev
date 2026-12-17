@@ -247,8 +247,11 @@ test.skipIf(skip)(
         const { ann, ben } = yield* prepare;
         const recipes = yield* KitchenAccessRecipes;
         const plan = yield* KitchenAccessMeals;
-        const today = new Date().toISOString().slice(0, 10);
-        const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+        // A day of this run's own, far ahead: the database is shared, and its meals stay off the
+        // household's calendar.
+        const base = Date.UTC(2100, 0, 1) + Math.floor(Math.random() * 36_500) * 86_400_000;
+        const today = new Date(base).toISOString().slice(0, 10);
+        const later = new Date(base + 3 * 86_400_000).toISOString().slice(0, 10);
 
         // A recipe with only a name and a link (FR-25), then filled in.
         const tacos = yield* recipes.add(
