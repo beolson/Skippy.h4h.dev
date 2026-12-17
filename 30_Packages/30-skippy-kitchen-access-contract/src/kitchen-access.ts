@@ -114,11 +114,6 @@ export class IngredientRecord extends Schema.Class<IngredientRecord>("Ingredient
   unit: Schema.optional(UnitRecord),
 }) {}
 
-export class SectionRecord extends Schema.Class<SectionRecord>("SectionRecord")({
-  name: Schema.optional(Schema.String),
-  steps: Schema.Array(Schema.String),
-}) {}
-
 export class ReviewRecord extends Schema.Class<ReviewRecord>("ReviewRecord")({
   thumb: Thumb,
   comment: Schema.optional(Schema.String),
@@ -154,13 +149,26 @@ export class IngredientDraftRecord extends Schema.Class<IngredientDraftRecord>(
   unitId: Schema.optional(Schema.Int),
 }) {}
 
+/** schema.org HowToSection: a part of a recipe, such as "For the sauce", with its ingredients and steps. */
+export class SectionRecord extends Schema.Class<SectionRecord>("SectionRecord")({
+  name: Schema.optional(Schema.String),
+  ingredients: Schema.Array(IngredientRecord),
+  steps: Schema.Array(Schema.String),
+}) {}
+
+export class SectionDraftRecord extends Schema.Class<SectionDraftRecord>("SectionDraftRecord")({
+  name: Schema.optional(Schema.String),
+  ingredients: Schema.Array(IngredientDraftRecord),
+  steps: Schema.Array(Schema.String),
+}) {}
+
+/** A recipe as it is to be; one unnamed section when it isn't grouped into parts. */
 export class RecipeDraftRecord extends Schema.Class<RecipeDraftRecord>("RecipeDraftRecord")({
   name: Schema.String,
   url: Schema.optional(Schema.String),
   citation: Schema.optional(Schema.String),
   photos: Schema.Array(RecipePhotoDraftRecord),
-  ingredients: Schema.Array(IngredientDraftRecord),
-  sections: Schema.Array(SectionRecord),
+  sections: Schema.Array(SectionDraftRecord),
 }) {}
 
 export class RecipeSummaryRecord extends Schema.Class<RecipeSummaryRecord>("RecipeSummaryRecord")({
@@ -180,7 +188,6 @@ export class RecipeRecord extends Schema.Class<RecipeRecord>("RecipeRecord")({
   url: Schema.optional(Schema.String),
   citation: Schema.optional(Schema.String),
   photoIds: Schema.Array(Schema.Int),
-  ingredients: Schema.Array(IngredientRecord),
   sections: Schema.Array(SectionRecord),
   reviews: Schema.Array(MemberReviewRecord),
   /** Planned meals from the given day on that use it. */

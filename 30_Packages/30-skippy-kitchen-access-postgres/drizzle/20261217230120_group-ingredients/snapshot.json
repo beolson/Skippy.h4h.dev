@@ -1,0 +1,127 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c3f65a48-e619-4530-9b1d-af5f2233d170",
+  "prevIds": [
+    "5076a816-a0b4-43dd-9bb3-5e3dc006a4bd"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "kitchen",
+        "recipe_ingredients",
+        "section"
+      ],
+      "writes": [
+        "s|col|kitchen.recipe_ingredients.section",
+        "n|col|kitchen.recipe_ingredients.section",
+        "e|col|kitchen.recipe_ingredients.section"
+      ],
+      "reads": [
+        "n|tbl|kitchen.recipe_ingredients",
+        "n|sch|kitchen"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "kitchen",
+        "recipe_ingredients"
+      ],
+      "writes": [
+        "s|pk|kitchen.recipe_ingredients"
+      ],
+      "reads": [
+        "n|tbl|kitchen.recipe_ingredients",
+        "n|sch|kitchen",
+        "n|col|kitchen.recipe_ingredients.recipe_id",
+        "n|col|kitchen.recipe_ingredients.section",
+        "n|col|kitchen.recipe_ingredients.position"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|kitchen.recipe_ingredients.position.recipe_id"
+      ],
+      "sqlHash": "728161488c50345a"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "kitchen",
+        "recipe_ingredients"
+      ],
+      "writes": [
+        "s|fk|kitchen.recipe_ingredients.recipe_ingredients_section",
+        "n|fk|kitchen.recipe_ingredients.recipe_ingredients_section",
+        "e|fk|kitchen.recipe_ingredients.recipe_ingredients_section",
+        "n|con|kitchen.recipe_ingredients.recipe_ingredients_section"
+      ],
+      "reads": [
+        "n|tbl|kitchen.recipe_ingredients",
+        "n|sch|kitchen",
+        "n|tbl|kitchen.recipe_sections",
+        "n|sch|kitchen",
+        "n|col|kitchen.recipe_ingredients.recipe_id",
+        "n|col|kitchen.recipe_ingredients.section",
+        "n|col|kitchen.recipe_sections.recipe_id",
+        "n|col|kitchen.recipe_sections.position",
+        "e|uniqueness|kitchen.recipe_sections.position.recipe_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "recipe_ingredients",
+        "name": "section",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "recipe_ingredients",
+        "name": "recipe_ingredients_section",
+        "nameExplicit": true,
+        "columns": [
+          "recipe_id",
+          "section"
+        ],
+        "schemaTo": "kitchen",
+        "tableTo": "recipe_sections",
+        "columnsTo": [
+          "recipe_id",
+          "position"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"kitchen\",\"recipe_ingredients\",\"recipe_ingredients_pkey\"]",
+      "set": {
+        "columns": [
+          "recipe_id",
+          "section",
+          "position"
+        ]
+      }
+    }
+  ]
+}

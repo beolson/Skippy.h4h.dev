@@ -80,7 +80,11 @@ class KitchenMeals
               .innerJoin(products, eq(products.id, recipeIngredients.productId))
               .leftJoin(units, eq(units.id, recipeIngredients.unitId))
               .where(inArray(recipeIngredients.recipeId, [...new Set(recipeIds)]))
-              .orderBy(asc(recipeIngredients.recipeId), asc(recipeIngredients.position));
+              .orderBy(
+                asc(recipeIngredients.recipeId),
+                asc(recipeIngredients.section),
+                asc(recipeIngredients.position),
+              );
       return planned.map(
         (meal) =>
           new UpcomingMealRecord({

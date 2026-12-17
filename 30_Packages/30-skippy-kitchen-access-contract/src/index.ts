@@ -24,6 +24,7 @@ export {
   RecipeRecord,
   RecipeSummaryRecord,
   ReviewRecord,
+  SectionDraftRecord,
   SectionRecord,
   StoreRecord,
   SuggestionDraftRecord,

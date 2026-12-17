@@ -41,8 +41,8 @@ All new, in the `kitchen` schema; no existing data changes.
 - `recipes`: a dish's recipe (one per dish), with `url` and `citation`, shaped on schema.org `Recipe`.
 - `recipe_photos`: photos of the recipe, such as cookbook pages, in order.
 - `units`: the units an ingredient is measured in, such as cup or tbsp; seeded with the common ones, and managers add more.
-- `recipe_ingredients`: product, quantity (a number) and unit, in order.
-- `recipe_sections` and `recipe_steps`: schema.org `HowToSection` and `HowToStep`, in order; one unnamed section when steps aren't grouped.
+- `recipe_ingredients`: product, quantity (a number) and unit, in order within their section.
+- `recipe_sections` and `recipe_steps`: schema.org `HowToSection` and `HowToStep`, in order; a section is a part of the recipe with its own ingredients and steps, and there is one unnamed section when the recipe isn't grouped.
 - `thumbs`: lookup, `up`, `down`.
 - `recipe_reviews`: one per member per recipe: thumb and comment.
 - `meals`: a day and a name (none for the day's dinner).
@@ -62,7 +62,7 @@ All new, in the `kitchen` schema; no existing data changes.
 | FR-19         | The list page polls every few seconds and marks items added by others since it opened (by `created_at`). Must appear within about 5 seconds      |
 | FR-20         | The page shows a change as done only when its call succeeds                                                                                      |
 | FR-22–24      | `list#confirm`, `list#markWrong`; the 24-hour rule when reading                                                                                  |
-| FR-25–31      | `recipes#find`, `get` (with upcoming uses, for the warning), `add`, `update`, `remove`, `review`, `removeReview`; `list#photo` for recipe photos |
+| FR-25–31, 43  | `recipes#find`, `get` (with upcoming uses, for the warning), `add`, `update`, `remove`, `review`, `removeReview`; `list#photo` for recipe photos |
 | FR-32–36      | `plan#meals`, `add`, `update`, `remove`; FR-36 is a link from the plan to the list's suggestions                                                 |
 | FR-37, 38     | `plan#suggest`, `withdraw`, `suggestions`, `accept`, `dismiss`                                                                                   |
 | FR-39         | The calendar page also calls `plan#meals`; meals are read-only there                                                                             |
@@ -98,6 +98,7 @@ All new, in the `kitchen` schema; no existing data changes.
 - 2026-12-17 (build): The web app gets the stores with the list (`list#list` returns both), so it doesn't call `stores#list`.
 - 2026-12-17 (build): Locally, the S3 container Aspire runs is Garage too, as in the cluster: one node, keys made fresh each run, data in a volume. The bucket is made by a startup step through `storage-utility#migrate`. Photos are served to signed-in members at `/photos/<id>`.
 - 2026-12-17 (build): Ingredients get units (FR-26 changed, FR-42 added, at the user's request): a quantity is a number, and a unit is chosen from `kitchen.units`, which managers add to. Units aren't a lookup, since the household adds rows; the migration seeds the common ones. Quantities already stored keep their leading number. Units can't be renamed or removed yet. Grocery suggestions show the need as words, such as "2 cup for Soup (Thu)".
+- 2026-12-17 (build): Ingredients are grouped into the same parts as the steps (new FR-43, at the user's request): `recipe_ingredients` gains `section`, keyed and tied to `recipe_sections` like `recipe_steps`. A recipe is a list of parts, each with its ingredients and steps, rather than an ingredient list beside grouped steps. Ingredients stored before go into each recipe's first part. schema.org keeps `recipeIngredient` flat, so an export would list them in order.
 
 ## Open questions
 

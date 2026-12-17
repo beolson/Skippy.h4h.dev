@@ -200,45 +200,45 @@ function RecipePage() {
                 </div>
               </section>
             )}
-            {recipe.ingredients.length === 0 && recipe.sections.length === 0 && (
+            {recipe.sections.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 Not filled in yet: no ingredients or steps.
               </p>
             )}
-            {recipe.ingredients.length > 0 && (
-              <section>
-                <h2 className="font-semibold">Ingredients</h2>
-                <ul className="list-disc pl-5">
-                  {recipe.ingredients.map((each, index) => (
-                    <li key={index}>
-                      {(each.quantity !== undefined || each.unit) && (
-                        <span>
-                          {[each.quantity, each.unit?.name]
-                            .filter((x) => x !== undefined)
-                            .join(" ")}{" "}
-                        </span>
-                      )}
-                      {each.name}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {recipe.sections.length > 0 && (
-              <section className="grid gap-2">
-                <h2 className="font-semibold">Steps</h2>
-                {recipe.sections.map((section, index) => (
-                  <div key={index}>
-                    {section.name && <h3 className="font-medium">{section.name}</h3>}
+            {recipe.sections.map((section, index) => (
+              <section key={index} className="grid gap-2" aria-label={section.name}>
+                {section.name && <h2 className="text-lg font-semibold">{section.name}</h2>}
+                {section.ingredients.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold">Ingredients</h3>
+                    <ul className="list-disc pl-5">
+                      {section.ingredients.map((each, i) => (
+                        <li key={i}>
+                          {(each.quantity !== undefined || each.unit) && (
+                            <span>
+                              {[each.quantity, each.unit?.name]
+                                .filter((x) => x !== undefined)
+                                .join(" ")}{" "}
+                            </span>
+                          )}
+                          {each.name}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {section.steps.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold">Steps</h3>
                     <ol className="list-decimal pl-5">
                       {section.steps.map((step, i) => (
                         <li key={i}>{step}</li>
                       ))}
                     </ol>
                   </div>
-                ))}
+                )}
               </section>
-            )}
+            ))}
           </article>
         )}
         <section aria-label="Reviews" className="grid gap-2">

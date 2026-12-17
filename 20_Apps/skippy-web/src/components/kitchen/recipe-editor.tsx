@@ -7,23 +7,25 @@ import {
   type Recipe,
   RecipeDraft,
   RecipePhotoDraft,
-  StepSection,
+  RecipeSectionDraft,
   type Unit,
 } from "@h4hkit/skippy-kitchen-manager-contract";
 import { useState } from "react";
 import { photoUrl, toPhotoUpload } from "@/lib/kitchen";
 
 type PhotoEntry = { photoId: number } | { upload: PhotoUpload; preview: string };
-type SectionEntry = { name: string; steps: string };
 /** As typed: the quantity's text, and the unit's id or "" for none. */
 type IngredientEntry = { name: string; quantity: string; unitId: string };
+/** A part of the recipe, such as "For the sauce": its ingredients, and its steps one per line. */
+type SectionEntry = { name: string; ingredients: ReadonlyArray<IngredientEntry>; steps: string };
 
 const blankIngredient: IngredientEntry = { name: "", quantity: "", unitId: "" };
+const blankSection: SectionEntry = { name: "", ingredients: [blankIngredient], steps: "" };
 
 /**
- * A recipe's name, where to find it (a link, photos such as cookbook pages, or a note), its
- * ingredients, each with a quantity in one of the household's units, and its steps, grouped or not.
- * Only the name is required (FR-25, 26).
+ * A recipe's name, where to find it (a link, photos such as cookbook pages, or a note), and its
+ * ingredients, each with a quantity in one of the household's units, and steps. Both can be grouped
+ * into named parts, such as "For the sauce". Only the name is required (FR-25, 26).
  */
 export function RecipeEditor({
   recipe,
@@ -44,20 +46,18 @@ export function RecipeEditor({
   const [photos, setPhotos] = useState<ReadonlyArray<PhotoEntry>>(
     recipe?.photoIds.map((photoId) => ({ photoId })) ?? [],
   );
-  const [ingredients, setIngredients] = useState<ReadonlyArray<IngredientEntry>>(
-    recipe?.ingredients.map((each) => ({
-      name: each.name,
-      quantity: each.quantity === undefined ? "" : String(each.quantity),
-      unitId: each.unit === undefined ? "" : String(each.unit.id),
-    })) ?? [blankIngredient],
-  );
   const [sections, setSections] = useState<ReadonlyArray<SectionEntry>>(
     recipe && recipe.sections.length > 0
       ? recipe.sections.map((section) => ({
           name: section.name ?? "",
+          ingredients: section.ingredients.map((each) => ({
+            name: each.name,
+            quantity: each.quantity === undefined ? "" : String(each.quantity),
+            unitId: each.unit === undefined ? "" : String(each.unit.id),
+          })),
           steps: section.steps.join("\n"),
         }))
-      : [{ name: "", steps: "" }],
+      : [blankSection],
   );
   const [reading, setReading] = useState(false);
 
@@ -73,38 +73,43 @@ export function RecipeEditor({
             ? new RecipePhotoDraft({ photoId: photo.photoId })
             : new RecipePhotoDraft({ upload: photo.upload }),
         ),
-        ingredients: ingredients
-          .filter((each) => each.name.trim())
-          .map(
-            (each) =>
-              new IngredientDraft({
-                name: each.name,
-                ...(each.quantity.trim() ? { quantity: Number(each.quantity) } : {}),
-                ...(each.unitId ? { unitId: Number(each.unitId) } : {}),
-              }),
-          ),
-        sections: sections
-          .map(
-            (section) =>
-              new StepSection({
-                ...(section.name.trim() ? { name: section.name } : {}),
-                steps: section.steps
-                  .split("\n")
-                  .map((step) => step.trim())
-                  .filter(Boolean),
-              }),
-          )
-          .filter((section) => section.steps.length > 0 || section.name),
+        sections: sections.map(
+          (section) =>
+            new RecipeSectionDraft({
+              ...(section.name.trim() ? { name: section.name } : {}),
+              ingredients: section.ingredients
+                .filter((each) => each.name.trim())
+                .map(
+                  (each) =>
+                    new IngredientDraft({
+                      name: each.name,
+                      ...(each.quantity.trim() ? { quantity: Number(each.quantity) } : {}),
+                      ...(each.unitId ? { unitId: Number(each.unitId) } : {}),
+                    }),
+                ),
+              steps: section.steps
+                .split("\n")
+                .map((step) => step.trim())
+                .filter(Boolean),
+            }),
+        ),
       }),
     );
   };
 
-  const setIngredient = (index: number, field: keyof IngredientEntry, value: string) =>
-    setIngredients(
-      ingredients.map((each, i) => (i === index ? { ...each, [field]: value } : each)),
-    );
-  const setSection = (index: number, field: keyof SectionEntry, value: string) =>
-    setSections(sections.map((each, i) => (i === index ? { ...each, [field]: value } : each)));
+  const setSection = (index: number, change: Partial<SectionEntry>) =>
+    setSections(sections.map((each, i) => (i === index ? { ...each, ...change } : each)));
+  const setIngredient = (
+    part: number,
+    index: number,
+    field: keyof IngredientEntry,
+    value: string,
+  ) =>
+    setSection(part, {
+      ingredients: sections[part]!.ingredients.map((each, i) =>
+        i === index ? { ...each, [field]: value } : each,
+      ),
+    });
 
   return (
     <form
@@ -187,102 +192,112 @@ export function RecipeEditor({
           />
         </div>
       </fieldset>
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Ingredients</legend>
-        {ingredients.map((each, index) => (
-          <div key={index} className="flex gap-2">
-            <Input
-              aria-label={`Ingredient ${index + 1}`}
-              placeholder="Onions"
-              value={each.name}
-              onChange={(e) => setIngredient(index, "name", e.target.value)}
-            />
-            <Input
-              aria-label={`Quantity of ingredient ${index + 1}`}
-              className="w-24"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="any"
-              placeholder="2"
-              value={each.quantity}
-              onChange={(e) => setIngredient(index, "quantity", e.target.value)}
-            />
-            <select
-              aria-label={`Unit of ingredient ${index + 1}`}
-              className="h-8 rounded-md border bg-background px-2 text-sm"
-              value={each.unitId}
-              onChange={(e) => setIngredient(index, "unitId", e.target.value)}
-            >
-              <option value="">No unit</option>
-              {units.map((unit) => (
-                <option key={unit.id} value={unit.id}>
-                  {unit.name}
-                </option>
-              ))}
-            </select>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setIngredients(ingredients.filter((_, i) => i !== index))}
-            >
-              Remove
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="justify-self-start"
-          onClick={() => setIngredients([...ingredients, blankIngredient])}
-        >
-          Add an ingredient
-        </Button>
-      </fieldset>
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Steps</legend>
-        {sections.map((section, index) => (
-          <div key={index} className="grid gap-1 rounded-md border p-2">
-            {sections.length > 1 && (
+      {sections.map((section, part) => {
+        const grouped = sections.length > 1;
+        /** Labels name the part only when there are several. */
+        const of = grouped ? ` of part ${part + 1}` : "";
+        return (
+          <fieldset
+            key={part}
+            className={grouped ? "grid gap-2 rounded-md border p-2" : "grid gap-2"}
+          >
+            {grouped && (
               <Input
-                aria-label={`Name of part ${index + 1}`}
+                aria-label={`Name of part ${part + 1}`}
                 placeholder="For the sauce"
                 value={section.name}
-                onChange={(e) => setSection(index, "name", e.target.value)}
+                onChange={(e) => setSection(part, { name: e.target.value })}
               />
             )}
+            <div className="text-sm font-medium">Ingredients</div>
+            {section.ingredients.map((each, index) => (
+              <div key={index} className="flex gap-2">
+                <Input
+                  aria-label={`Ingredient ${index + 1}${of}`}
+                  placeholder="Onions"
+                  value={each.name}
+                  onChange={(e) => setIngredient(part, index, "name", e.target.value)}
+                />
+                <Input
+                  aria-label={`Quantity of ingredient ${index + 1}${of}`}
+                  className="w-24"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  placeholder="2"
+                  value={each.quantity}
+                  onChange={(e) => setIngredient(part, index, "quantity", e.target.value)}
+                />
+                <select
+                  aria-label={`Unit of ingredient ${index + 1}${of}`}
+                  className="h-8 rounded-md border bg-background px-2 text-sm"
+                  value={each.unitId}
+                  onChange={(e) => setIngredient(part, index, "unitId", e.target.value)}
+                >
+                  <option value="">No unit</option>
+                  {units.map((unit) => (
+                    <option key={unit.id} value={unit.id}>
+                      {unit.name}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setSection(part, {
+                      ingredients: section.ingredients.filter((_, i) => i !== index),
+                    })
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="justify-self-start"
+              aria-label={`Add an ingredient${grouped ? ` to part ${part + 1}` : ""}`}
+              onClick={() =>
+                setSection(part, { ingredients: [...section.ingredients, blankIngredient] })
+              }
+            >
+              Add an ingredient
+            </Button>
             <textarea
-              aria-label={sections.length > 1 ? `Steps of part ${index + 1}` : "Steps"}
+              aria-label={`Steps${of}`}
               className="min-h-28 rounded-md border bg-background p-2 text-sm"
-              placeholder="One step per line"
+              placeholder="Steps, one per line"
               value={section.steps}
-              onChange={(e) => setSection(index, "steps", e.target.value)}
+              onChange={(e) => setSection(part, { steps: e.target.value })}
             />
-            {sections.length > 1 && (
+            {grouped && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="justify-self-start"
-                onClick={() => setSections(sections.filter((_, i) => i !== index))}
+                onClick={() => setSections(sections.filter((_, i) => i !== part))}
               >
                 Remove this part
               </Button>
             )}
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="justify-self-start"
-          onClick={() => setSections([...sections, { name: "", steps: "" }])}
-        >
-          Group the steps into parts
-        </Button>
-      </fieldset>
+          </fieldset>
+        );
+      })}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="justify-self-start"
+        onClick={() => setSections([...sections, blankSection])}
+      >
+        {sections.length > 1 ? "Add a part" : 'Group into parts, such as "For the sauce"'}
+      </Button>
       <div className="flex gap-2">
         <Button type="submit" disabled={busy || reading || name.trim() === ""}>
           Save recipe

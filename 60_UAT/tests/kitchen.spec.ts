@@ -165,6 +165,7 @@ test("recipes, the meal plan and its groceries", async ({ page, browser }) => {
   const takeaway = `Takeaway ${run}`;
   const basil = `Basil ${run}`;
   const sprig = `sprig ${run}`;
+  const tomatoes = `Tomatoes ${run}`;
 
   await signInAsManager(page);
   await page.goto("/recipes");
@@ -198,10 +199,20 @@ test("recipes, the meal plan and its groceries", async ({ page, browser }) => {
   await editor.getByLabel("Ingredient 3", { exact: true }).fill(basil);
   await editor.getByLabel("Quantity of ingredient 3").fill("2");
   await editor.getByLabel("Unit of ingredient 3").selectOption({ label: sprig });
-  await editor.getByLabel("Steps").fill("Make the sauce\nLayer it\nBake 40 minutes");
+  await editor.getByLabel("Steps").fill("Layer it\nBake 40 minutes");
+  // Grouped into parts, each with its own ingredients and steps.
+  await editor.getByRole("button", { name: /Group into parts/ }).click();
+  await editor.getByLabel("Name of part 1").fill("To assemble");
+  await editor.getByLabel("Name of part 2").fill("For the sauce");
+  await editor.getByLabel("Ingredient 1 of part 2", { exact: true }).fill(tomatoes);
+  await editor.getByLabel("Quantity of ingredient 1 of part 2").fill("1");
+  await editor.getByLabel("Unit of ingredient 1 of part 2").selectOption({ label: "can" });
+  await editor.getByLabel("Steps of part 2").fill("Simmer 20 minutes");
   await editor.getByRole("button", { name: "Save recipe" }).click();
   await expect(page.getByRole("heading", { name: recipe })).toBeVisible();
   await expect(page.getByText("Bake 40 minutes")).toBeVisible();
+  const sauce = page.getByRole("region", { name: "For the sauce" });
+  await expect(sauce.getByRole("listitem")).toHaveText([`1 can ${tomatoes}`, "Simmer 20 minutes"]);
   await expect(page.getByRole("listitem").filter({ hasText: onion })).toHaveText(
     `1.5 cup ${onion}`,
   );

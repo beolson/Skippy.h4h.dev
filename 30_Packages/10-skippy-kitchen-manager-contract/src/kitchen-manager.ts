@@ -242,16 +242,24 @@ export class Ingredient extends Schema.Class<Ingredient>("Ingredient")({
   unit: Schema.optional(Unit),
 }) {}
 
-/** A group of steps, such as "For the sauce"; unnamed when the steps aren't grouped. */
-export class StepSection extends Schema.Class<StepSection>("StepSection")({
-  name: Schema.optional(Name),
-  steps: Schema.Array(Text),
-}) {}
-
 /** A photo of the recipe, such as a cookbook page: one it has, or a new upload. */
 export class RecipePhotoDraft extends Schema.Class<RecipePhotoDraft>("RecipePhotoDraft")({
   photoId: Schema.optional(Schema.Int),
   upload: Schema.optional(PhotoUpload),
+}) {}
+
+/** A part of a recipe, such as "For the sauce", with its ingredients and steps; unnamed when the
+ * recipe isn't grouped into parts. */
+export class RecipeSectionDraft extends Schema.Class<RecipeSectionDraft>("RecipeSectionDraft")({
+  name: Schema.optional(Name),
+  ingredients: Schema.Array(IngredientDraft),
+  steps: Schema.Array(Text),
+}) {}
+
+export class RecipeSection extends Schema.Class<RecipeSection>("RecipeSection")({
+  name: Schema.optional(Schema.String),
+  ingredients: Schema.Array(Ingredient),
+  steps: Schema.Array(Schema.String),
 }) {}
 
 /** Only the name is required (FR-25). */
@@ -260,8 +268,7 @@ export class RecipeDraft extends Schema.Class<RecipeDraft>("RecipeDraft")({
   url: Schema.optional(Text),
   citation: Schema.optional(Text),
   photos: Schema.Array(RecipePhotoDraft),
-  ingredients: Schema.Array(IngredientDraft),
-  sections: Schema.Array(StepSection),
+  sections: Schema.Array(RecipeSectionDraft),
 }) {}
 
 export class ReviewDraft extends Schema.Class<ReviewDraft>("ReviewDraft")({
@@ -299,8 +306,7 @@ export class Recipe extends Schema.Class<Recipe>("Recipe")({
   url: Schema.optional(Schema.String),
   citation: Schema.optional(Schema.String),
   photoIds: Schema.Array(Schema.Int),
-  ingredients: Schema.Array(Ingredient),
-  sections: Schema.Array(StepSection),
+  sections: Schema.Array(RecipeSection),
   up: Schema.Int,
   down: Schema.Int,
   reviews: Schema.Array(Review),

@@ -304,14 +304,15 @@ class KitchenRecipes
 
   private clearParts(tx: Transaction, recipeId: number) {
     return Effect.gen(function* () {
+      // Steps and ingredients point to their section, so they go first.
       yield* tx.delete(recipeSteps).where(eq(recipeSteps.recipeId, recipeId));
-      yield* tx.delete(recipeSections).where(eq(recipeSections.recipeId, recipeId));
       yield* tx.delete(recipeIngredients).where(eq(recipeIngredients.recipeId, recipeId));
+      yield* tx.delete(recipeSections).where(eq(recipeSections.recipeId, recipeId));
       yield* tx.delete(recipePhotos).where(eq(recipePhotos.recipeId, recipeId));
     });
   }
 
-  /** The draft's photos, ingredients, sections and steps, written whole. */
+  /** The draft's photos and sections, with their ingredients and steps, written whole. */
   private writeParts(
     tx: Transaction,
     recipeId: number,
@@ -326,27 +327,31 @@ class KitchenRecipes
           .insert(recipePhotos)
           .values(photoIds.map((photoId, position) => ({ recipeId, position, photoId })));
       }
-      const ingredients = draft.ingredients.filter((each) => tidy(each.name));
-      const rows: Array<typeof recipeIngredients.$inferInsert> = [];
-      for (const [position, ingredient] of ingredients.entries()) {
-        const product = yield* this.store.product(tx, ingredient.name, actorId, at);
-        rows.push({
-          recipeId,
-          position,
-          productId: product.id,
-          quantity: ingredient.quantity ?? null,
-          unitId: ingredient.unitId ?? null,
-        });
-      }
-      if (rows.length > 0) yield* tx.insert(recipeIngredients).values(rows);
       const sections = draft.sections
         .map((section) => ({
           name: tidy(section.name) ?? null,
+          ingredients: section.ingredients.filter((each) => tidy(each.name)),
           steps: section.steps.map((step) => step.trim()).filter((step) => step !== ""),
         }))
-        .filter((section) => section.steps.length > 0 || section.name !== null);
+        .filter(
+          (section) =>
+            section.steps.length > 0 || section.ingredients.length > 0 || section.name !== null,
+        );
       for (const [position, section] of sections.entries()) {
         yield* tx.insert(recipeSections).values({ recipeId, position, name: section.name });
+        const rows: Array<typeof recipeIngredients.$inferInsert> = [];
+        for (const [index, ingredient] of section.ingredients.entries()) {
+          const product = yield* this.store.product(tx, ingredient.name, actorId, at);
+          rows.push({
+            recipeId,
+            section: position,
+            position: index,
+            productId: product.id,
+            quantity: ingredient.quantity ?? null,
+            unitId: ingredient.unitId ?? null,
+          });
+        }
+        if (rows.length > 0) yield* tx.insert(recipeIngredients).values(rows);
         if (section.steps.length > 0) {
           yield* tx.insert(recipeSteps).values(
             section.steps.map((text, index) => ({
@@ -378,6 +383,7 @@ class KitchenRecipes
         .orderBy(asc(recipePhotos.position));
       const ingredients = yield* db
         .select({
+          section: recipeIngredients.section,
           productId: products.id,
           name: products.name,
           quantity: recipeIngredients.quantity,
@@ -388,7 +394,7 @@ class KitchenRecipes
         .innerJoin(products, eq(products.id, recipeIngredients.productId))
         .leftJoin(units, eq(units.id, recipeIngredients.unitId))
         .where(eq(recipeIngredients.recipeId, recipeId))
-        .orderBy(asc(recipeIngredients.position));
+        .orderBy(asc(recipeIngredients.section), asc(recipeIngredients.position));
       const sections = yield* db
         .select()
         .from(recipeSections)
@@ -418,11 +424,13 @@ class KitchenRecipes
           ...optional("url", recipe.url),
           ...optional("citation", recipe.citation),
           photoIds: photos.map((photo) => photo.photoId),
-          ingredients: ingredients.map(toIngredient),
           sections: sections.map(
             (section) =>
               new SectionRecord({
                 ...optional("name", section.name),
+                ingredients: ingredients
+                  .filter((each) => each.section === section.position)
+                  .map(toIngredient),
                 steps: steps
                   .filter((step) => step.section === section.position)
                   .map((step) => step.text),

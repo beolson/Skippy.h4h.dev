@@ -88,6 +88,7 @@ Things the household needs often never reach the person shopping, and the shoppe
 - **FR-25:** Any member can add a recipe with a name, ingredients, steps, and where to find it: a web link, photos (such as a cookbook page), or a note such as "Joy of Cooking, p. 212". Only the name is required, so a recipe can start as just a name and a link or photo, and be filled in later.
 - **FR-26:** An ingredient has a name, an optional quantity as a number (such as 1.5), and an optional unit chosen from the household's units, such as cups or tbsp.
 - **FR-42:** The household's units start with the common ones. Managers can add more.
+- **FR-43:** A recipe's ingredients and steps can be grouped into named parts, such as "For the sauce", each with its own ingredients and steps.
 - **FR-27:** Members can edit and remove recipes they added. Managers can edit and remove any.
 - **FR-28:** Each member can give a recipe one thumbs up or down with an optional comment, and change or remove it later. Reviews belong to the recipe, not to a particular meal.
 - **FR-29:** A recipe shows its number of thumbs up and down, and each person's review.

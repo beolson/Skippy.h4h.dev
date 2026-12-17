@@ -27,6 +27,7 @@ import {
   MealDraft,
   PhotoUpload,
   RecipeDraft,
+  RecipeSectionDraft,
   SuggestionDraft,
 } from "@h4hkit/skippy-kitchen-manager-contract";
 import { MemberRecord, UserAccessMembers } from "@h4hkit/skippy-user-access-contract";
@@ -233,7 +234,6 @@ const recipe = (id: number, createdBy: number) =>
     dishId: id,
     name: `Recipe ${id}`,
     photoIds: [],
-    ingredients: [],
     sections: [],
     reviews: [],
     upcoming: [],
@@ -477,7 +477,14 @@ test("only managers change the stores (FR-14)", async () => {
 const recipeDraft = (
   name: string,
   more: Partial<ConstructorParameters<typeof RecipeDraft>[0]> = {},
-) => new RecipeDraft({ name, photos: [], ingredients: [], sections: [], ...more });
+  ingredients: Array<IngredientDraft> = [],
+) =>
+  new RecipeDraft({
+    name,
+    photos: [],
+    sections: [new RecipeSectionDraft({ ingredients, steps: [] })],
+    ...more,
+  });
 
 test("a recipe needs a name, and its link must be a web address (FR-25)", async () => {
   const blank = await run(
@@ -502,7 +509,7 @@ test("an ingredient's quantity is a number above 0, in one of the household's un
   const withIngredient = (ingredient: IngredientDraft) =>
     run(
       KitchenManagerRecipes.use((m) =>
-        Effect.flip(m.add(BEN, recipeDraft("Tacos", { ingredients: [ingredient] }))),
+        Effect.flip(m.add(BEN, recipeDraft("Tacos", {}, [ingredient]))),
       ),
     );
   expect(await withIngredient(new IngredientDraft({ name: "Rice", quantity: 0 }))).toMatchObject({
@@ -517,9 +524,7 @@ test("an ingredient's quantity is a number above 0, in one of the household's un
     KitchenManagerRecipes.use((m) =>
       m.add(
         BEN,
-        recipeDraft("Tacos", {
-          ingredients: [new IngredientDraft({ name: "Rice", quantity: 1.5, unitId: 3 })],
-        }),
+        recipeDraft("Tacos", {}, [new IngredientDraft({ name: "Rice", quantity: 1.5, unitId: 3 })]),
       ),
     ),
   );

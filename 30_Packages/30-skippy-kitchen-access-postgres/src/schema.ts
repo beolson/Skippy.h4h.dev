@@ -168,24 +168,7 @@ export const units = kitchen.table("units", {
   ...audit,
 });
 
-/** schema.org recipeIngredient: a product, and a quantity in a unit, in order. */
-export const recipeIngredients = kitchen.table(
-  "recipe_ingredients",
-  {
-    recipeId: bigint("recipe_id", { mode: "number" })
-      .notNull()
-      .references(() => recipes.id),
-    position: integer().notNull(),
-    productId: bigint("product_id", { mode: "number" })
-      .notNull()
-      .references(() => products.id),
-    quantity: numeric({ mode: "number" }),
-    unitId: bigint("unit_id", { mode: "number" }).references(() => units.id),
-  },
-  (table) => [primaryKey({ columns: [table.recipeId, table.position] })],
-);
-
-/** schema.org HowToSection: a group of steps; one unnamed section when steps aren't grouped. */
+/** schema.org HowToSection: a part of a recipe, with its ingredients and steps; one unnamed section when not grouped. */
 export const recipeSections = kitchen.table(
   "recipe_sections",
   {
@@ -196,6 +179,31 @@ export const recipeSections = kitchen.table(
     name: text(),
   },
   (table) => [primaryKey({ columns: [table.recipeId, table.position] })],
+);
+
+/** schema.org recipeIngredient: a product, and a quantity in a unit, in order within its section. */
+export const recipeIngredients = kitchen.table(
+  "recipe_ingredients",
+  {
+    recipeId: bigint("recipe_id", { mode: "number" })
+      .notNull()
+      .references(() => recipes.id),
+    section: integer().notNull().default(0),
+    position: integer().notNull(),
+    productId: bigint("product_id", { mode: "number" })
+      .notNull()
+      .references(() => products.id),
+    quantity: numeric({ mode: "number" }),
+    unitId: bigint("unit_id", { mode: "number" }).references(() => units.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.recipeId, table.section, table.position] }),
+    foreignKey({
+      name: "recipe_ingredients_section",
+      columns: [table.recipeId, table.section],
+      foreignColumns: [recipeSections.recipeId, recipeSections.position],
+    }),
+  ],
 );
 
 /** schema.org HowToStep, in order within its section. */

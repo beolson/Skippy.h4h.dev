@@ -14,7 +14,7 @@ import {
   RecipeDraftRecord,
   RecipePhotoDraftRecord,
   ReviewRecord,
-  SectionRecord,
+  SectionDraftRecord,
   SuggestionDraftRecord,
 } from "@h4hkit/skippy-kitchen-access-contract";
 import { StorageUtility, type StoredObject } from "@h4hkit/skippy-storage-utility-contract";
@@ -267,7 +267,6 @@ test.skipIf(skip)(
                 }),
               }),
             ],
-            ingredients: [],
             sections: [],
           }),
         );
@@ -296,18 +295,29 @@ test.skipIf(skip)(
             new RecipeDraftRecord({
               name: unique("Tacos"),
               photos: [new RecipePhotoDraftRecord({ photoId: tacos.photoIds[0]! })],
-              ingredients: [
-                new IngredientDraftRecord({
-                  name: unique("Onions"),
-                  quantity: 1.5,
-                  unitId: cup!.id,
-                }),
-                new IngredientDraftRecord({ name: unique("Tortillas"), quantity: 8 }),
-                new IngredientDraftRecord({ name: unique("Cilantro"), unitId: handful.id }),
-              ],
               sections: [
-                new SectionRecord({ name: "Filling", steps: ["Chop", " ", "Fry"] }),
-                new SectionRecord({ steps: ["Serve"] }),
+                // A part with ingredients and steps, one with only ingredients, one with only steps.
+                new SectionDraftRecord({
+                  name: "Filling",
+                  ingredients: [
+                    new IngredientDraftRecord({
+                      name: unique("Onions"),
+                      quantity: 1.5,
+                      unitId: cup!.id,
+                    }),
+                    new IngredientDraftRecord({ name: " ", quantity: 2 }),
+                    new IngredientDraftRecord({ name: unique("Cilantro"), unitId: handful.id }),
+                  ],
+                  steps: ["Chop", " ", "Fry"],
+                }),
+                new SectionDraftRecord({
+                  name: "To serve",
+                  ingredients: [
+                    new IngredientDraftRecord({ name: unique("Tortillas"), quantity: 8 }),
+                  ],
+                  steps: [],
+                }),
+                new SectionDraftRecord({ ingredients: [], steps: ["Serve"] }),
               ],
             }),
           ),
@@ -315,15 +325,22 @@ test.skipIf(skip)(
         expect(filled.url).toBeUndefined();
         expect(filled.photoIds).toEqual(tacos.photoIds);
         expect(
-          filled.ingredients.map((each) => [each.name, each.quantity, each.unit?.name]),
+          filled.sections.map((section) => [
+            section.name,
+            section.ingredients.map((each) => [each.name, each.quantity, each.unit?.name]),
+            section.steps,
+          ]),
         ).toEqual([
-          [unique("Onions"), 1.5, "cup"],
-          [unique("Tortillas"), 8, undefined],
-          [unique("Cilantro"), undefined, unique("handful")],
-        ]);
-        expect(filled.sections).toEqual([
-          expect.objectContaining({ name: "Filling", steps: ["Chop", "Fry"] }),
-          expect.objectContaining({ steps: ["Serve"] }),
+          [
+            "Filling",
+            [
+              [unique("Onions"), 1.5, "cup"],
+              [unique("Cilantro"), undefined, unique("handful")],
+            ],
+            ["Chop", "Fry"],
+          ],
+          ["To serve", [[unique("Tortillas"), 8, undefined]], []],
+          [undefined, [], ["Serve"]],
         ]);
 
         // Two recipes can't share a name (FR-25: named by their dish).
@@ -333,7 +350,6 @@ test.skipIf(skip)(
             new RecipeDraftRecord({
               name: unique("taco"),
               photos: [],
-              ingredients: [],
               sections: [],
             }),
           ),
@@ -386,12 +402,15 @@ test.skipIf(skip)(
         const week = yield* plan.list(today, later);
         expect(week.map((each) => each.id)).toEqual(expect.arrayContaining([dinner.id, brunch.id]));
 
-        // Upcoming meals carry their recipes' ingredients (FR-8, 11).
+        // Upcoming meals carry their recipes' ingredients, every part's, in order (FR-8, 11).
         const upcoming = (yield* plan.upcoming(today)).find((each) => each.mealId === dinner.id)!;
-        expect(upcoming.dishes[0]!.ingredients.map((each) => each.name)).toEqual([
-          unique("Onions"),
-          unique("Tortillas"),
-        ]);
+        expect(upcoming.dishes[0]!.ingredients.map((each) => [each.name, each.unit?.name])).toEqual(
+          [
+            [unique("Onions"), "cup"],
+            [unique("Cilantro"), unique("handful")],
+            [unique("Tortillas"), undefined],
+          ],
+        );
         expect(
           Option.getOrThrow(yield* recipes.get(tacos.id, today)).upcoming.map(
             (each) => each.mealId,

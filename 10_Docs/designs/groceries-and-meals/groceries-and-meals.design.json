@@ -1199,7 +1199,7 @@
       "name": "recipe_ingredients",
       "package": "@h4hkit/skippy-kitchen-access-postgres",
       "schema": "kitchen",
-      "notes": "FR-26, schema.org recipeIngredient, split into a product, a quantity (a number) and a unit. Key (recipe_id, position); replaced whole when the recipe is saved.",
+      "notes": "FR-26, 43, schema.org recipeIngredient, split into a product, a quantity (a number) and a unit. Belongs to a section (a part of the recipe), like recipe_steps. Key (recipe_id, section, position); replaced whole when the recipe is saved.",
       "columns": [
         {
           "name": "recipe_id",
@@ -1209,6 +1209,12 @@
             "table": "recipes",
             "column": "id"
           }
+        },
+        {
+          "name": "section",
+          "type": "integer",
+          "notNull": true,
+          "hasDefault": true
         },
         {
           "name": "position",
@@ -1242,7 +1248,7 @@
       "name": "recipe_sections",
       "package": "@h4hkit/skippy-kitchen-access-postgres",
       "schema": "kitchen",
-      "notes": "schema.org HowToSection: a named group of steps, such as \"For the sauce\". Every recipe with steps has at least one; an ungrouped recipe has one section with no name. One level only: schema.org allows sections within sections, which isn't kept. Key (recipe_id, position); replaced whole when the recipe is saved.",
+      "notes": "schema.org HowToSection: a named part of the recipe with its ingredients and steps (FR-43), such as \"For the sauce\". Every recipe with steps has at least one; an ungrouped recipe has one section with no name. One level only: schema.org allows sections within sections, which isn't kept. Key (recipe_id, position); replaced whole when the recipe is saved.",
       "columns": [
         {
           "name": "recipe_id",

@@ -5,7 +5,7 @@ import {
   RecipeDraftRecord,
   RecipePhotoDraftRecord,
   ReviewRecord,
-  SectionRecord,
+  SectionDraftRecord,
 } from "@h4hkit/skippy-kitchen-access-contract";
 import {
   Ingredient,
@@ -15,11 +15,11 @@ import {
   type RecipeDraft,
   RecipeNotFound,
   RecipeRejected,
+  RecipeSection,
   RecipeSummary,
   RecipeUse,
   Review,
   type ReviewDraft,
-  StepSection,
   Unit,
 } from "@h4hkit/skippy-kitchen-manager-contract";
 import { UserAccessMembers } from "@h4hkit/skippy-user-access-contract";
@@ -69,7 +69,7 @@ const checkDraft = (draft: RecipeDraft, unitIds: ReadonlySet<number>) =>
       const problem = photoProblem(photo.upload);
       if (problem) return yield* invalid(problem);
     }
-    for (const ingredient of draft.ingredients) {
+    for (const ingredient of draft.sections.flatMap((section) => section.ingredients)) {
       if (!tidy(ingredient.name)) continue;
       const { quantity, unitId } = ingredient;
       if (
@@ -96,22 +96,22 @@ const checkDraft = (draft: RecipeDraft, unitIds: ReadonlySet<number>) =>
             ? []
             : [new RecipePhotoDraftRecord({ photoId: photo.photoId })];
       }),
-      ingredients: draft.ingredients.flatMap((ingredient) => {
-        const named = tidy(ingredient.name);
-        return named
-          ? [
-              new IngredientDraftRecord({
-                name: named,
-                ...optional("quantity", ingredient.quantity),
-                ...optional("unitId", ingredient.unitId),
-              }),
-            ]
-          : [];
-      }),
       sections: draft.sections.map(
         (section) =>
-          new SectionRecord({
+          new SectionDraftRecord({
             ...optional("name", tidy(section.name)),
+            ingredients: section.ingredients.flatMap((ingredient) => {
+              const named = tidy(ingredient.name);
+              return named
+                ? [
+                    new IngredientDraftRecord({
+                      name: named,
+                      ...optional("quantity", ingredient.quantity),
+                      ...optional("unitId", ingredient.unitId),
+                    }),
+                  ]
+                : [];
+            }),
             steps: section.steps.map((step) => step.trim()).filter((step) => step !== ""),
           }),
       ),
@@ -125,16 +125,23 @@ const toRecipe = (record: RecipeRecord) =>
     ...optional("url", record.url),
     ...optional("citation", record.citation),
     photoIds: record.photoIds,
-    ingredients: record.ingredients.map(
-      (each) =>
-        new Ingredient({
-          name: each.name,
-          ...optional("quantity", each.quantity),
-          ...optional("unit", each.unit && new Unit({ id: each.unit.id, name: each.unit.name })),
-        }),
-    ),
     sections: record.sections.map(
-      (section) => new StepSection({ ...optional("name", section.name), steps: section.steps }),
+      (section) =>
+        new RecipeSection({
+          ...optional("name", section.name),
+          ingredients: section.ingredients.map(
+            (each) =>
+              new Ingredient({
+                name: each.name,
+                ...optional("quantity", each.quantity),
+                ...optional(
+                  "unit",
+                  each.unit && new Unit({ id: each.unit.id, name: each.unit.name }),
+                ),
+              }),
+          ),
+          steps: section.steps,
+        }),
     ),
     up: record.reviews.filter((review) => review.thumb === "up").length,
     down: record.reviews.filter((review) => review.thumb === "down").length,
@@ -174,7 +181,9 @@ export const KitchenManagerRecipesLive = Manager.layer(
 
     /** The ids of the household's units, when the draft names any. */
     const unitIdsFor = (draft: RecipeDraft) =>
-      draft.ingredients.some((each) => each.unitId !== undefined)
+      draft.sections.some((section) =>
+        section.ingredients.some((each) => each.unitId !== undefined),
+      )
         ? Effect.map(recipes.units().pipe(Effect.orDie), (all) => new Set(all.map((u) => u.id)))
         : Effect.succeed(new Set<number>());
 
