@@ -58,7 +58,7 @@ export const Route = createFileRoute("/plan")({
 
 /** What is open for editing: a new meal on a day, a planned meal, or a suggestion being accepted. */
 type Editing =
-  | { kind: "new"; day: string; dinner: boolean }
+  | { kind: "new"; day: string }
   | { kind: "meal"; meal: PlannedMeal }
   | { kind: "accept"; suggestion: MealSuggestion };
 
@@ -133,9 +133,8 @@ function Plan() {
     if (editing.kind === "new" && editing.day === day) {
       return (
         <MealForm
-          title={editing.dinner ? `Dinner on ${dayLabel(day)}` : `A meal on ${dayLabel(day)}`}
+          title={`A meal on ${dayLabel(day)}`}
           day={day}
-          {...(editing.dinner ? {} : { name: "" })}
           dishes={[]}
           recipes={recipes}
           busy={busy}
@@ -264,19 +263,10 @@ function Plan() {
                 {formFor(day)}
                 {canPlan && !(editing?.kind === "new" && editing.day === day) && (
                   <div className="mt-auto flex flex-wrap gap-1">
-                    {dinner.length === 0 && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() => setEditing({ kind: "new", day, dinner: true })}
-                      >
-                        Plan dinner
-                      </Button>
-                    )}
                     <Button
                       size="xs"
-                      variant="ghost"
-                      onClick={() => setEditing({ kind: "new", day, dinner: false })}
+                      variant="outline"
+                      onClick={() => setEditing({ kind: "new", day })}
                     >
                       Add a meal
                     </Button>

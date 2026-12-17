@@ -212,7 +212,7 @@ test("recipes, the meal plan and its groceries", async ({ page, browser }) => {
   await suggest.getByRole("button", { name: "Suggest" }).click();
   await expect(member.page.getByRole("listitem", { name: takeaway })).toBeVisible();
   // Only managers change the plan (FR-32).
-  await expect(member.page.getByRole("button", { name: "Plan dinner" })).toHaveCount(0);
+  await expect(member.page.getByRole("button", { name: "Add a meal" })).toHaveCount(0);
   await member.context.close();
 
   // The manager plans the lasagne for dinner, and puts the takeaway on as lunch, on a Monday of
@@ -230,8 +230,8 @@ test("recipes, the meal plan and its groceries", async ({ page, browser }) => {
     month: "short",
   });
   const day = page.getByRole("region", { name: label });
-  const dinner = day.getByRole("form", { name: /Dinner on/ });
-  await clickUntil(() => day.getByRole("button", { name: "Plan dinner" }).click(), dinner);
+  const dinner = day.getByRole("form", { name: /A meal on/ });
+  await clickUntil(() => day.getByRole("button", { name: "Add a meal" }).click(), dinner);
   await dinner.getByLabel("Dish 1: recipe").selectOption({ label: recipe });
   await dinner.getByRole("button", { name: "Save meal" }).click();
   await expect(day.getByRole("link", { name: recipe })).toBeVisible();
