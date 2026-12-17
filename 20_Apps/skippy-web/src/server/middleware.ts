@@ -27,7 +27,7 @@ export class SignInRequired extends Error {
  * is out on their next request, whatever their cookie says. Server only: start.ts, which imports
  * this module, is in the browser bundle too.
  */
-const resolveViewer = createServerOnlyFn((): Promise<Viewer> =>
+export const resolveViewer = createServerOnlyFn((): Promise<Viewer> =>
   run(
     Effect.gen(function* () {
       const session = yield* Effect.promise(readSession);

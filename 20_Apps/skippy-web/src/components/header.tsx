@@ -10,9 +10,18 @@ export function Header({ member }: { member: Member }) {
       <Link to="/" className="text-lg font-semibold">
         Skippy
       </Link>
-      <nav className="flex gap-3 text-sm">
+      <nav className="flex flex-wrap gap-3 text-sm">
         <Link to="/" className="[&.active]:font-semibold">
           Calendar
+        </Link>
+        <Link to="/groceries" className="[&.active]:font-semibold">
+          Groceries
+        </Link>
+        <Link to="/plan" className="[&.active]:font-semibold">
+          Meals
+        </Link>
+        <Link to="/recipes" className="[&.active]:font-semibold">
+          Recipes
         </Link>
         <Link to="/household" className="[&.active]:font-semibold">
           Household
