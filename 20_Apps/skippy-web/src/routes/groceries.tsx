@@ -244,12 +244,14 @@ function Groceries() {
           <SuggestedItems
             version={version}
             onClose={() => setSuggesting(false)}
-            onAddStaple={async (id) => void (await change(() => addStaple({ data: { id } })))}
-            onAddIngredient={async (name, quantity) =>
-              void (await add(
+            onAddStaple={async (id) => {
+              await change(() => addStaple({ data: { id } }));
+            }}
+            onAddIngredient={async (name, quantity) => {
+              await add(
                 new ItemDraft({ name, storeIds: [], ...(quantity.trim() ? { quantity } : {}) }),
-              ))
-            }
+              );
+            }}
           />
         )}
 

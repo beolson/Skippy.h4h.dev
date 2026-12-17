@@ -73,7 +73,8 @@ export const unchanged = (current: Version, fields: Fields) => {
   const before = fieldsOf(current);
   return (Object.keys(fields) as Array<keyof Fields>).every((key) =>
     key === "storeIds"
-      ? [...before.storeIds].sort().join() === [...fields.storeIds].sort().join()
+      ? [...before.storeIds].sort((a, b) => a - b).join() ===
+        [...fields.storeIds].sort((a, b) => a - b).join()
       : same(before[key], fields[key]),
   );
 };
