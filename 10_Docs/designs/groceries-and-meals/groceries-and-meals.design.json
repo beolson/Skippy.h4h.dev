@@ -1,0 +1,1442 @@
+{
+  "designVersion": 1,
+  "title": "Groceries and meals",
+  "summary": "One kitchen area: a kitchen-manager module (list, stores, recipes, plan) over a kitchen-access module (groceries, recipes, meals) in the kitchen schema, and a storage-utility for item photos in S3-compatible storage.",
+  "services": [
+    {
+      "className": "KitchenManagerList",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-kitchen-manager-contract",
+      "notes": "The grocery list, driven by members in the web app: adding, suggestions, shopping and checking at home. Reads the actor's role from user-access/members for FR-5. Groups suggested ingredients by product (FR-11) and marks those already on the list (FR-12).",
+      "operations": [
+        {
+          "name": "list",
+          "signature": "list(): Effect.Effect<GroceryList>",
+          "calls": ["kitchen-access/groceries#list", "kitchen-access/groceries#stores"],
+          "notes": "FR-1, 15, 18, 19, 22, 23. Items to get and in the cart, with their stores, who added them and when (the page marks others' new items and polls every few seconds)."
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, draft: ItemDraft, duplicate: \"refuse\" | \"allow\"): Effect.Effect<GroceryItem, DuplicateItem | ItemRejected>",
+          "calls": ["kitchen-access/groceries#add"],
+          "notes": "FR-1–4. With duplicate \"refuse\", a name already on the list fails with DuplicateItem carrying the existing item, so the page can offer leave, add a second, or change it."
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, itemId: number, draft: ItemDraft): Effect.Effect<GroceryItem, ItemNotFound | ItemRejected>",
+          "calls": [
+            "user-access/members#get",
+            "kitchen-access/groceries#get",
+            "kitchen-access/groceries#update"
+          ],
+          "notes": "FR-5: own items, or any for a manager."
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, itemId: number): Effect.Effect<void, ItemNotFound | ItemRejected>",
+          "calls": [
+            "user-access/members#get",
+            "kitchen-access/groceries#get",
+            "kitchen-access/groceries#remove"
+          ],
+          "notes": "FR-5."
+        },
+        {
+          "name": "suggest",
+          "signature": "suggest(today: LocalDate): Effect.Effect<Suggestions>",
+          "calls": [
+            "kitchen-access/groceries#staples",
+            "kitchen-access/meals#upcoming",
+            "kitchen-access/groceries#list"
+          ],
+          "notes": "FR-8, 10–13, 36. Staples, plus upcoming meals' ingredients grouped by name with each need. Computed afresh each time."
+        },
+        {
+          "name": "addStaple",
+          "signature": "addStaple(actorId: number, boughtItemId: number): Effect.Effect<GroceryItem, ItemNotFound>",
+          "calls": ["kitchen-access/groceries#copy"],
+          "notes": "FR-9: one step, with the quantity, note, photo and stores it had when last bought."
+        },
+        {
+          "name": "checkOff",
+          "signature": "checkOff(actorId: number, itemId: number): Effect.Effect<GroceryItem, ItemNotFound>",
+          "calls": ["kitchen-access/groceries#checkOff"],
+          "notes": "FR-16, 17, 21. Idempotent: checking an item already in the cart succeeds without change."
+        },
+        {
+          "name": "uncheck",
+          "signature": "uncheck(actorId: number, itemId: number): Effect.Effect<GroceryItem, ItemNotFound>",
+          "calls": ["kitchen-access/groceries#uncheck"],
+          "notes": "FR-17."
+        },
+        {
+          "name": "markNotFound",
+          "signature": "markNotFound(actorId: number, itemId: number, storeId: Option.Option<number>): Effect.Effect<GroceryItem, ItemNotFound>",
+          "calls": ["kitchen-access/groceries#markNotFound"],
+          "notes": "FR-18."
+        },
+        {
+          "name": "clearNotFound",
+          "signature": "clearNotFound(actorId: number, itemId: number): Effect.Effect<GroceryItem, ItemNotFound>",
+          "calls": ["kitchen-access/groceries#clearNotFound"],
+          "notes": "FR-18."
+        },
+        {
+          "name": "confirm",
+          "signature": "confirm(actorId: number, itemIds: ReadonlyArray<number>): Effect.Effect<void>",
+          "calls": ["kitchen-access/groceries#confirm"],
+          "notes": "FR-22: one, or all in the cart."
+        },
+        {
+          "name": "markWrong",
+          "signature": "markWrong(actorId: number, itemId: number, reason: string): Effect.Effect<GroceryItem, ItemNotFound>",
+          "calls": ["kitchen-access/groceries#markWrong"],
+          "notes": "FR-23."
+        },
+        {
+          "name": "history",
+          "signature": "history(itemId: number): Effect.Effect<ReadonlyArray<ItemChange>, ItemNotFound>",
+          "calls": ["kitchen-access/groceries#history"],
+          "notes": "FR-41: each change to the item, what changed, who and when, newest first."
+        },
+        {
+          "name": "photo",
+          "signature": "photo(photoId: number): Effect.Effect<Option.Option<Photo>>",
+          "calls": ["kitchen-access/groceries#photo"],
+          "notes": "Serves a photo to the page, from a server route: an item's, or a recipe's."
+        }
+      ]
+    },
+    {
+      "className": "KitchenManagerStores",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-kitchen-manager-contract",
+      "notes": "Managing the stores (FR-14): a manager's family of use cases, apart from shopping.",
+      "operations": [
+        {
+          "name": "list",
+          "signature": "list(): Effect.Effect<ReadonlyArray<Store>>",
+          "calls": ["kitchen-access/groceries#stores"]
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, name: string): Effect.Effect<Store, StoreRejected>",
+          "calls": ["user-access/members#get", "kitchen-access/groceries#addStore"]
+        },
+        {
+          "name": "rename",
+          "signature": "rename(actorId: number, storeId: number, name: string): Effect.Effect<Store, StoreNotFound | StoreRejected>",
+          "calls": ["user-access/members#get", "kitchen-access/groceries#renameStore"]
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, storeId: number): Effect.Effect<void, StoreNotFound | StoreRejected>",
+          "calls": ["user-access/members#get", "kitchen-access/groceries#removeStore"],
+          "notes": "Takes the store's tag off items; the items stay."
+        }
+      ]
+    },
+    {
+      "className": "KitchenManagerRecipes",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-kitchen-manager-contract",
+      "notes": "The recipe collection and its reviews (FR-25–31).",
+      "operations": [
+        {
+          "name": "find",
+          "signature": "find(name: string): Effect.Effect<ReadonlyArray<RecipeSummary>>",
+          "calls": ["kitchen-access/recipes#find"],
+          "notes": "FR-29, 30: with counts of thumbs up and down."
+        },
+        {
+          "name": "get",
+          "signature": "get(recipeId: number, today: LocalDate): Effect.Effect<Recipe, RecipeNotFound>",
+          "calls": ["kitchen-access/recipes#get"],
+          "notes": "FR-29, 31: ingredients, each review, and the upcoming meals that use it, so the page can warn before removing."
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, draft: RecipeDraft): Effect.Effect<Recipe, RecipeRejected>",
+          "calls": ["kitchen-access/recipes#add"],
+          "notes": "FR-25, 26: a placeholder of a name with a link or photos is enough."
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, recipeId: number, draft: RecipeDraft): Effect.Effect<Recipe, RecipeNotFound | RecipeRejected>",
+          "calls": [
+            "user-access/members#get",
+            "kitchen-access/recipes#get",
+            "kitchen-access/recipes#update"
+          ],
+          "notes": "FR-27."
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, recipeId: number): Effect.Effect<void, RecipeNotFound | RecipeRejected>",
+          "calls": [
+            "user-access/members#get",
+            "kitchen-access/recipes#get",
+            "kitchen-access/recipes#remove"
+          ],
+          "notes": "FR-27, 31."
+        },
+        {
+          "name": "review",
+          "signature": "review(actorId: number, recipeId: number, review: ReviewDraft): Effect.Effect<Recipe, RecipeNotFound>",
+          "calls": ["kitchen-access/recipes#review"],
+          "notes": "FR-28: one per member, replaced when changed."
+        },
+        {
+          "name": "removeReview",
+          "signature": "removeReview(actorId: number, recipeId: number): Effect.Effect<Recipe, RecipeNotFound>",
+          "calls": ["kitchen-access/recipes#removeReview"],
+          "notes": "FR-28."
+        }
+      ]
+    },
+    {
+      "className": "KitchenManagerPlan",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-kitchen-manager-contract",
+      "notes": "The weekly meal plan and members' meal suggestions (FR-32–39). Changes are for managers only.",
+      "operations": [
+        {
+          "name": "meals",
+          "signature": "meals(from: LocalDate, to: LocalDate): Effect.Effect<ReadonlyArray<PlannedMeal>>",
+          "calls": ["kitchen-access/meals#list"],
+          "notes": "FR-32, 33, 35, 39: a week for the plan page, or the calendar's range."
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, draft: MealDraft): Effect.Effect<PlannedMeal, MealRejected>",
+          "calls": ["user-access/members#get", "kitchen-access/meals#add"],
+          "notes": "FR-33, 34: dinner, or a named meal; recipes, plain words or both."
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, mealId: number, draft: MealDraft): Effect.Effect<PlannedMeal, MealNotFound | MealRejected>",
+          "calls": ["user-access/members#get", "kitchen-access/meals#update"],
+          "notes": "FR-35: change or move."
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, mealId: number): Effect.Effect<void, MealNotFound | MealRejected>",
+          "calls": ["user-access/members#get", "kitchen-access/meals#remove"],
+          "notes": "FR-35."
+        },
+        {
+          "name": "suggestions",
+          "signature": "suggestions(): Effect.Effect<ReadonlyArray<MealSuggestion>>",
+          "calls": ["kitchen-access/meals#suggestions"],
+          "notes": "FR-38: every waiting suggestion, with who made it."
+        },
+        {
+          "name": "suggest",
+          "signature": "suggest(actorId: number, draft: SuggestionDraft): Effect.Effect<MealSuggestion, SuggestionRejected>",
+          "calls": ["kitchen-access/meals#suggest"],
+          "notes": "FR-37."
+        },
+        {
+          "name": "withdraw",
+          "signature": "withdraw(actorId: number, suggestionId: number): Effect.Effect<void, SuggestionNotFound | SuggestionRejected>",
+          "calls": ["kitchen-access/meals#suggestions", "kitchen-access/meals#closeSuggestion"],
+          "notes": "FR-37: only the member's own."
+        },
+        {
+          "name": "accept",
+          "signature": "accept(actorId: number, suggestionId: number, draft: MealDraft): Effect.Effect<PlannedMeal, SuggestionNotFound | MealRejected>",
+          "calls": ["user-access/members#get", "kitchen-access/meals#accept"],
+          "notes": "FR-38: puts it on the plan and stops it waiting, in one step."
+        },
+        {
+          "name": "dismiss",
+          "signature": "dismiss(actorId: number, suggestionId: number): Effect.Effect<void, SuggestionNotFound | SuggestionRejected>",
+          "calls": ["user-access/members#get", "kitchen-access/meals#closeSuggestion"],
+          "notes": "FR-38."
+        }
+      ]
+    },
+    {
+      "className": "KitchenAccessGroceries",
+      "kind": "resource-access",
+      "package": "@h4hkit/skippy-kitchen-access-contract",
+      "notes": "Reaches Postgres through database-utility, taken when its layer is built, as every Postgres access does (the design format can only show calls made in operations). The grocery list, its history and the stores. Migrates the kitchen schema. Keeps each item's photo in object storage under a key on the item. Applies the rules that hold whenever items are written or read: an item in the cart for over 24 hours counts as bought (FR-24), checking off is idempotent (FR-21), and names resolve to one product by a normalized key ignoring case and plurals (FR-4). Products and dishes are shared by the module's services through its private store.",
+      "operations": [
+        {
+          "name": "migrate",
+          "signature": "migrate(): Effect.Effect<void, KitchenAccessError>",
+          "calls": [],
+          "notes": "Migrates every kitchen table."
+        },
+        {
+          "name": "list",
+          "signature": "list(): Effect.Effect<ReadonlyArray<ItemRecord>, KitchenAccessError>",
+          "calls": [
+            "table:grocery_items",
+            "table:item_states",
+            "table:products",
+            "table:item_stores"
+          ],
+          "notes": "Items to get and in the cart for under 24 hours."
+        },
+        {
+          "name": "get",
+          "signature": "get(itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": [
+            "table:grocery_items",
+            "table:item_states",
+            "table:products",
+            "table:item_stores"
+          ]
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, draft: ItemDraftRecord, duplicate: \"refuse\" | \"allow\"): Effect.Effect<ItemRecord, KitchenAccessError | DuplicateName>",
+          "calls": [
+            "table:products",
+            "storage-utility#put",
+            "table:photos",
+            "table:grocery_items",
+            "table:item_stores"
+          ]
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, itemId: number, draft: ItemDraftRecord): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": [
+            "table:grocery_items",
+            "table:products",
+            "storage-utility#put",
+            "table:photos",
+            "table:item_stores"
+          ]
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, itemId: number): Effect.Effect<boolean, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:item_stores"]
+        },
+        {
+          "name": "copy",
+          "signature": "copy(actorId: number, itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:item_stores"],
+          "notes": "Adds a new item to get with a bought item's details, pointing to the same photo."
+        },
+        {
+          "name": "staples",
+          "signature": "staples(since: DateTime.Utc, limit: number): Effect.Effect<ReadonlyArray<ItemRecord>, KitchenAccessError>",
+          "calls": [
+            "table:grocery_items",
+            "table:item_states",
+            "table:products",
+            "table:item_stores"
+          ],
+          "notes": "The most-bought names since a time, each as its latest purchase. Items marked wrong went back to get, so they don't count (FR-10)."
+        },
+        {
+          "name": "checkOff",
+          "signature": "checkOff(actorId: number, itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items"]
+        },
+        {
+          "name": "uncheck",
+          "signature": "uncheck(actorId: number, itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items"]
+        },
+        {
+          "name": "markNotFound",
+          "signature": "markNotFound(actorId: number, itemId: number, storeId: Option.Option<number>): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items"]
+        },
+        {
+          "name": "clearNotFound",
+          "signature": "clearNotFound(actorId: number, itemId: number): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items"]
+        },
+        {
+          "name": "confirm",
+          "signature": "confirm(actorId: number, itemIds: ReadonlyArray<number>): Effect.Effect<void, KitchenAccessError>",
+          "calls": ["table:grocery_items"]
+        },
+        {
+          "name": "markWrong",
+          "signature": "markWrong(actorId: number, itemId: number, reason: string): Effect.Effect<Option.Option<ItemRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items"]
+        },
+        {
+          "name": "history",
+          "signature": "history(itemId: number): Effect.Effect<ReadonlyArray<ItemVersionRecord>, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:products", "table:item_stores", "table:stores"],
+          "notes": "Every version of an item, oldest first, with who made it and when. The manager compares consecutive versions to name each change."
+        },
+        {
+          "name": "photo",
+          "signature": "photo(photoId: number): Effect.Effect<Option.Option<PhotoRecord>, KitchenAccessError>",
+          "calls": ["table:photos", "storage-utility#get"],
+          "notes": "Any kitchen photo, item or recipe, by id."
+        },
+        {
+          "name": "stores",
+          "signature": "stores(): Effect.Effect<ReadonlyArray<StoreRecord>, KitchenAccessError>",
+          "calls": ["table:stores"]
+        },
+        {
+          "name": "addStore",
+          "signature": "addStore(actorId: number, name: string): Effect.Effect<StoreRecord, KitchenAccessError | DuplicateName>",
+          "calls": ["table:stores"]
+        },
+        {
+          "name": "renameStore",
+          "signature": "renameStore(actorId: number, storeId: number, name: string): Effect.Effect<Option.Option<StoreRecord>, KitchenAccessError | DuplicateName>",
+          "calls": ["table:stores"]
+        },
+        {
+          "name": "removeStore",
+          "signature": "removeStore(actorId: number, storeId: number): Effect.Effect<boolean, KitchenAccessError>",
+          "calls": ["table:grocery_items", "table:item_stores", "table:stores"]
+        }
+      ]
+    },
+    {
+      "className": "KitchenAccessRecipes",
+      "kind": "resource-access",
+      "package": "@h4hkit/skippy-kitchen-access-contract",
+      "notes": "Reaches Postgres through database-utility, taken when its layer is built, as every Postgres access does (the design format can only show calls made in operations). Recipes, their ingredients and reviews. Removing a recipe leaves its dish, so meals and suggestions that use it keep its name (FR-31). Writes products and dishes for ingredients and recipe names, and stores recipe photos in object storage.",
+      "operations": [
+        {
+          "name": "find",
+          "signature": "find(name: string): Effect.Effect<ReadonlyArray<RecipeSummaryRecord>, KitchenAccessError>",
+          "calls": ["table:dishes", "table:recipes", "table:recipe_reviews", "table:thumbs"]
+        },
+        {
+          "name": "get",
+          "signature": "get(recipeId: number, today: LocalDate): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
+          "calls": [
+            "table:dishes",
+            "table:recipes",
+            "table:recipe_photos",
+            "table:recipe_ingredients",
+            "table:products",
+            "table:recipe_sections",
+            "table:recipe_steps",
+            "table:recipe_reviews",
+            "table:thumbs",
+            "table:meal_dishes",
+            "table:meals"
+          ]
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, draft: RecipeDraftRecord): Effect.Effect<RecipeRecord, KitchenAccessError>",
+          "calls": [
+            "table:dishes",
+            "table:products",
+            "storage-utility#put",
+            "table:photos",
+            "table:recipes",
+            "table:recipe_photos",
+            "table:recipe_ingredients",
+            "table:recipe_sections",
+            "table:recipe_steps"
+          ]
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, recipeId: number, draft: RecipeDraftRecord): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
+          "calls": [
+            "table:dishes",
+            "table:products",
+            "storage-utility#put",
+            "table:photos",
+            "table:recipes",
+            "table:recipe_photos",
+            "table:recipe_ingredients",
+            "table:recipe_sections",
+            "table:recipe_steps"
+          ]
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, recipeId: number): Effect.Effect<boolean, KitchenAccessError>",
+          "calls": [
+            "table:recipe_reviews",
+            "table:recipe_photos",
+            "table:recipe_ingredients",
+            "table:recipe_sections",
+            "table:recipe_steps",
+            "table:recipes"
+          ]
+        },
+        {
+          "name": "review",
+          "signature": "review(actorId: number, recipeId: number, review: ReviewRecord): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
+          "calls": ["table:thumbs", "table:recipe_reviews"]
+        },
+        {
+          "name": "removeReview",
+          "signature": "removeReview(actorId: number, recipeId: number): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>",
+          "calls": ["table:thumbs", "table:recipe_reviews"]
+        }
+      ]
+    },
+    {
+      "className": "KitchenAccessMeals",
+      "kind": "resource-access",
+      "package": "@h4hkit/skippy-kitchen-access-contract",
+      "notes": "Reaches Postgres through database-utility, taken when its layer is built, as every Postgres access does (the design format can only show calls made in operations). The meal plan and waiting meal suggestions.",
+      "operations": [
+        {
+          "name": "list",
+          "signature": "list(from: LocalDate, to: LocalDate): Effect.Effect<ReadonlyArray<MealRecord>, KitchenAccessError>",
+          "calls": ["table:meals", "table:meal_dishes", "table:dishes", "table:recipes"]
+        },
+        {
+          "name": "upcoming",
+          "signature": "upcoming(today: LocalDate): Effect.Effect<ReadonlyArray<UpcomingMealRecord>, KitchenAccessError>",
+          "calls": [
+            "table:meals",
+            "table:meal_dishes",
+            "table:dishes",
+            "table:recipes",
+            "table:recipe_ingredients",
+            "table:products"
+          ],
+          "notes": "Meals from today on, with their recipes' ingredients by product, for suggested items."
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, draft: MealDraftRecord): Effect.Effect<MealRecord, KitchenAccessError>",
+          "calls": ["table:dishes", "table:meals", "table:meal_dishes"]
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, mealId: number, draft: MealDraftRecord): Effect.Effect<Option.Option<MealRecord>, KitchenAccessError>",
+          "calls": ["table:dishes", "table:meals", "table:meal_dishes"]
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, mealId: number): Effect.Effect<boolean, KitchenAccessError>",
+          "calls": ["table:meal_dishes", "table:meals"]
+        },
+        {
+          "name": "suggestions",
+          "signature": "suggestions(): Effect.Effect<ReadonlyArray<SuggestionRecord>, KitchenAccessError>",
+          "calls": ["table:meal_suggestions", "table:dishes", "table:recipes"]
+        },
+        {
+          "name": "suggest",
+          "signature": "suggest(actorId: number, draft: SuggestionDraftRecord): Effect.Effect<SuggestionRecord, KitchenAccessError>",
+          "calls": ["table:dishes", "table:meal_suggestions"]
+        },
+        {
+          "name": "accept",
+          "signature": "accept(actorId: number, suggestionId: number, draft: MealDraftRecord): Effect.Effect<Option.Option<MealRecord>, KitchenAccessError>",
+          "calls": ["table:meal_suggestions", "table:dishes", "table:meals", "table:meal_dishes"],
+          "notes": "Adds the meal and deletes the suggestion in one transaction."
+        },
+        {
+          "name": "closeSuggestion",
+          "signature": "closeSuggestion(suggestionId: number): Effect.Effect<boolean, KitchenAccessError>",
+          "calls": ["table:meal_suggestions"],
+          "notes": "A suggestion stops waiting by being deleted: withdrawn or dismissed."
+        }
+      ]
+    },
+    {
+      "className": "StorageUtility",
+      "kind": "utility",
+      "package": "@h4hkit/skippy-storage-utility-contract",
+      "notes": "A bucket of objects by key, over the S3 API: Garage in k8s, an S3 container under Aspire locally. Implementation @h4hkit/skippy-storage-utility-s3. Knows nothing of Skippy, so it could move to 40_Ifx.",
+      "operations": [
+        {
+          "name": "migrate",
+          "signature": "migrate(): Effect.Effect<void, StorageError>",
+          "calls": [],
+          "notes": "Creates the bucket if it is missing."
+        },
+        {
+          "name": "put",
+          "signature": "put(key: string, object: StoredObject): Effect.Effect<void, StorageError>",
+          "calls": []
+        },
+        {
+          "name": "get",
+          "signature": "get(key: string): Effect.Effect<Option.Option<StoredObject>, StorageError>",
+          "calls": []
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-startup-manager-contract/startup-manager",
+      "operations": [
+        {
+          "name": "start",
+          "calls": [
+            "user-access/members#migrate",
+            "calendar-access/schedule#migrate",
+            "kitchen-access/groceries#migrate",
+            "storage-utility#migrate",
+            "queue-utility#migrate"
+          ]
+        }
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "name": "products",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "name_key",
+          "type": "text",
+          "notNull": true,
+          "unique": true,
+          "notes": "The name normalized for matching: lower case, singular (FR-4, 11, 12). \"Onions\" and \"onion\" are one product; the first spelling is kept as its name."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        }
+      ],
+      "notes": "Each thing that can be bought, named once. Grocery items and recipe ingredients point here, so staples are counted, ingredients grouped and duplicates found by product, not by matching text. Rows are kept once made."
+    },
+    {
+      "name": "stores",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true,
+          "unique": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        }
+      ],
+      "notes": "FR-14."
+    },
+    {
+      "name": "item_states",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "notes": "Lookup: a smallint key the migration seeds and a unique code. Seeded with to_get, in_cart and bought. Couldn't find, wrong one and removed are marks on an item, not states.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "notNull": true,
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "thumbs",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "notes": "Lookup for a review's verdict, seeded with up and down (FR-28).",
+      "columns": [
+        {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "notNull": true,
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "photos",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "storage_key",
+          "type": "text",
+          "notNull": true,
+          "unique": true,
+          "notes": "The object's key in the bucket."
+        },
+        {
+          "name": "content_type",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        }
+      ],
+      "notes": "One row per uploaded photo, stored once, for grocery items and recipes. Re-adding a staple points to the same photo instead of copying it (FR-9). Kept as long as anything refers to it, which, with versioned items, is always."
+    },
+    {
+      "name": "grocery_items",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "root_item_id",
+          "type": "bigint",
+          "references": {
+            "table": "grocery_items",
+            "column": "id"
+          },
+          "notNull": true,
+          "notes": "Version 1's id, which is the item's id."
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "previous_id",
+          "type": "bigint",
+          "references": {
+            "table": "grocery_items",
+            "column": "id"
+          },
+          "unique": true,
+          "notes": "The version before; unique, so two changes from the same version can't both land (FR-21)."
+        },
+        {
+          "name": "deleted",
+          "type": "boolean",
+          "notNull": true,
+          "notes": "Removing an item appends a deleted version."
+        },
+        {
+          "name": "product_id",
+          "type": "bigint",
+          "references": {
+            "table": "products",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "quantity",
+          "type": "text"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        },
+        {
+          "name": "photo_id",
+          "type": "bigint",
+          "references": {
+            "table": "photos",
+            "column": "id"
+          }
+        },
+        {
+          "name": "state_id",
+          "type": "smallint",
+          "notNull": true,
+          "references": {
+            "table": "item_states",
+            "column": "id"
+          },
+          "notes": "An in_cart item over 24 hours after checked_at reads as bought (FR-24)."
+        },
+        {
+          "name": "checked_at",
+          "type": "timestamp",
+          "notes": "When it last moved to in_cart, carried forward by later versions: the 24-hour clock and the purchase date for staples."
+        },
+        {
+          "name": "not_found_at",
+          "type": "timestamp",
+          "notes": "FR-18: set while marked couldn't find."
+        },
+        {
+          "name": "not_found_store_id",
+          "type": "bigint",
+          "references": {
+            "table": "stores",
+            "column": "id"
+          },
+          "notes": "Set to null when the store is removed."
+        },
+        {
+          "name": "wrong_reason",
+          "type": "text",
+          "notes": "FR-23: shown as \"wrong one last time\" until it's next checked off."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        }
+      ],
+      "notes": "Versioned like calendar.calendar_events: append-only, one row per version; each change (add, edit, check off, uncheck, couldn't find, wrong, confirm, remove) is a new version. The current item is its latest version. Its history, who did what and when (updated_by, updated_at), comes from comparing consecutive versions. created_by of version 1 is who added it (FR-3, 40). Staples count items whose latest version is bought, or in the cart past 24 hours. Index on (root_item_id, version) and on the latest versions' (state_id, product_id)."
+    },
+    {
+      "name": "item_stores",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "notes": "Each item version's store tags (FR-2, 15, 16), like calendar.event_members. Key (version_id, store_id). Removing a store appends versions without its tag.",
+      "columns": [
+        {
+          "name": "version_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "grocery_items",
+            "column": "id"
+          }
+        },
+        {
+          "name": "store_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "stores",
+            "column": "id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dishes",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "name_key",
+          "type": "text",
+          "notNull": true,
+          "unique": true,
+          "notes": "Normalized as for products, so \"Leftovers\" is one dish however it is typed."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        }
+      ],
+      "notes": "Anything that can be eaten at a meal: one with a recipe, or plain words such as \"Leftovers\" (FR-34, 37). A recipe's name is its dish's name (schema.org Recipe.name). Removing a recipe leaves its dish, so meals and suggestions keep the name (FR-31). Rows are kept once made."
+    },
+    {
+      "name": "recipes",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "dish_id",
+          "type": "bigint",
+          "references": {
+            "table": "dishes",
+            "column": "id"
+          },
+          "notNull": true,
+          "unique": true,
+          "notes": "The dish this is the recipe for: at most one recipe per dish."
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "notes": "A web page with the recipe (FR-25): schema.org url."
+        },
+        {
+          "name": "citation",
+          "type": "text",
+          "notes": "Where else to find it, such as \"Joy of Cooking, p. 212\" (FR-25): schema.org citation."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        }
+      ],
+      "notes": "Shaped on schema.org Recipe: name (on the dish), recipeIngredient, recipeInstructions as HowToSections of HowToSteps, url and citation, with photos of the recipe in recipe_photos. Only the name is required, so a recipe may start as a name with a link or photos and be filled in later; it shows as not filled in while it has no ingredients or steps. Servings, times, photos and tags are out of scope. created_by is who added it (schema.org author)."
+    },
+    {
+      "name": "recipe_photos",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "notes": "Photos of the recipe itself, such as cookbook pages, in order (FR-25). Key (recipe_id, position).",
+      "columns": [
+        {
+          "name": "recipe_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "recipes",
+            "column": "id"
+          }
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "photo_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "photos",
+            "column": "id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "recipe_ingredients",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "notes": "FR-26, schema.org recipeIngredient, split into a product and a quantity. Key (recipe_id, position); replaced whole when the recipe is saved.",
+      "columns": [
+        {
+          "name": "recipe_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "recipes",
+            "column": "id"
+          }
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "product_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "products",
+            "column": "id"
+          }
+        },
+        {
+          "name": "quantity",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "recipe_sections",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "notes": "schema.org HowToSection: a named group of steps, such as \"For the sauce\". Every recipe with steps has at least one; an ungrouped recipe has one section with no name. One level only: schema.org allows sections within sections, which isn't kept. Key (recipe_id, position); replaced whole when the recipe is saved.",
+      "columns": [
+        {
+          "name": "recipe_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "recipes",
+            "column": "id"
+          }
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notes": "HowToSection.name; null for steps that aren't grouped."
+        }
+      ]
+    },
+    {
+      "name": "recipe_steps",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "notes": "schema.org HowToStep, in order within its section. Key (recipe_id, section, position), with a foreign key (recipe_id, section) to recipe_sections (recipe_id, position). Replaced whole when the recipe is saved.",
+      "columns": [
+        {
+          "name": "recipe_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "recipes",
+            "column": "id"
+          }
+        },
+        {
+          "name": "section",
+          "type": "integer",
+          "notNull": true,
+          "notes": "The position of its section."
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "notNull": true,
+          "notes": "HowToStep.text."
+        }
+      ]
+    },
+    {
+      "name": "recipe_reviews",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "notes": "FR-28, 29. Key (recipe_id, member_id): one per member.",
+      "columns": [
+        {
+          "name": "recipe_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "recipes",
+            "column": "id"
+          }
+        },
+        {
+          "name": "member_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "thumb_id",
+          "type": "smallint",
+          "notNull": true,
+          "references": {
+            "table": "thumbs",
+            "column": "id"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text"
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamp",
+          "notNull": true
+        }
+      ]
+    },
+    {
+      "name": "meals",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "day",
+          "type": "date",
+          "notNull": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notes": "Null for the day's dinner; otherwise a named meal such as \"Birthday brunch\" (FR-33)."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        }
+      ],
+      "notes": "A planned meal (FR-32–35)."
+    },
+    {
+      "name": "meal_dishes",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "notes": "The dishes of a meal, in order (FR-34). Key (meal_id, position).",
+      "columns": [
+        {
+          "name": "meal_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "meals",
+            "column": "id"
+          }
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "dish_id",
+          "type": "bigint",
+          "notNull": true,
+          "references": {
+            "table": "dishes",
+            "column": "id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "meal_suggestions",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "dish_id",
+          "type": "bigint",
+          "references": {
+            "table": "dishes",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "day",
+          "type": "date"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        }
+      ],
+      "notes": "Waiting suggestions only (FR-37, 38); deleted when accepted, dismissed or withdrawn. created_by is who suggested it."
+    }
+  ],
+  "clients": [
+    {
+      "id": "@h4hkit/skippy-web",
+      "calls": [
+        "calendar-manager/events#create",
+        "calendar-manager/events#update",
+        "calendar-manager/events#delete",
+        "calendar-manager/events#restore",
+        "calendar-manager/events#assign",
+        "calendar-manager/events#list",
+        "account-manager/links#complete",
+        "account-manager/links#get",
+        "calendar-manager/calendars#list",
+        "account-manager/links#update",
+        "account-manager/links#begin",
+        "calendar-manager/calendars#discover",
+        "calendar-manager/calendars#sync",
+        "calendar-manager/calendars#configure",
+        "account-manager/links#unlink",
+        "account-manager/session#signIn",
+        "account-manager/members#add",
+        "account-manager/members#update",
+        "account-manager/members#invite",
+        "account-manager/members#remove",
+        "account-manager/members#list",
+        "kitchen-manager/list#list",
+        "kitchen-manager/list#add",
+        "kitchen-manager/list#update",
+        "kitchen-manager/list#remove",
+        "kitchen-manager/list#suggest",
+        "kitchen-manager/list#addStaple",
+        "kitchen-manager/list#checkOff",
+        "kitchen-manager/list#uncheck",
+        "kitchen-manager/list#markNotFound",
+        "kitchen-manager/list#clearNotFound",
+        "kitchen-manager/list#confirm",
+        "kitchen-manager/list#markWrong",
+        "kitchen-manager/list#history",
+        "kitchen-manager/list#photo",
+        "kitchen-manager/stores#list",
+        "kitchen-manager/stores#add",
+        "kitchen-manager/stores#rename",
+        "kitchen-manager/stores#remove",
+        "kitchen-manager/recipes#find",
+        "kitchen-manager/recipes#get",
+        "kitchen-manager/recipes#add",
+        "kitchen-manager/recipes#update",
+        "kitchen-manager/recipes#remove",
+        "kitchen-manager/recipes#review",
+        "kitchen-manager/recipes#removeReview",
+        "kitchen-manager/plan#meals",
+        "kitchen-manager/plan#add",
+        "kitchen-manager/plan#update",
+        "kitchen-manager/plan#remove",
+        "kitchen-manager/plan#suggestions",
+        "kitchen-manager/plan#suggest",
+        "kitchen-manager/plan#withdraw",
+        "kitchen-manager/plan#accept",
+        "kitchen-manager/plan#dismiss"
+      ],
+      "notes": "The calendar page also calls kitchen-manager/plan#meals (FR-39)."
+    }
+  ]
+}

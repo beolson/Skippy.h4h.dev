@@ -26,7 +26,7 @@ Things the household needs often never reach the person shopping, and the shoppe
 - Tracking what is at home
 - Ordering from a store online
 - Shopping without a connection
-- Servings and scaling quantities; recipe photos, tags and cooking time
+- Servings and scaling quantities; photos of the finished dish, tags and cooking time
 - Adding up ingredient quantities
 - Grouping the list by store section; prices and budgets
 - Notifications outside the app
@@ -81,10 +81,11 @@ Things the household needs often never reach the person shopping, and the shoppe
 - **FR-22:** Items in the cart are shown under "Check these", with their quantity, note and photo. Any member can confirm them as right, one by one or all at once, which makes them _bought_.
 - **FR-23:** Any member can mark an item in the cart as wrong and say why. It returns to _to get_, flagged "wrong one last time" with the reason, which the next shopper sees.
 - **FR-24:** An item neither confirmed nor marked wrong within 24 hours of being checked off counts as _bought_.
+- **FR-41:** Any member can see an item's history: each change, such as when it was added, edited, checked off, marked couldn't find or wrong, and confirmed, with who made it and when.
 
 ### Recipes
 
-- **FR-25:** Any member can add a recipe with a name, ingredients, and either steps or where to find them (a web link or a note such as "Joy of Cooking, p. 212"). Only the name is required.
+- **FR-25:** Any member can add a recipe with a name, ingredients, steps, and where to find it: a web link, photos (such as a cookbook page), or a note such as "Joy of Cooking, p. 212". Only the name is required, so a recipe can start as just a name and a link or photo, and be filled in later.
 - **FR-26:** An ingredient has a name and an optional quantity in free wording.
 - **FR-27:** Members can edit and remove recipes they added. Managers can edit and remove any.
 - **FR-28:** Each member can give a recipe one thumbs up or down with an optional comment, and change or remove it later. Reviews belong to the recipe, not to a particular meal.
