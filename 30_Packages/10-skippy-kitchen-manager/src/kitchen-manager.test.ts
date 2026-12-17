@@ -13,10 +13,12 @@ import {
   StoreRecord,
   SuggestionRecord,
   UpcomingDishRecord,
+  UnitRecord,
   UpcomingMealRecord,
 } from "@h4hkit/skippy-kitchen-access-contract";
 import {
   DishDraft,
+  IngredientDraft,
   ItemDraft,
   KitchenManagerList,
   KitchenManagerPlan,
@@ -157,7 +159,7 @@ const upcomingMeal = (
   mealId: number,
   day: string,
   dish: string,
-  ingredients: Array<[number, string, string?]>,
+  ingredients: Array<[number, string, (number | undefined)?, string?]>,
 ) =>
   new UpcomingMealRecord({
     mealId,
@@ -166,8 +168,13 @@ const upcomingMeal = (
       new UpcomingDishRecord({
         name: dish,
         ingredients: ingredients.map(
-          ([productId, name, quantity]) =>
-            new IngredientRecord({ productId, name, ...(quantity ? { quantity } : {}) }),
+          ([productId, name, quantity, unit]) =>
+            new IngredientRecord({
+              productId,
+              name,
+              ...(quantity === undefined ? {} : { quantity }),
+              ...(unit === undefined ? {} : { unit: new UnitRecord({ id: 1, name: unit }) }),
+            }),
         ),
       }),
     ],
@@ -188,10 +195,10 @@ const mealsStub = (calls: Array<string> = []) =>
       upcoming: () =>
         Effect.succeed([
           upcomingMeal(1, "2026-12-01", "Tacos", [
-            [1, "Item 1", "1"],
-            [20, "Onions", "1"],
+            [1, "Item 1", 1],
+            [20, "Onions", 1.5, "cup"],
           ]),
-          upcomingMeal(2, "2026-12-03", "Soup", [[20, "Onions", "2"]]),
+          upcomingMeal(2, "2026-12-03", "Soup", [[20, "Onions", undefined, "pinch"]]),
         ]),
       list: () => Effect.succeed([]),
       add: (_actorId, draft) => {
@@ -255,6 +262,13 @@ const recipesStub = (calls: Array<string> = []) =>
       remove: (_actorId, id) => {
         calls.push(`remove ${id}`);
         return Effect.succeed(true);
+      },
+      units: () => Effect.succeed([new UnitRecord({ id: 3, name: "cup" })]),
+      addUnit: (_actorId, name) => {
+        calls.push(`addUnit ${name}`);
+        return name === "cup"
+          ? Effect.fail(new DuplicateName({ name }))
+          : Effect.succeed(new UnitRecord({ id: 4, name }));
       },
     }),
   );
@@ -395,7 +409,7 @@ test("suggestions: staples and each ingredient once with every need, marked when
     ]),
   ).toEqual([
     ["Item 1", true, ["1 for Tacos (2026-12-01)"]],
-    ["Onions", false, ["1 for Tacos (2026-12-01)", "2 for Soup (2026-12-03)"]],
+    ["Onions", false, ["1.5 cup for Tacos (2026-12-01)", "pinch for Soup (2026-12-03)"]],
   ]);
 });
 
@@ -482,6 +496,61 @@ test("a recipe needs a name, and its link must be a web address (FR-25)", async 
   expect(taken).toMatchObject({ reason: "duplicate" });
   const found = await run(KitchenManagerRecipes.use((m) => m.find(" recipe ")));
   expect(found[0]).toMatchObject({ up: 2, down: 1, filledIn: true });
+});
+
+test("an ingredient's quantity is a number above 0, in one of the household's units (FR-26)", async () => {
+  const withIngredient = (ingredient: IngredientDraft) =>
+    run(
+      KitchenManagerRecipes.use((m) =>
+        Effect.flip(m.add(BEN, recipeDraft("Tacos", { ingredients: [ingredient] }))),
+      ),
+    );
+  expect(await withIngredient(new IngredientDraft({ name: "Rice", quantity: 0 }))).toMatchObject({
+    reason: "invalid",
+    message: "The quantity of Rice must be a number above 0.",
+  });
+  expect(await withIngredient(new IngredientDraft({ name: "Rice", unitId: 9 }))).toMatchObject({
+    reason: "invalid",
+    message: "The unit of Rice no longer exists.",
+  });
+  const added = await run(
+    KitchenManagerRecipes.use((m) =>
+      m.add(
+        BEN,
+        recipeDraft("Tacos", {
+          ingredients: [new IngredientDraft({ name: "Rice", quantity: 1.5, unitId: 3 })],
+        }),
+      ),
+    ),
+  );
+  expect(added.id).toBe(2);
+});
+
+test("anyone sees the units; only managers add one, under a new name (FR-42)", async () => {
+  const calls: Array<string> = [];
+  const units = await run(KitchenManagerRecipes.use((m) => m.units()));
+  expect(units.map((unit) => unit.name)).toEqual(["cup"]);
+  const member = await run(
+    KitchenManagerRecipes.use((m) => Effect.flip(m.addUnit(BEN, "handful"))),
+    { calls },
+  );
+  expect(member).toMatchObject({ reason: "forbidden" });
+  const blank = await run(KitchenManagerRecipes.use((m) => Effect.flip(m.addUnit(ANN, " "))));
+  expect(blank).toMatchObject({ reason: "invalid" });
+  const taken = await run(
+    KitchenManagerRecipes.use((m) => Effect.flip(m.addUnit(ANN, " cup "))),
+    { calls },
+  );
+  expect(taken).toMatchObject({
+    reason: "duplicate",
+    message: "There is already a unit called cup.",
+  });
+  const handful = await run(
+    KitchenManagerRecipes.use((m) => m.addUnit(ANN, "handful")),
+    { calls },
+  );
+  expect(handful).toMatchObject({ id: 4, name: "handful" });
+  expect(calls).toEqual(["addUnit cup", "addUnit handful"]);
 });
 
 test("members change only their own recipes; managers any (FR-27)", async () => {

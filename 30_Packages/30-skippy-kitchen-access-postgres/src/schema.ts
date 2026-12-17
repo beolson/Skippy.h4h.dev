@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  numeric,
   pgSchema,
   primaryKey,
   smallint,
@@ -160,7 +161,14 @@ export const recipePhotos = kitchen.table(
   (table) => [primaryKey({ columns: [table.recipeId, table.position] })],
 );
 
-/** schema.org recipeIngredient: a product and a quantity, in order. */
+/** The units an ingredient is measured in (FR-26, 42): seeded with the common ones; managers add more. */
+export const units = kitchen.table("units", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  name: text().notNull().unique(),
+  ...audit,
+});
+
+/** schema.org recipeIngredient: a product, and a quantity in a unit, in order. */
 export const recipeIngredients = kitchen.table(
   "recipe_ingredients",
   {
@@ -171,7 +179,8 @@ export const recipeIngredients = kitchen.table(
     productId: bigint("product_id", { mode: "number" })
       .notNull()
       .references(() => products.id),
-    quantity: text(),
+    quantity: numeric({ mode: "number" }),
+    unitId: bigint("unit_id", { mode: "number" }).references(() => units.id),
   },
   (table) => [primaryKey({ columns: [table.recipeId, table.position] })],
 );

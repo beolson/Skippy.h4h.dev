@@ -20,11 +20,12 @@ import {
   Review,
   type ReviewDraft,
   StepSection,
+  Unit,
 } from "@h4hkit/skippy-kitchen-manager-contract";
 import { UserAccessMembers } from "@h4hkit/skippy-user-access-contract";
 import { Manager } from "@h4hkit/service-ifx";
 import { DateTime, Effect, Option } from "effect";
-import { actorOf, mayChange, photoProblem, tidy, toUpload } from "./shared";
+import { actorOf, isManager, mayChange, photoProblem, tidy, toUpload } from "./shared";
 
 const notFound = (id: number) =>
   new RecipeNotFound({ id, message: "That recipe no longer exists." });
@@ -36,6 +37,13 @@ const forbidden = () =>
   });
 const duplicate = (name: string) =>
   new RecipeRejected({ reason: "duplicate", message: `There is already a recipe called ${name}.` });
+const unitForbidden = () =>
+  new RecipeRejected({ reason: "forbidden", message: "Only a household manager can add units." });
+const duplicateUnit = (name: string) =>
+  new RecipeRejected({ reason: "duplicate", message: `There is already a unit called ${name}.` });
+
+/** The most a quantity can be: more is a typing slip. */
+const maxQuantity = 100_000;
 
 const optional = <K extends string, A>(key: K, value: A | undefined) =>
   (value === undefined ? {} : { [key]: value }) as { [P in K]?: A };
@@ -49,8 +57,8 @@ const isLink = (url: string) => {
   }
 };
 
-/** The draft, tidied, or why it can't be kept. */
-const checkDraft = (draft: RecipeDraft) =>
+/** The draft, tidied, or why it can't be kept. `unitIds` are the household's units. */
+const checkDraft = (draft: RecipeDraft, unitIds: ReadonlySet<number>) =>
   Effect.gen(function* () {
     const name = tidy(draft.name);
     if (!name) return yield* invalid("A recipe needs a name.");
@@ -60,6 +68,21 @@ const checkDraft = (draft: RecipeDraft) =>
     for (const photo of draft.photos) {
       const problem = photoProblem(photo.upload);
       if (problem) return yield* invalid(problem);
+    }
+    for (const ingredient of draft.ingredients) {
+      if (!tidy(ingredient.name)) continue;
+      const { quantity, unitId } = ingredient;
+      if (
+        quantity !== undefined &&
+        !(Number.isFinite(quantity) && quantity > 0 && quantity <= maxQuantity)
+      ) {
+        return yield* invalid(
+          `The quantity of ${ingredient.name.trim()} must be a number above 0.`,
+        );
+      }
+      if (unitId !== undefined && !unitIds.has(unitId)) {
+        return yield* invalid(`The unit of ${ingredient.name.trim()} no longer exists.`);
+      }
     }
     return new RecipeDraftRecord({
       name,
@@ -79,7 +102,8 @@ const checkDraft = (draft: RecipeDraft) =>
           ? [
               new IngredientDraftRecord({
                 name: named,
-                ...optional("quantity", tidy(ingredient.quantity)),
+                ...optional("quantity", ingredient.quantity),
+                ...optional("unitId", ingredient.unitId),
               }),
             ]
           : [];
@@ -102,7 +126,12 @@ const toRecipe = (record: RecipeRecord) =>
     ...optional("citation", record.citation),
     photoIds: record.photoIds,
     ingredients: record.ingredients.map(
-      (each) => new Ingredient({ name: each.name, ...optional("quantity", each.quantity) }),
+      (each) =>
+        new Ingredient({
+          name: each.name,
+          ...optional("quantity", each.quantity),
+          ...optional("unit", each.unit && new Unit({ id: each.unit.id, name: each.unit.name })),
+        }),
     ),
     sections: record.sections.map(
       (section) => new StepSection({ ...optional("name", section.name), steps: section.steps }),
@@ -143,6 +172,12 @@ export const KitchenManagerRecipesLive = Manager.layer(
         }),
       );
 
+    /** The ids of the household's units, when the draft names any. */
+    const unitIdsFor = (draft: RecipeDraft) =>
+      draft.ingredients.some((each) => each.unitId !== undefined)
+        ? Effect.map(recipes.units().pipe(Effect.orDie), (all) => new Set(all.map((u) => u.id)))
+        : Effect.succeed(new Set<number>());
+
     /** The recipe, if the actor may change it (FR-27). */
     const changeable = (actorId: number, recipeId: number) =>
       Effect.gen(function* () {
@@ -173,7 +208,7 @@ export const KitchenManagerRecipesLive = Manager.layer(
       }),
 
       add: Effect.fn("KitchenManagerRecipes.add")(function* (actorId: number, draft: RecipeDraft) {
-        const record = yield* checkDraft(draft);
+        const record = yield* checkDraft(draft, yield* unitIdsFor(draft));
         const added = yield* recipes.add(actorId, record).pipe(
           Effect.catchTag("DuplicateName", (error) => Effect.fail(duplicate(error.name))),
           Effect.catchTag("KitchenAccessError", (error) => Effect.die(error)),
@@ -186,7 +221,7 @@ export const KitchenManagerRecipesLive = Manager.layer(
         recipeId: number,
         draft: RecipeDraft,
       ) {
-        const record = yield* checkDraft(draft);
+        const record = yield* checkDraft(draft, yield* unitIdsFor(draft));
         yield* changeable(actorId, recipeId);
         return yield* recipes.update(actorId, recipeId, record).pipe(
           Effect.catchTag("DuplicateName", (error) => Effect.fail(duplicate(error.name))),
@@ -224,6 +259,25 @@ export const KitchenManagerRecipesLive = Manager.layer(
         recipeId: number,
       ) {
         return yield* recipes.removeReview(actorId, recipeId).pipe(Effect.orDie, found(recipeId));
+      }),
+
+      units: Effect.fn("KitchenManagerRecipes.units")(function* () {
+        const units = yield* recipes.units().pipe(Effect.orDie);
+        return units.map((unit) => new Unit({ id: unit.id, name: unit.name }));
+      }),
+
+      addUnit: Effect.fn("KitchenManagerRecipes.addUnit")(function* (
+        actorId: number,
+        name: string,
+      ) {
+        if (!isManager(yield* actorOf(members, actorId))) return yield* unitForbidden();
+        const tidied = tidy(name);
+        if (!tidied) return yield* invalid("A unit needs a name.");
+        const unit = yield* recipes.addUnit(actorId, tidied).pipe(
+          Effect.catchTag("DuplicateName", () => Effect.fail(duplicateUnit(tidied))),
+          Effect.catchTag("KitchenAccessError", (error) => Effect.die(error)),
+        );
+        return new Unit({ id: unit.id, name: unit.name });
       }),
     };
   }),

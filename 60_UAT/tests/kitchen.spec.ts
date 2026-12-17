@@ -151,7 +151,8 @@ test("the household shops from a shared list", async ({ page, browser }) => {
 });
 
 /**
- * Recipes and the plan: a manager adds a recipe with ingredients, a member reviews it, a member's
+ * Recipes and the plan: a manager adds a unit (FR-42) and a recipe with ingredients measured in
+ * units (FR-26), a member reviews it, a member's
  * suggestion goes on the plan, the meals show on the calendar (FR-39), the grocery list suggests
  * the planned recipe's ingredients with what each is for (FR-11), and removing the recipe warns
  * about the planned meal that uses it (FR-31).
@@ -162,9 +163,25 @@ test("recipes, the meal plan and its groceries", async ({ page, browser }) => {
   const onion = `Onion ${run}`;
   const pasta = `Pasta sheets ${run}`;
   const takeaway = `Takeaway ${run}`;
+  const basil = `Basil ${run}`;
+  const sprig = `sprig ${run}`;
 
   await signInAsManager(page);
   await page.goto("/recipes");
+  const units = page.locator("details").filter({ hasText: "Units" });
+  await units.getByText("Units", { exact: true }).click();
+  await expect(units.getByLabel("Units")).toContainText("tbsp");
+  // Typing before the page hydrates is lost, so type until "Add" can be pressed.
+  await expect(async () => {
+    await units.getByLabel("New unit").fill("");
+    await units.getByLabel("New unit").fill(sprig);
+    await expect(units.getByRole("button", { name: "Add" })).toBeEnabled({ timeout: 500 });
+  }).toPass();
+  await units.getByRole("button", { name: "Add" }).click();
+  await expect(units.getByLabel("Units")).toContainText(sprig);
+  await units.getByLabel("New unit").fill("cup");
+  await units.getByRole("button", { name: "Add" }).click();
+  await expect(units.getByRole("alert")).toHaveText("There is already a unit called cup.");
   await clickUntil(
     () => page.getByRole("button", { name: "New recipe" }).click(),
     page.getByRole("form", { name: "New recipe" }),
@@ -173,13 +190,24 @@ test("recipes, the meal plan and its groceries", async ({ page, browser }) => {
   await editor.getByLabel("Name").fill(recipe);
   await editor.getByLabel("Note").fill("Grandma's card");
   await editor.getByLabel("Ingredient 1", { exact: true }).fill(onion);
-  await editor.getByLabel("Quantity of ingredient 1").fill("2");
+  await editor.getByLabel("Quantity of ingredient 1").fill("1.5");
+  await editor.getByLabel("Unit of ingredient 1").selectOption({ label: "cup" });
   await editor.getByRole("button", { name: "Add an ingredient" }).click();
   await editor.getByLabel("Ingredient 2", { exact: true }).fill(pasta);
+  await editor.getByRole("button", { name: "Add an ingredient" }).click();
+  await editor.getByLabel("Ingredient 3", { exact: true }).fill(basil);
+  await editor.getByLabel("Quantity of ingredient 3").fill("2");
+  await editor.getByLabel("Unit of ingredient 3").selectOption({ label: sprig });
   await editor.getByLabel("Steps").fill("Make the sauce\nLayer it\nBake 40 minutes");
   await editor.getByRole("button", { name: "Save recipe" }).click();
   await expect(page.getByRole("heading", { name: recipe })).toBeVisible();
   await expect(page.getByText("Bake 40 minutes")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: onion })).toHaveText(
+    `1.5 cup ${onion}`,
+  );
+  await expect(page.getByRole("listitem").filter({ hasText: basil })).toHaveText(
+    `2 ${sprig} ${basil}`,
+  );
 
   // Found by part of its name (FR-30).
   await page.goto(`/recipes?name=${encodeURIComponent(`lasagne ${run}`)}`);
@@ -256,7 +284,7 @@ test("recipes, the meal plan and its groceries", async ({ page, browser }) => {
   await page.getByRole("link", { name: "Make the grocery list" }).click();
   const suggested = page.getByRole("region", { name: "Suggested items" });
   const onionRow = suggested.getByRole("listitem").filter({ hasText: onion });
-  await expect(onionRow).toContainText(`2 for ${recipe}`);
+  await expect(onionRow).toContainText(`1.5 cup for ${recipe}`);
   await clickUntil(
     () => onionRow.getByRole("button", { name: `Add ${onion}` }).click(),
     onionRow.getByText("On the list"),

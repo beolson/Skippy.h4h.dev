@@ -2,30 +2,38 @@ import { Button } from "@h4hkit/skippy-ui/components/button";
 import { Input } from "@h4hkit/skippy-ui/components/input";
 import { Label } from "@h4hkit/skippy-ui/components/label";
 import {
-  Ingredient,
+  IngredientDraft,
   type PhotoUpload,
   type Recipe,
   RecipeDraft,
   RecipePhotoDraft,
   StepSection,
+  type Unit,
 } from "@h4hkit/skippy-kitchen-manager-contract";
 import { useState } from "react";
 import { photoUrl, toPhotoUpload } from "@/lib/kitchen";
 
 type PhotoEntry = { photoId: number } | { upload: PhotoUpload; preview: string };
 type SectionEntry = { name: string; steps: string };
+/** As typed: the quantity's text, and the unit's id or "" for none. */
+type IngredientEntry = { name: string; quantity: string; unitId: string };
+
+const blankIngredient: IngredientEntry = { name: "", quantity: "", unitId: "" };
 
 /**
  * A recipe's name, where to find it (a link, photos such as cookbook pages, or a note), its
- * ingredients and its steps, grouped or not. Only the name is required (FR-25, 26).
+ * ingredients, each with a quantity in one of the household's units, and its steps, grouped or not.
+ * Only the name is required (FR-25, 26).
  */
 export function RecipeEditor({
   recipe,
+  units,
   busy,
   onSave,
   onCancel,
 }: {
   recipe?: Recipe;
+  units: ReadonlyArray<Unit>;
   busy: boolean;
   onSave: (draft: RecipeDraft) => void;
   onCancel: () => void;
@@ -36,10 +44,12 @@ export function RecipeEditor({
   const [photos, setPhotos] = useState<ReadonlyArray<PhotoEntry>>(
     recipe?.photoIds.map((photoId) => ({ photoId })) ?? [],
   );
-  const [ingredients, setIngredients] = useState<ReadonlyArray<{ name: string; quantity: string }>>(
-    recipe?.ingredients.map((each) => ({ name: each.name, quantity: each.quantity ?? "" })) ?? [
-      { name: "", quantity: "" },
-    ],
+  const [ingredients, setIngredients] = useState<ReadonlyArray<IngredientEntry>>(
+    recipe?.ingredients.map((each) => ({
+      name: each.name,
+      quantity: each.quantity === undefined ? "" : String(each.quantity),
+      unitId: each.unit === undefined ? "" : String(each.unit.id),
+    })) ?? [blankIngredient],
   );
   const [sections, setSections] = useState<ReadonlyArray<SectionEntry>>(
     recipe && recipe.sections.length > 0
@@ -67,9 +77,10 @@ export function RecipeEditor({
           .filter((each) => each.name.trim())
           .map(
             (each) =>
-              new Ingredient({
+              new IngredientDraft({
                 name: each.name,
-                ...(each.quantity.trim() ? { quantity: each.quantity } : {}),
+                ...(each.quantity.trim() ? { quantity: Number(each.quantity) } : {}),
+                ...(each.unitId ? { unitId: Number(each.unitId) } : {}),
               }),
           ),
         sections: sections
@@ -88,7 +99,7 @@ export function RecipeEditor({
     );
   };
 
-  const setIngredient = (index: number, field: "name" | "quantity", value: string) =>
+  const setIngredient = (index: number, field: keyof IngredientEntry, value: string) =>
     setIngredients(
       ingredients.map((each, i) => (i === index ? { ...each, [field]: value } : each)),
     );
@@ -188,11 +199,28 @@ export function RecipeEditor({
             />
             <Input
               aria-label={`Quantity of ingredient ${index + 1}`}
-              className="w-32"
+              className="w-24"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
               placeholder="2"
               value={each.quantity}
               onChange={(e) => setIngredient(index, "quantity", e.target.value)}
             />
+            <select
+              aria-label={`Unit of ingredient ${index + 1}`}
+              className="h-8 rounded-md border bg-background px-2 text-sm"
+              value={each.unitId}
+              onChange={(e) => setIngredient(index, "unitId", e.target.value)}
+            >
+              <option value="">No unit</option>
+              {units.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.name}
+                </option>
+              ))}
+            </select>
             <Button
               type="button"
               variant="ghost"
@@ -208,7 +236,7 @@ export function RecipeEditor({
           variant="outline"
           size="sm"
           className="justify-self-start"
-          onClick={() => setIngredients([...ingredients, { name: "", quantity: "" }])}
+          onClick={() => setIngredients([...ingredients, blankIngredient])}
         >
           Add an ingredient
         </Button>

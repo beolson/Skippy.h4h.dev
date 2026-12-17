@@ -1,6 +1,5 @@
 import {
   DuplicateName,
-  IngredientRecord,
   KitchenAccessError,
   KitchenAccessRecipes,
   type LocalDate,
@@ -12,6 +11,7 @@ import {
   type ReviewRecord,
   SectionRecord,
   type Thumb,
+  UnitRecord,
 } from "@h4hkit/skippy-kitchen-access-contract";
 import { DatabaseUtility } from "@h4hkit/skippy-database-utility-contract";
 import { StorageUtility } from "@h4hkit/skippy-storage-utility-contract";
@@ -29,11 +29,13 @@ import {
   recipeSections,
   recipeSteps,
   recipes,
+  units,
 } from "./schema";
 import {
   type Database,
   failing,
   fromDate,
+  isConflict,
   KitchenStore,
   type Storage,
   nameKey,
@@ -41,6 +43,7 @@ import {
   optional,
   type Query,
   tidy,
+  toIngredient,
   type Transaction,
 } from "./shared";
 
@@ -262,6 +265,34 @@ class KitchenRecipes
     );
   }
 
+  units() {
+    return this.db
+      .select()
+      .from(units)
+      .orderBy(asc(units.name))
+      .pipe(
+        Effect.map((rows) => rows.map((row) => new UnitRecord({ id: row.id, name: row.name }))),
+        failing("The units could not be read."),
+        Effect.withSpan("KitchenAccessRecipes.units"),
+      );
+  }
+
+  addUnit(actorId: number, name: string) {
+    return Effect.gen({ self: this }, function* () {
+      const at = yield* now;
+      const [row] = yield* this.db
+        .insert(units)
+        .values({ name, createdAt: at, createdBy: actorId, updatedAt: at, updatedBy: actorId })
+        .returning();
+      if (!row) return yield* new KitchenAccessError({ message: "The unit was not stored." });
+      return new UnitRecord({ id: row.id, name: row.name });
+    }).pipe(
+      Effect.catchIf(isConflict, () => Effect.fail(new DuplicateName({ name }))),
+      failing("The unit could not be added."),
+      Effect.withSpan("KitchenAccessRecipes.addUnit"),
+    );
+  }
+
   /** Uploads the draft's new photos; every photo's id, in order. */
   private photosOf(draft: RecipeDraftRecord, actorId: number) {
     return Effect.forEach(draft.photos, (photo) =>
@@ -303,7 +334,8 @@ class KitchenRecipes
           recipeId,
           position,
           productId: product.id,
-          quantity: tidy(ingredient.quantity) ?? null,
+          quantity: ingredient.quantity ?? null,
+          unitId: ingredient.unitId ?? null,
         });
       }
       if (rows.length > 0) yield* tx.insert(recipeIngredients).values(rows);
@@ -349,9 +381,12 @@ class KitchenRecipes
           productId: products.id,
           name: products.name,
           quantity: recipeIngredients.quantity,
+          unitId: units.id,
+          unit: units.name,
         })
         .from(recipeIngredients)
         .innerJoin(products, eq(products.id, recipeIngredients.productId))
+        .leftJoin(units, eq(units.id, recipeIngredients.unitId))
         .where(eq(recipeIngredients.recipeId, recipeId))
         .orderBy(asc(recipeIngredients.position));
       const sections = yield* db
@@ -383,14 +418,7 @@ class KitchenRecipes
           ...optional("url", recipe.url),
           ...optional("citation", recipe.citation),
           photoIds: photos.map((photo) => photo.photoId),
-          ingredients: ingredients.map(
-            (each) =>
-              new IngredientRecord({
-                productId: each.productId,
-                name: each.name,
-                ...optional("quantity", each.quantity),
-              }),
-          ),
+          ingredients: ingredients.map(toIngredient),
           sections: sections.map(
             (section) =>
               new SectionRecord({

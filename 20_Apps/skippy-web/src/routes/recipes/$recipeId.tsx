@@ -15,12 +15,14 @@ import { useSession } from "@/lib/session";
 import { decode, encode, type Outcome } from "@/lib/wire";
 import {
   getRecipe,
+  getUnits,
   removeRecipe,
   removeReview,
   ReviewInput,
   reviewRecipe,
   UpdateRecipeInput,
   updateRecipe,
+  UnitsView,
 } from "@/server/kitchen";
 
 /** One recipe: where to find it, ingredients, steps and reviews (FR-25–31). */
@@ -28,6 +30,7 @@ export const Route = createFileRoute("/recipes/$recipeId")({
   loader: async ({ context, params }) => ({
     session: context.session,
     recipe: await getRecipe({ data: { id: Number(params.recipeId) || 0, today: today() } }),
+    units: await getUnits(),
   }),
   component: RecipePage,
 });
@@ -40,6 +43,7 @@ function RecipePage() {
   const navigate = useNavigate();
   const loaded = data.recipe as Outcome<unknown>;
   const recipe = useMemo(() => (loaded.ok ? decode(Recipe, loaded.value) : undefined), [loaded]);
+  const units = useMemo(() => decode(UnitsView, data.units), [data.units]);
   const [editing, setEditing] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -112,6 +116,7 @@ function RecipePage() {
           <section className="rounded-lg border p-3">
             <RecipeEditor
               recipe={recipe}
+              units={units}
               busy={busy}
               onSave={save}
               onCancel={() => setEditing(false)}
@@ -206,7 +211,13 @@ function RecipePage() {
                 <ul className="list-disc pl-5">
                   {recipe.ingredients.map((each, index) => (
                     <li key={index}>
-                      {each.quantity && <span>{each.quantity} </span>}
+                      {(each.quantity !== undefined || each.unit) && (
+                        <span>
+                          {[each.quantity, each.unit?.name]
+                            .filter((x) => x !== undefined)
+                            .join(" ")}{" "}
+                        </span>
+                      )}
                       {each.name}
                     </li>
                   ))}

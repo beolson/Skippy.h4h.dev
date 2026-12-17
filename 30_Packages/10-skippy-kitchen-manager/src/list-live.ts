@@ -22,7 +22,16 @@ import {
 import { UserAccessMembers } from "@h4hkit/skippy-user-access-contract";
 import { Manager } from "@h4hkit/service-ifx";
 import { DateTime, Effect, Option } from "effect";
-import { actorOf, mayChange, photoProblem, tidy, toChanges, toItem, toUpload } from "./shared";
+import {
+  actorOf,
+  mayChange,
+  photoProblem,
+  quantityWords,
+  tidy,
+  toChanges,
+  toItem,
+  toUpload,
+} from "./shared";
 
 /** How many staples are offered, and over how long they are counted (FR-10). */
 const stapleCount = 10;
@@ -148,9 +157,10 @@ export const KitchenManagerListLive = Manager.layer(
                 name: ingredient.name,
                 needs: [],
               };
+              const quantity = quantityWords(ingredient.quantity, ingredient.unit?.name);
               entry.needs.push(
                 new IngredientNeed({
-                  ...(ingredient.quantity === undefined ? {} : { quantity: ingredient.quantity }),
+                  ...(quantity === undefined ? {} : { quantity }),
                   dish: dish.name,
                   day: meal.day,
                   ...(meal.name === undefined ? {} : { meal: meal.name }),

@@ -18,6 +18,7 @@ import {
   Store,
   SuggestionDraft,
   Suggestions,
+  Unit,
 } from "@h4hkit/skippy-kitchen-manager-contract";
 import { createServerFn } from "@tanstack/react-start";
 import { Effect, Option, Schema } from "effect";
@@ -275,6 +276,30 @@ export const removeStore = createServerFn({ method: "POST" })
 // Recipes ----------------------------------------------------------------------------------------
 
 export const RecipesView = Schema.Array(RecipeSummary);
+export const UnitsView = Schema.Array(Unit);
+
+/** The units an ingredient can be measured in (FR-26). */
+export const getUnits = createServerFn({ method: "GET" }).handler(() =>
+  run(
+    KitchenManagerRecipes.use((m) => m.units()).pipe(
+      Effect.map((units) => encode(UnitsView, units)),
+    ),
+  ),
+);
+
+/** Managers add a unit (FR-42). */
+export const addUnit = createServerFn({ method: "POST" })
+  .validator(input(Schema.Struct({ name: Schema.String.check(Schema.isMaxLength(200)) })))
+  .handler(({ data, context }) =>
+    run(
+      Effect.flatMap(memberIdOf(context), (actor) =>
+        answer(
+          Unit,
+          KitchenManagerRecipes.use((m) => m.addUnit(actor, data.name)),
+        ),
+      ),
+    ),
+  );
 
 export const findRecipes = createServerFn({ method: "GET" })
   .validator(input(Schema.Struct({ name: Schema.String.check(Schema.isMaxLength(200)) })))

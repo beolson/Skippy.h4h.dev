@@ -280,6 +280,15 @@ test.skipIf(skip)(
         const [summary] = yield* recipes.find(unique("tacos"));
         expect(summary).toMatchObject({ id: tacos.id, filledIn: false, up: 0, down: 0 });
 
+        // Units start with the common ones; a manager's new one is added once (FR-26, 42).
+        const cup = (yield* recipes.units()).find((unit) => unit.name === "cup");
+        expect(cup).toBeDefined();
+        const handful = yield* recipes.addUnit(ann, unique("handful"));
+        expect((yield* recipes.units()).map((unit) => unit.name)).toContain(unique("handful"));
+        expect((yield* Effect.flip(recipes.addUnit(ben, unique("handful"))))._tag).toBe(
+          "DuplicateName",
+        );
+
         const filled = Option.getOrThrow(
           yield* recipes.update(
             ann,
@@ -288,8 +297,13 @@ test.skipIf(skip)(
               name: unique("Tacos"),
               photos: [new RecipePhotoDraftRecord({ photoId: tacos.photoIds[0]! })],
               ingredients: [
-                new IngredientDraftRecord({ name: unique("Onions"), quantity: "1" }),
-                new IngredientDraftRecord({ name: unique("Tortillas") }),
+                new IngredientDraftRecord({
+                  name: unique("Onions"),
+                  quantity: 1.5,
+                  unitId: cup!.id,
+                }),
+                new IngredientDraftRecord({ name: unique("Tortillas"), quantity: 8 }),
+                new IngredientDraftRecord({ name: unique("Cilantro"), unitId: handful.id }),
               ],
               sections: [
                 new SectionRecord({ name: "Filling", steps: ["Chop", " ", "Fry"] }),
@@ -300,9 +314,12 @@ test.skipIf(skip)(
         );
         expect(filled.url).toBeUndefined();
         expect(filled.photoIds).toEqual(tacos.photoIds);
-        expect(filled.ingredients.map((each) => [each.name, each.quantity])).toEqual([
-          [unique("Onions"), "1"],
-          [unique("Tortillas"), undefined],
+        expect(
+          filled.ingredients.map((each) => [each.name, each.quantity, each.unit?.name]),
+        ).toEqual([
+          [unique("Onions"), 1.5, "cup"],
+          [unique("Tortillas"), 8, undefined],
+          [unique("Cilantro"), undefined, unique("handful")],
         ]);
         expect(filled.sections).toEqual([
           expect.objectContaining({ name: "Filling", steps: ["Chop", "Fry"] }),

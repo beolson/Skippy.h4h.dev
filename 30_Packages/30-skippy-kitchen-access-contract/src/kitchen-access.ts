@@ -91,8 +91,8 @@ export class ItemVersionRecord extends Schema.Class<ItemVersionRecord>("ItemVers
 }) {}
 
 /**
- * A name is taken: an item of the same product is already on the list (`existing`), or a store or
- * recipe already has the name.
+ * A name is taken: an item of the same product is already on the list (`existing`), or a store,
+ * recipe or unit already has the name.
  */
 export class DuplicateName extends Schema.TaggedError<DuplicateName>()("DuplicateName", {
   name: Schema.String,
@@ -101,10 +101,17 @@ export class DuplicateName extends Schema.TaggedError<DuplicateName>()("Duplicat
 
 // Recipes --------------------------------------------------------------------------------------
 
+/** A unit an ingredient is measured in, such as cup or tbsp. */
+export class UnitRecord extends Schema.Class<UnitRecord>("UnitRecord")({
+  id: Schema.Int,
+  name: Schema.String,
+}) {}
+
 export class IngredientRecord extends Schema.Class<IngredientRecord>("IngredientRecord")({
   productId: Schema.Int,
   name: Schema.String,
-  quantity: Schema.optional(Schema.String),
+  quantity: Schema.optional(Schema.Number),
+  unit: Schema.optional(UnitRecord),
 }) {}
 
 export class SectionRecord extends Schema.Class<SectionRecord>("SectionRecord")({
@@ -143,7 +150,8 @@ export class IngredientDraftRecord extends Schema.Class<IngredientDraftRecord>(
   "IngredientDraftRecord",
 )({
   name: Schema.String,
-  quantity: Schema.optional(Schema.String),
+  quantity: Schema.optional(Schema.Number),
+  unitId: Schema.optional(Schema.Int),
 }) {}
 
 export class RecipeDraftRecord extends Schema.Class<RecipeDraftRecord>("RecipeDraftRecord")({
@@ -324,7 +332,8 @@ export class KitchenAccessGroceries extends ResourceAccess.Contract<
 >()("@h4hkit/skippy-kitchen-access-contract/kitchen-access/groceries") {}
 
 /**
- * Recipes, their ingredients, steps, photos and reviews. Removing a recipe leaves its dish, so
+ * Recipes, their ingredients, steps, photos and reviews, and the units ingredients are measured in.
+ * Removing a recipe leaves its dish, so
  * meals that used it keep its name (FR-31). A dish has at most one recipe, so two recipes can't
  * share a name.
  */
@@ -356,6 +365,12 @@ export class KitchenAccessRecipes extends ResourceAccess.Contract<
       actorId: number,
       recipeId: number,
     ): Effect.Effect<Option.Option<RecipeRecord>, KitchenAccessError>;
+    /** By name. */
+    units(): Effect.Effect<ReadonlyArray<UnitRecord>, KitchenAccessError>;
+    addUnit(
+      actorId: number,
+      name: string,
+    ): Effect.Effect<UnitRecord, KitchenAccessError | DuplicateName>;
   }
 >()("@h4hkit/skippy-kitchen-access-contract/kitchen-access/recipes") {}
 

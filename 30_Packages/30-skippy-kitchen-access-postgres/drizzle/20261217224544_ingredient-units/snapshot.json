@@ -1,0 +1,363 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "44eb490b-50da-4a15-baa1-aac50b66d381",
+  "prevIds": [
+    "04041eb9-ffe9-433a-8980-2c2aa9dfac3d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "kitchen",
+        "units"
+      ],
+      "writes": [
+        "s|tbl|kitchen.units",
+        "n|tbl|kitchen.units",
+        "e|tbl|kitchen.units",
+        "n|rel|kitchen.units",
+        "n|type|kitchen.units",
+        "n|rel|kitchen.units_pkey",
+        "n|rel|kitchen.units_name_key"
+      ],
+      "reads": [
+        "n|sch|kitchen"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "kitchen",
+        "recipe_ingredients",
+        "unit_id"
+      ],
+      "writes": [
+        "s|col|kitchen.recipe_ingredients.unit_id",
+        "n|col|kitchen.recipe_ingredients.unit_id",
+        "e|col|kitchen.recipe_ingredients.unit_id"
+      ],
+      "reads": [
+        "n|tbl|kitchen.recipe_ingredients",
+        "n|sch|kitchen"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "kitchen",
+        "recipe_ingredients",
+        "quantity"
+      ],
+      "writes": [
+        "s|colprop|kitchen.recipe_ingredients.quantity.type",
+        "s|colprop|kitchen.recipe_ingredients.quantity.default"
+      ],
+      "reads": [
+        "n|tbl|kitchen.recipe_ingredients",
+        "n|sch|kitchen",
+        "n|col|kitchen.recipe_ingredients.quantity"
+      ],
+      "sqlHash": "181805a453f8eb46"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "kitchen",
+        "recipe_ingredients"
+      ],
+      "writes": [
+        "s|fk|kitchen.recipe_ingredients.recipe_ingredients_unit_id_units_id_fkey",
+        "n|fk|kitchen.recipe_ingredients.recipe_ingredients_unit_id_units_id_fkey",
+        "e|fk|kitchen.recipe_ingredients.recipe_ingredients_unit_id_units_id_fkey",
+        "n|con|kitchen.recipe_ingredients.recipe_ingredients_unit_id_units_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|kitchen.recipe_ingredients",
+        "n|sch|kitchen",
+        "n|tbl|kitchen.units",
+        "n|sch|kitchen",
+        "n|col|kitchen.recipe_ingredients.unit_id",
+        "n|col|kitchen.units.id",
+        "e|uniqueness|kitchen.units.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "kitchen",
+        "units"
+      ],
+      "writes": [
+        "s|fk|kitchen.units.units_created_by_members_id_fkey",
+        "n|fk|kitchen.units.units_created_by_members_id_fkey",
+        "e|fk|kitchen.units.units_created_by_members_id_fkey",
+        "n|con|kitchen.units.units_created_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|kitchen.units",
+        "n|sch|kitchen",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|kitchen.units.created_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "kitchen",
+        "units"
+      ],
+      "writes": [
+        "s|fk|kitchen.units.units_updated_by_members_id_fkey",
+        "n|fk|kitchen.units.units_updated_by_members_id_fkey",
+        "e|fk|kitchen.units.units_updated_by_members_id_fkey",
+        "n|con|kitchen.units.units_updated_by_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|kitchen.units",
+        "n|sch|kitchen",
+        "n|tbl|user.members",
+        "n|sch|user",
+        "n|col|kitchen.units.updated_by",
+        "n|col|user.members.id",
+        "e|uniqueness|user.members.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "name": "units",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "recipe_ingredients",
+        "name": "unit_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "units_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "created_by",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "updated_by",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "recipe_ingredients",
+        "name": "recipe_ingredients_unit_id_units_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "unit_id"
+        ],
+        "schemaTo": "kitchen",
+        "tableTo": "units",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "units_created_by_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "user",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "units_updated_by_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "updated_by"
+        ],
+        "schemaTo": "user",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "units_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "kitchen",
+        "table": "units",
+        "name": "units_name_key",
+        "nameExplicit": false,
+        "columns": [
+          "name"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"kitchen\",\"recipe_ingredients\",\"quantity\"]",
+      "set": {
+        "type": "numeric"
+      }
+    }
+  ]
+}

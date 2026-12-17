@@ -6,6 +6,8 @@ import {
   DuplicateName,
   KitchenAccessError,
   type PhotoUploadRecord,
+  IngredientRecord,
+  UnitRecord,
 } from "@h4hkit/skippy-kitchen-access-contract";
 import { StoredObject, type StorageUtility } from "@h4hkit/skippy-storage-utility-contract";
 import { eq, sql } from "drizzle-orm";
@@ -174,3 +176,20 @@ export class KitchenStore {
     });
   }
 }
+
+/** An ingredient as read, its unit joined. */
+export const toIngredient = (each: {
+  productId: number;
+  name: string;
+  quantity: number | null;
+  unitId: number | null;
+  unit: string | null;
+}) =>
+  new IngredientRecord({
+    productId: each.productId,
+    name: each.name,
+    ...optional("quantity", each.quantity),
+    ...(each.unitId === null || each.unit === null
+      ? {}
+      : { unit: new UnitRecord({ id: each.unitId, name: each.unit }) }),
+  });

@@ -30,5 +30,6 @@ export {
   SuggestionRecord,
   Thumb,
   UpcomingDishRecord,
+  UnitRecord,
   UpcomingMealRecord,
 } from "./kitchen-access";

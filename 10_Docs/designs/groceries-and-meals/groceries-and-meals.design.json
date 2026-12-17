@@ -157,13 +157,14 @@
         {
           "name": "add",
           "signature": "add(actorId: number, draft: RecipeDraft): Effect.Effect<Recipe, RecipeRejected>",
-          "calls": ["kitchen-access/recipes#add"],
+          "calls": ["kitchen-access/recipes#units", "kitchen-access/recipes#add"],
           "notes": "FR-25, 26: a placeholder of a name with a link or photos is enough."
         },
         {
           "name": "update",
           "signature": "update( actorId: number, recipeId: number, draft: RecipeDraft, ): Effect.Effect<Recipe, RecipeNotFound | RecipeRejected>",
           "calls": [
+            "kitchen-access/recipes#units",
             "kitchen-access/recipes#get",
             "user-access/members#get",
             "kitchen-access/recipes#update"
@@ -191,6 +192,18 @@
           "signature": "removeReview(actorId: number, recipeId: number): Effect.Effect<Recipe, RecipeNotFound>",
           "calls": ["kitchen-access/recipes#removeReview"],
           "notes": "FR-28."
+        },
+        {
+          "name": "units",
+          "signature": "units(): Effect.Effect<ReadonlyArray<Unit>>",
+          "calls": ["kitchen-access/recipes#units"],
+          "notes": "FR-26: the units an ingredient is measured in."
+        },
+        {
+          "name": "addUnit",
+          "signature": "addUnit(actorId: number, name: string): Effect.Effect<Unit, RecipeRejected>",
+          "calls": ["user-access/members#get", "kitchen-access/recipes#addUnit"],
+          "notes": "FR-42: managers only; a name already taken is refused."
         }
       ]
     },
@@ -408,6 +421,7 @@
             "table:recipe_photos",
             "table:products",
             "table:recipe_ingredients",
+            "table:units",
             "table:recipe_sections",
             "table:recipe_steps",
             "table:recipe_reviews",
@@ -428,6 +442,7 @@
             "table:products",
             "table:recipe_sections",
             "table:recipe_steps",
+            "table:units",
             "table:recipe_reviews",
             "table:meals",
             "table:meal_dishes"
@@ -446,6 +461,7 @@
             "table:recipe_ingredients",
             "table:recipe_photos",
             "table:products",
+            "table:units",
             "table:recipe_reviews",
             "table:meals",
             "table:meal_dishes"
@@ -473,6 +489,7 @@
             "table:recipe_photos",
             "table:products",
             "table:recipe_ingredients",
+            "table:units",
             "table:recipe_sections",
             "table:recipe_steps",
             "table:meals",
@@ -489,11 +506,24 @@
             "table:recipe_photos",
             "table:products",
             "table:recipe_ingredients",
+            "table:units",
             "table:recipe_sections",
             "table:recipe_steps",
             "table:meals",
             "table:meal_dishes"
           ]
+        },
+        {
+          "name": "units",
+          "signature": "units(): Effect.Effect<ReadonlyArray<UnitRecord>, KitchenAccessError>",
+          "calls": ["table:units"],
+          "notes": "FR-26: the units an ingredient is measured in."
+        },
+        {
+          "name": "addUnit",
+          "signature": "addUnit( actorId: number, name: string, ): Effect.Effect<UnitRecord, KitchenAccessError | DuplicateName>",
+          "calls": ["table:units"],
+          "notes": "FR-42: managers only; a name already taken is refused."
         }
       ]
     },
@@ -517,7 +547,8 @@
             "table:dishes",
             "table:recipes",
             "table:recipe_ingredients",
-            "table:products"
+            "table:products",
+            "table:units"
           ],
           "notes": "Meals from today on, with their recipes' ingredients by product, for suggested items."
         },
@@ -1116,10 +1147,59 @@
       ]
     },
     {
+      "name": "units",
+      "package": "@h4hkit/skippy-kitchen-access-postgres",
+      "schema": "kitchen",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true,
+          "unique": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "members",
+            "column": "id"
+          }
+        }
+      ],
+      "notes": "FR-26, 42: the units an ingredient is measured in, such as cup or tbsp. Seeded with the common ones by a migration; managers add more. Not a lookup, since the household adds rows."
+    },
+    {
       "name": "recipe_ingredients",
       "package": "@h4hkit/skippy-kitchen-access-postgres",
       "schema": "kitchen",
-      "notes": "FR-26, schema.org recipeIngredient, split into a product and a quantity. Key (recipe_id, position); replaced whole when the recipe is saved.",
+      "notes": "FR-26, schema.org recipeIngredient, split into a product, a quantity (a number) and a unit. Key (recipe_id, position); replaced whole when the recipe is saved.",
       "columns": [
         {
           "name": "recipe_id",
@@ -1146,7 +1226,15 @@
         },
         {
           "name": "quantity",
-          "type": "text"
+          "type": "numeric"
+        },
+        {
+          "name": "unit_id",
+          "type": "bigint",
+          "references": {
+            "table": "units",
+            "column": "id"
+          }
         }
       ]
     },
@@ -1457,7 +1545,9 @@
         "kitchen-manager/recipes#review",
         "kitchen-manager/recipes#remove",
         "kitchen-manager/recipes#removeReview",
-        "kitchen-manager/recipes#add"
+        "kitchen-manager/recipes#add",
+        "kitchen-manager/recipes#units",
+        "kitchen-manager/recipes#addUnit"
       ],
       "notes": "The calendar page also calls kitchen-manager/plan#meals (FR-39)."
     }

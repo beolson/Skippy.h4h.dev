@@ -141,3 +141,8 @@ export const toChanges = (versions: ReadonlyArray<ItemVersionRecord>) =>
       });
     })
     .reverse();
+
+/** A recipe's quantity in words, such as "1.5 cup"; none when it has neither. */
+export const quantityWords = (quantity: number | undefined, unit: string | undefined) =>
+  [quantity === undefined ? undefined : String(quantity), unit].filter(Boolean).join(" ") ||
+  undefined;

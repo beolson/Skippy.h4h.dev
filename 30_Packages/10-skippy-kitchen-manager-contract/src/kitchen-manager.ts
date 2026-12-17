@@ -223,9 +223,23 @@ export class KitchenManagerStores extends Manager.Contract<
 export const Thumb = Schema.Literals(["up", "down"]);
 export type Thumb = typeof Thumb.Type;
 
-export class Ingredient extends Schema.Class<Ingredient>("Ingredient")({
+/** A unit an ingredient is measured in, such as cup or tbsp (FR-26). */
+export class Unit extends Schema.Class<Unit>("Unit")({
+  id: Schema.Int,
+  name: Schema.String,
+}) {}
+
+/** An ingredient as it is to be: a quantity above 0, and a unit from the household's units. */
+export class IngredientDraft extends Schema.Class<IngredientDraft>("IngredientDraft")({
   name: Name,
-  quantity: Schema.optional(Name),
+  quantity: Schema.optional(Schema.Number),
+  unitId: Schema.optional(Schema.Int),
+}) {}
+
+export class Ingredient extends Schema.Class<Ingredient>("Ingredient")({
+  name: Schema.String,
+  quantity: Schema.optional(Schema.Number),
+  unit: Schema.optional(Unit),
 }) {}
 
 /** A group of steps, such as "For the sauce"; unnamed when the steps aren't grouped. */
@@ -246,7 +260,7 @@ export class RecipeDraft extends Schema.Class<RecipeDraft>("RecipeDraft")({
   url: Schema.optional(Text),
   citation: Schema.optional(Text),
   photos: Schema.Array(RecipePhotoDraft),
-  ingredients: Schema.Array(Ingredient),
+  ingredients: Schema.Array(IngredientDraft),
   sections: Schema.Array(StepSection),
 }) {}
 
@@ -305,7 +319,7 @@ export class RecipeRejected extends Schema.TaggedError<RecipeRejected>()("Recipe
   message: Schema.String,
 }) {}
 
-/** The recipe collection and its reviews (FR-25–31). */
+/** The recipe collection and its reviews (FR-25–31), and the units ingredients are measured in. */
 export class KitchenManagerRecipes extends Manager.Contract<
   KitchenManagerRecipes,
   {
@@ -328,6 +342,10 @@ export class KitchenManagerRecipes extends Manager.Contract<
       review: ReviewDraft,
     ): Effect.Effect<Recipe, RecipeNotFound>;
     removeReview(actorId: number, recipeId: number): Effect.Effect<Recipe, RecipeNotFound>;
+    /** By name. */
+    units(): Effect.Effect<ReadonlyArray<Unit>>;
+    /** Managers only (FR-42). */
+    addUnit(actorId: number, name: string): Effect.Effect<Unit, RecipeRejected>;
   }
 >()("@h4hkit/skippy-kitchen-manager-contract/kitchen-manager/recipes") {}
 

@@ -10,10 +10,10 @@ Requirements: [functional-requirements.md](functional-requirements.md). Structur
 | -------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `kitchen-manager/list`     | New            | The grocery list's use cases: adding, suggested items, shopping, checking at home, an item's history, photos               |
 | `kitchen-manager/stores`   | New            | Managing the stores (managers only)                                                                                        |
-| `kitchen-manager/recipes`  | New            | The recipe collection and its reviews                                                                                      |
+| `kitchen-manager/recipes`  | New            | The recipe collection, its reviews and the units ingredients are measured in                                               |
 | `kitchen-manager/plan`     | New            | The weekly meal plan and members' meal suggestions                                                                         |
 | `kitchen-access/groceries` | New            | Items and their versions, products, stores and photos; migrates the `kitchen` schema; the 24-hour and duplicate-name rules |
-| `kitchen-access/recipes`   | New            | Recipes, their sections, steps, ingredients, photos and reviews                                                            |
+| `kitchen-access/recipes`   | New            | Recipes, their sections, steps, ingredients, photos and reviews; the units                                                 |
 | `kitchen-access/meals`     | New            | Planned meals, upcoming ingredients, waiting suggestions                                                                   |
 | `storage-utility`          | New            | A bucket of objects by key over the S3 API (`migrate`, `put`, `get`); implementation `skippy-storage-utility-s3`           |
 | `startup-manager`          | Changed        | Also migrates the kitchen schema and creates the bucket                                                                    |
@@ -40,7 +40,8 @@ All new, in the `kitchen` schema; no existing data changes.
 - `dishes`: each thing eaten at a meal, with or without a recipe, named once.
 - `recipes`: a dish's recipe (one per dish), with `url` and `citation`, shaped on schema.org `Recipe`.
 - `recipe_photos`: photos of the recipe, such as cookbook pages, in order.
-- `recipe_ingredients`: product and quantity, in order.
+- `units`: the units an ingredient is measured in, such as cup or tbsp; seeded with the common ones, and managers add more.
+- `recipe_ingredients`: product, quantity (a number) and unit, in order.
 - `recipe_sections` and `recipe_steps`: schema.org `HowToSection` and `HowToStep`, in order; one unnamed section when steps aren't grouped.
 - `thumbs`: lookup, `up`, `down`.
 - `recipe_reviews`: one per member per recipe: thumb and comment.
@@ -65,6 +66,7 @@ All new, in the `kitchen` schema; no existing data changes.
 | FR-32–36      | `plan#meals`, `add`, `update`, `remove`; FR-36 is a link from the plan to the list's suggestions                                                 |
 | FR-37, 38     | `plan#suggest`, `withdraw`, `suggestions`, `accept`, `dismiss`                                                                                   |
 | FR-39         | The calendar page also calls `plan#meals`; meals are read-only there                                                                             |
+| FR-42         | `recipes#units`, `recipes#addUnit` (managers only)                                                                                               |
 | FR-40         | Members are only ever marked removed, so `created_by` keeps their name                                                                           |
 | FR-41         | `list#history`                                                                                                                                   |
 
@@ -95,6 +97,7 @@ All new, in the `kitchen` schema; no existing data changes.
 - 2026-12-17 (build): No operation reads `item_states` or `thumbs`: their seeded keys are constants in the access. Each change reads the item or recipe back whole, so the call lists name the tables that read touches.
 - 2026-12-17 (build): The web app gets the stores with the list (`list#list` returns both), so it doesn't call `stores#list`.
 - 2026-12-17 (build): Locally, the S3 container Aspire runs is Garage too, as in the cluster: one node, keys made fresh each run, data in a volume. The bucket is made by a startup step through `storage-utility#migrate`. Photos are served to signed-in members at `/photos/<id>`.
+- 2026-12-17 (build): Ingredients get units (FR-26 changed, FR-42 added, at the user's request): a quantity is a number, and a unit is chosen from `kitchen.units`, which managers add to. Units aren't a lookup, since the household adds rows; the migration seeds the common ones. Quantities already stored keep their leading number. Units can't be renamed or removed yet. Grocery suggestions show the need as words, such as "2 cup for Soup (Thu)".
 
 ## Open questions
 

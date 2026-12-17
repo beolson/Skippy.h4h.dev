@@ -1,7 +1,6 @@
 import {
   type DishDraftRecord,
   DishRecord,
-  IngredientRecord,
   KitchenAccessError,
   KitchenAccessMeals,
   type LocalDate,
@@ -24,6 +23,7 @@ import {
   products,
   recipeIngredients,
   recipes,
+  units,
 } from "./schema";
 import {
   type Database,
@@ -35,6 +35,7 @@ import {
   type Query,
   tidy,
   type Transaction,
+  toIngredient,
 } from "./shared";
 
 /** The meal plan and members' waiting suggestions. */
@@ -72,9 +73,12 @@ class KitchenMeals
                 productId: products.id,
                 name: products.name,
                 quantity: recipeIngredients.quantity,
+                unitId: units.id,
+                unit: units.name,
               })
               .from(recipeIngredients)
               .innerJoin(products, eq(products.id, recipeIngredients.productId))
+              .leftJoin(units, eq(units.id, recipeIngredients.unitId))
               .where(inArray(recipeIngredients.recipeId, [...new Set(recipeIds)]))
               .orderBy(asc(recipeIngredients.recipeId), asc(recipeIngredients.position));
       return planned.map(
@@ -89,14 +93,7 @@ class KitchenMeals
                   name: dish.name,
                   ingredients: ingredients
                     .filter((each) => each.recipeId === dish.recipeId)
-                    .map(
-                      (each) =>
-                        new IngredientRecord({
-                          productId: each.productId,
-                          name: each.name,
-                          ...optional("quantity", each.quantity),
-                        }),
-                    ),
+                    .map(toIngredient),
                 }),
             ),
           }),

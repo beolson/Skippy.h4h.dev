@@ -7,6 +7,7 @@ export {
   GroceryItem,
   GroceryList,
   Ingredient,
+  IngredientDraft,
   IngredientNeed,
   IngredientSuggestion,
   ItemChange,
@@ -45,4 +46,5 @@ export {
   SuggestionRejected,
   Suggestions,
   Thumb,
+  Unit,
 } from "./kitchen-manager";
