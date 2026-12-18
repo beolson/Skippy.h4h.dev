@@ -59,13 +59,15 @@ export function ItemForm({
         ...(upload ? { upload } : photoId === undefined ? {} : { photoId }),
       }),
     );
-    // Saved: empty the form for the next item, but keep anything typed while it was saving.
+    // Saved: empty the form for the next item, store ticks included, but keep anything changed
+    // while it was saving.
     if (done && !item) {
-      const sent = { name, quantity, note, upload };
+      const sent = { name, quantity, note, upload, storeIds };
       setName((now) => (now === sent.name ? "" : now));
       setQuantity((now) => (now === sent.quantity ? "" : now));
       setNote((now) => (now === sent.note ? "" : now));
       setUpload((now) => (now === sent.upload ? undefined : now));
+      setStoreIds((now) => (now === sent.storeIds ? [] : now));
       if (sent.upload) setFileInput((n) => n + 1);
       setPhotoId(undefined);
     }

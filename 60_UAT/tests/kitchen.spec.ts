@@ -79,6 +79,9 @@ test("the household shops from a shared list", async ({ page, browser }) => {
   await form.getByRole("button", { name: "Add", exact: true }).click();
   const toGet = page.getByRole("region", { name: "To get" });
   const milkRow = rowIn(toGet, milk);
+  // The form empties for the next item, its store ticks too.
+  await expect(form.getByLabel("Item")).toHaveValue("");
+  await expect(form.getByLabel(store)).not.toBeChecked();
   await expect(milkRow).toContainText("2 litres");
   await expect(milkRow).toContainText(store);
   const photo = milkRow.getByRole("img", { name: `Photo of ${milk}` });
@@ -295,7 +298,7 @@ test("recipes, the meal plan and its groceries", async ({ page, browser }) => {
   await page.getByRole("link", { name: "Make the grocery list" }).click();
   const suggested = page.getByRole("region", { name: "Suggested items" });
   const onionRow = suggested.getByRole("listitem").filter({ hasText: onion });
-  await expect(onionRow).toContainText(`1.5 cup for ${recipe}`);
+  await expect(onionRow).toContainText(`1.5 cup for ${recipe} (${label})`);
   await clickUntil(
     () => onionRow.getByRole("button", { name: `Add ${onion}` }).click(),
     onionRow.getByText("On the list"),

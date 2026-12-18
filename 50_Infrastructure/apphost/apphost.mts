@@ -19,8 +19,11 @@ const withTelemetry = <
     .withEnvironment("OTEL_METRICS_EXPORTER", "otlp")
     .withEnvironment("OTEL_LOGS_EXPORTER", "otlp");
 
-// Apps read the connection from DB_URI.
-const db = builder.addPostgres("postgres").withDataVolume().addDatabase("db");
+// Apps read the connection from DB_URI. The volume is named so `just db-reset` can find it.
+const db = builder
+  .addPostgres("postgres")
+  .withDataVolume({ name: "skippy-postgres-data" })
+  .addDatabase("db");
 
 // Photos (S3_*): Garage, S3-compatible object storage, as one node with its data in a volume. Its
 // key is made afresh on each run, never stored: Garage gives a new default key the default bucket,

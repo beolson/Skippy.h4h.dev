@@ -2,16 +2,16 @@ import { Button } from "@h4hkit/skippy-ui/components/button";
 import { Input } from "@h4hkit/skippy-ui/components/input";
 import { type IngredientSuggestion, Suggestions } from "@h4hkit/skippy-kitchen-manager-contract";
 import { useEffect, useState } from "react";
-import { today, unsaved, weekday } from "@/lib/kitchen";
+import { dayLabel, today, unsaved } from "@/lib/kitchen";
 import { decode } from "@/lib/wire";
 import { getSuggestions } from "@/server/kitchen";
 
-/** "1 for Tacos (Tue), 2 for Soup (Thu)": each upcoming meal's need (FR-11). */
+/** "1 for Tacos (Tue, Dec 3), 2 for Soup (Thu, Dec 5)": each upcoming meal's need (FR-11). */
 const needsOf = (suggestion: IngredientSuggestion) =>
   suggestion.needs
     .map(
       (need) =>
-        `${need.quantity ? `${need.quantity} for ` : "For "}${need.dish} (${weekday(need.day)})`,
+        `${need.quantity ? `${need.quantity} for ` : "For "}${need.dish} (${dayLabel(need.day)})`,
     )
     .join(", ");
 

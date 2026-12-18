@@ -7,10 +7,6 @@ import { dayKey, parseDay } from "@/lib/time";
 /** Today, as the household's `YYYY-MM-DD`: the browser's own day. */
 export const today = () => dayKey(new Date());
 
-/** "Tue", for a `YYYY-MM-DD`. */
-export const weekday = (day: string) =>
-  parseDay(day).toLocaleDateString(undefined, { weekday: "short" });
-
 /** "Tue 3 Dec", for a `YYYY-MM-DD`. */
 export const dayLabel = (day: string) =>
   parseDay(day).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });

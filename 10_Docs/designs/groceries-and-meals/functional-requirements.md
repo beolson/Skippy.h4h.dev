@@ -58,7 +58,7 @@ Things the household needs often never reach the person shopping, and the shoppe
 - **FR-8:** A member making the list can ask for suggested items: the staples, and the ingredients of upcoming meals' recipes. Each is added only when the member chooses it.
 - **FR-9:** Choosing a staple adds it in one step, with the quantity, note, photo and store tags it had when last bought.
 - **FR-10:** Purchases marked wrong don't count towards staples. If fewer than 10 different items were bought in the last 3 months, all of them are shown.
-- **FR-11:** An ingredient needed by several upcoming meals is offered once, showing each need, such as "Onions: 1 for Tacos (Tue), 2 for Soup (Thu)". The member can set the quantity when adding it.
+- **FR-11:** An ingredient needed by several upcoming meals is offered once, showing each need, with its meal's day and date, such as "Onions: 1 for Tacos (Tue, Dec 3), 2 for Soup (Thu, Dec 5)". The member can set the quantity when adding it.
 - **FR-12:** A suggested item already on the list says so.
 - **FR-13:** Suggestions start fresh each time. Skippy doesn't remember which were skipped or already bought.
 
