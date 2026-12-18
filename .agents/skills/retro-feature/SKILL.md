@@ -1,6 +1,6 @@
 ---
 name: retro-feature
-description: Wrap up a signed-off feature before release - bring its requirements and designs in 10_Docs/features up to date with the code, write its README describing what was built, update the system docs, turn what was learned into better guidelines and skills, and delete its design.json and prototypes. Use after verify-feature, or whenever the user wants a retro, retrospective, lessons learned or close-out for a feature, or asks to document what was built. Opening the pull request is release-feature's job.
+description: Wrap up a signed-off feature before release - bring its requirements and designs in 10_Docs/features up to date with the code, write its README describing what was built, update the system docs, review the branch and its conversations for issues the user or reviews had to catch and turn them into better guidelines and skills, and delete its design.json and prototypes. Use after verify-feature, or whenever the user wants a retro, retrospective, lessons learned or close-out for a feature, or asks to document what was built. Opening the pull request is release-feature's job.
 ---
 
 # Retro a feature
@@ -49,9 +49,14 @@ Find what the feature made untrue, in the docs the guidelines name and in any ot
 
 ## 4. Learn from it
 
-Look for evidence before asking: decisions that were reversed, what verification found, corrections to the design during the build, and commits that fixed earlier commits on the branch. Each is a place where something could have been caught sooner.
+Look for evidence before asking. Each item is a place where something could have been caught sooner.
 
-Show the user what you found in a few lines, with what you would change, and ask what went well or badly for them. They know things the branch doesn't show.
+- **The branch:** decisions that were reversed, what verification found, corrections to the design during the build, and commits that fixed earlier commits.
+- **The conversations:** run `scripts/conversations.py <branch>` (in this skill's folder). It prints every session on the branch, from Claude Code's transcripts: the steps run, each message the user wrote with what Claude had just said, answers to questions, interruptions, refused tool calls and code-review findings. Read all of it. Look for what the user had to catch: a correction, a "why does it…" that exposed a mistake or a gap, a guideline they rejected, a requirement added late, a step interrupted or run again, a finding from a review. If it finds no transcripts, say so and go on with the branch.
+
+For each issue, name the step that should have caught it and what would have made it do so: a question `define-feature` should ask, a guideline a design should have checked, a test, a check a tool could run. Some issues are just the user changing their mind, and need nothing.
+
+Show the user what you found in a few lines, each issue with the change you would make, and ask what went well or badly for them. They know things the conversations don't show.
 
 A lesson is worth keeping only if it would change what someone does next time. Put each where it will be read:
 
