@@ -5,7 +5,7 @@ What every step of the [feature process](../../Feature-Dev-Process.md) needs to 
 ## Where things are
 
 - **Git rules:** [CLAUDE.md](../../CLAUDE.md#git-workflow). One branch, `feature/<feature>`, and one pull request per feature.
-- **Plans:** `10_Docs/designs/<feature>/`. **As-is docs:** `10_Docs/features/<feature>.md`.
+- **A feature's docs:** `10_Docs/features/<feature>/`: its requirements, designs, verification and, once built, its `README.md`. They stay after release.
 - **Layout and how a request flows:** [overview.md](../overview.md). **Tools and coding rules:** [techstack.md](../../techstack.md).
 - **Secrets, accounts and environment variables:** [SystemSetup.md](../../SystemSetup.md).
 

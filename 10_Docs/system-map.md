@@ -47,13 +47,13 @@ Picking a commit marks what changed since then: **+** added, **•** changed, **
 
 ## Designing changes
 
-A design is a `*.design.json` file in a feature's folder under `10_Docs/designs`; how it is written, reviewed and closed out is in [Feature-Dev-Process.md](../Feature-Dev-Process.md). **Compare with** lists the designs under **Proposed designs**. Picking one draws the map as it would be once the design is built, marked as a comparison is: **+** added, **•** changed, **−** removed. Added boxes have a dashed outline. A banner gives the design's title and summary, counts what it adds, changes and removes, and lists its problems. The details panel shows the design's notes. The view reloads within 2 seconds of the file changing.
+A design is a `*.design.json` file in a feature's folder under `10_Docs/features`, until the feature is built; how it is written, reviewed and closed out is in [Feature-Dev-Process.md](../Feature-Dev-Process.md). **Compare with** lists the designs under **Proposed designs**. Picking one draws the map as it would be once the design is built, marked as a comparison is: **+** added, **•** changed, **−** removed. Added boxes have a dashed outline. A banner gives the design's title and summary, counts what it adds, changes and removes, and lists its problems. The details panel shows the design's notes. The view reloads within 2 seconds of the file changing.
 
 The comparison is always with the code as it is now. A part already built matches the code and drops out. **"Nothing left to build"** means the code matches the design. `just design <file>` prints the same list, and exits non-zero while the design has errors.
 
 The format, and how a design is applied to the code, are in the [`system-map` skill](../.agents/skills/system-map/references/design-format.md). It checks that a design fits the code, not that it follows the layer rules: the [`system-design-rules` skill](../.agents/skills/system-design-rules/SKILL.md#checking-a-design) has a script for those.
 
-`--designs` names the folder, relative to `--root` (default `designs`). `just map` passes `10_Docs/designs`.
+`--designs` names the folder, relative to `--root` (default `designs`). `just map` passes `10_Docs/features`.
 
 ## Rules
 

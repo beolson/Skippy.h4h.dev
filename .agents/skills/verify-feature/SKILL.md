@@ -12,7 +12,7 @@ Passing tests aren't the answer to either. They show that the code does what its
 ## Start
 
 1. Read `10_Docs/Feature_Guidelines/project.md` and `10_Docs/Feature_Guidelines/verify-feature.md`, if they exist: how to run the app, sign in, read logs and run the checks. They take precedence over this skill's defaults. Look up what they don't cover, ask only for what you can't find, and offer to record the answer there.
-2. Find the feature: the part of the branch name after its prefix, with a folder in `10_Docs/designs/`. If there is no match, run `.agents/skills/define-feature/scripts/find-features.sh`, show what exists, and offer to switch. Never switch branches without the user's answer.
+2. Find the feature: the part of the branch name after its prefix, with a folder in `10_Docs/features/`. If there is no match, run `.agents/skills/define-feature/scripts/find-features.sh`, show what exists, and offer to switch. Never switch branches without the user's answer.
 3. Read the requirements first, and work out how you would test each one **before** reading the code. Then read the designs and their decisions.
 4. If `verification.md` exists, you are resuming: continue from what it leaves open.
 

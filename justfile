@@ -76,9 +76,9 @@ startup:
 
 # Serve diagrams of the services, their call chains and the schema, on http://127.0.0.1:4310
 map: (_system-map)
-    node 40_Ifx/system-map/dist/cli.mjs serve --root . --designs 10_Docs/designs
+    node 40_Ifx/system-map/dist/cli.mjs serve --root . --designs 10_Docs/features
 
-# List what a design proposal still needs built, and its problems, e.g. `just design 10_Docs/designs/x/x.design.json`
+# List what a design proposal still needs built, and its problems, e.g. `just design 10_Docs/features/x/x.design.json`
 design file: (_system-map)
     node 40_Ifx/system-map/dist/cli.mjs design --root . {{ file }}
 

@@ -2,19 +2,20 @@
 
 How a feature goes from an idea to `main`. You own the requirements, the approvals and the sign-off. Claude does the analysis, the design and the build. Each step is a skill in `.agents/skills`:
 
-| Step | Skill                    | What happens                                                           | It ends when                 | Leaves in `10_Docs/designs/<feature>/`               |
-| ---- | ------------------------ | ---------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------- |
-| 1    | `/define-feature`        | An interview settles what the feature must do                          | you confirm the requirements | `functional-requirements.md`                         |
-| 2    | `/design-feature-system` | You work out the services, contracts and tables, live in the map       | you say to finalize          | `<feature>.design.json`, `system-design.md`          |
-| 3    | `/design-feature-ui`     | You work out the screens on clickable prototypes. **Optional**         | you say to finalize          | `ui-design.md`                                       |
-| 4    | `/build-feature`         | Claude builds it to the designs. Without step 3, Claude chooses the UI | it's built and checks pass   | the code, and corrections to the designs             |
-| 5    | `/verify-feature`        | Claude tests every requirement, then you try it                        | you sign off                 | `verification.md`                                    |
-| 6    | `/retro-feature`         | Docs are brought up to date, lessons kept, the plan deleted            | you agree what was learned   | nothing: `10_Docs/features/<feature>.md` replaces it |
-| 7    | `/release-feature`       | A pull request to `main`, merged when you say so                       | it is merged                 |                                                      |
+| Step | Skill                    | What happens                                                           | It ends when                 | Leaves in `10_Docs/features/<feature>/`        |
+| ---- | ------------------------ | ---------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------- |
+| 1    | `/define-feature`        | An interview settles what the feature must do                          | you confirm the requirements | `functional-requirements.md`                   |
+| 2    | `/design-feature-system` | You work out the services, contracts and tables, live in the map       | you say to finalize          | `<feature>.design.json`, `system-design.md`    |
+| 3    | `/design-feature-ui`     | You work out the screens on clickable prototypes. **Optional**         | you say to finalize          | `ui-design.md`                                 |
+| 4    | `/build-feature`         | Claude builds it to the designs. Without step 3, Claude chooses the UI | it's built and checks pass   | the code, and corrections to the designs       |
+| 5    | `/verify-feature`        | Claude tests every requirement, then you try it                        | you sign off                 | `verification.md`                              |
+| 6    | `/retro-feature`         | The feature's docs match the code, lessons kept                        | you agree what was learned   | `README.md`; the design.json and prototypes go |
+| 7    | `/release-feature`       | A pull request to `main`, merged when you say so                       | it is merged                 |                                                |
 
 - **One branch per feature,** `feature/<feature>`, for every step. The skills find the feature by it.
 - **Run `/clear` between steps.** Each one starts from the files, so nothing important may live only in the chat.
 - **Going back is normal.** When a later step shows that an earlier one was wrong, its file is changed first, then the code.
+- **The feature's folder stays.** Its requirements, designs and verification are kept up to date through every step and after release, so a later feature can read why this one works as it does. A later feature that changes it updates its requirements and README too.
 
 Two more skills support them: [`system-design-rules`](.agents/skills/system-design-rules/SKILL.md), which says what belongs where and who may call whom, and [`system-map`](.agents/skills/system-map/SKILL.md), which reads the current system and shows proposed designs.
 
