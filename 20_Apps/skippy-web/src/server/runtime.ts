@@ -16,6 +16,18 @@ import {
   CalendarManagerEventsLive,
 } from "@h4hkit/skippy-calendar-manager";
 import { SyncCalendarsJob } from "@h4hkit/skippy-calendar-manager-contract";
+import {
+  KitchenAccessGroceriesPostgres,
+  KitchenAccessMealsPostgres,
+  KitchenAccessRecipesPostgres,
+} from "@h4hkit/skippy-kitchen-access-postgres";
+import {
+  KitchenManagerListLive,
+  KitchenManagerPlanLive,
+  KitchenManagerRecipesLive,
+  KitchenManagerStoresLive,
+} from "@h4hkit/skippy-kitchen-manager";
+import { StorageUtilityS3 } from "@h4hkit/skippy-storage-utility-s3";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
 import { QueueUtility } from "@h4hkit/skippy-queue-utility-contract";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
@@ -40,6 +52,13 @@ const Calendar = Layer.mergeAll(
   CalendarAccessEventsPostgres,
 );
 
+/** The kitchen module: groceries, recipes and meals in Postgres, photos in the bucket. */
+const Kitchen = Layer.mergeAll(
+  KitchenAccessGroceriesPostgres,
+  KitchenAccessRecipesPostgres,
+  KitchenAccessMealsPostgres,
+).pipe(Layer.provide(StorageUtilityS3));
+
 /** The managers this app calls, with the implementations it chooses for each contract they need. */
 const Managers = Layer.mergeAll(
   AccountManagerMembersLive,
@@ -47,12 +66,17 @@ const Managers = Layer.mergeAll(
   AccountManagerSessionLive,
   CalendarManagerCalendarsLive,
   CalendarManagerEventsLive,
+  KitchenManagerListLive,
+  KitchenManagerStoresLive,
+  KitchenManagerRecipesLive,
+  KitchenManagerPlanLive,
 ).pipe(
   Layer.provide([
     UserAccessMembersPostgres,
     UserAccessAccountsPostgres,
     UserAccessCredentialsPostgres,
     Calendar,
+    Kitchen,
   ]),
   Layer.provide(Job.client(SyncCalendarsJob)),
   Layer.provide(Job.queueFrom(QueueUtility)),

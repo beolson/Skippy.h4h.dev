@@ -15,23 +15,27 @@ The examples use the [welcome sample](../.agents/skills/system-design-rules/refe
 
 ## The packages today
 
-The infrastructure every system needs, and the shared household calendar ([features/calendar.md](features/calendar.md)):
+The infrastructure every system needs, the shared household calendar ([features/calendar.md](features/calendar.md)), and groceries and meals ([features/groceries-and-meals.md](features/groceries-and-meals.md)):
 
-| Package                                       | What it is                                                                                                                |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `10-skippy-startup-manager-contract`, `…`     | `StartupManager`: the startup steps, run by `skippy startup` before the apps start                                        |
-| `10-skippy-account-manager-contract`, `…`     | `AccountManager`: `members`, the accounts they `links`, and sign-in (`session`)                                           |
-| `10-skippy-calendar-manager-contract`, `…`    | `CalendarManager`: which `calendars` sync, the shared calendar's `events`, and `sync` (a durable workflow, in the worker) |
-| `30-skippy-user-access-contract`, `-postgres` | `UserAccess`: a module of `members`, `accounts` and `credentials`, in `user.*`                                            |
-| `30-skippy-calendar-access-contract`          | `CalendarAccess`: a module of `provider`, `schedule` and `events`                                                         |
-| `30-skippy-calendar-access-postgres`          | `calendar.*`: the schedule, the events, and the providers' base class                                                     |
-| `30-skippy-calendar-access-google`, `-apple`  | The providers: Google's REST API and iCloud's CalDAV                                                                      |
-| `40-skippy-database-utility-contract`         | `DatabaseUtility`: the Postgres database, through Drizzle                                                                 |
-| `40-skippy-database-utility-postgres`         | `DatabaseUtilityPostgres`: opens the app's connection pool from `DB_URI`                                                  |
-| `40-skippy-queue-utility-contract`            | `QueueUtility`: durable queues, which jobs run on                                                                         |
-| `40-skippy-queue-utility-postgres`            | `QueueUtilityPostgres`: the queues in Postgres                                                                            |
+| Package                                          | What it is                                                                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `10-skippy-startup-manager-contract`, `…`        | `StartupManager`: the startup steps, run by `skippy startup` before the apps start                                        |
+| `10-skippy-account-manager-contract`, `…`        | `AccountManager`: `members`, the accounts they `links`, and sign-in (`session`)                                           |
+| `10-skippy-calendar-manager-contract`, `…`       | `CalendarManager`: which `calendars` sync, the shared calendar's `events`, and `sync` (a durable workflow, in the worker) |
+| `10-skippy-kitchen-manager-contract`, `…`        | `KitchenManager`: the grocery `list`, the `stores`, `recipes` and the meal `plan`                                         |
+| `30-skippy-user-access-contract`, `-postgres`    | `UserAccess`: a module of `members`, `accounts` and `credentials`, in `user.*`                                            |
+| `30-skippy-calendar-access-contract`             | `CalendarAccess`: a module of `provider`, `schedule` and `events`                                                         |
+| `30-skippy-calendar-access-postgres`             | `calendar.*`: the schedule, the events, and the providers' base class                                                     |
+| `30-skippy-calendar-access-google`, `-apple`     | The providers: Google's REST API and iCloud's CalDAV                                                                      |
+| `30-skippy-kitchen-access-contract`, `-postgres` | `KitchenAccess`: a module of `groceries`, `recipes` and `meals`, in `kitchen.*`                                           |
+| `40-skippy-database-utility-contract`            | `DatabaseUtility`: the Postgres database, through Drizzle                                                                 |
+| `40-skippy-database-utility-postgres`            | `DatabaseUtilityPostgres`: opens the app's connection pool from `DB_URI`                                                  |
+| `40-skippy-queue-utility-contract`               | `QueueUtility`: durable queues, which jobs run on                                                                         |
+| `40-skippy-queue-utility-postgres`               | `QueueUtilityPostgres`: the queues in Postgres                                                                            |
+| `40-skippy-storage-utility-contract`             | `StorageUtility`: files by key, such as photos                                                                            |
+| `40-skippy-storage-utility-s3`                   | `StorageUtilityS3`: an S3 bucket (Garage), from the `S3_*` settings                                                       |
 
-`skippy-web` calls `AccountManager`'s and `CalendarManager`'s services from its server functions (`src/server/functions.ts`), `skippy-worker` runs `CalendarManager`'s `sync`, on a timer and for its job (`src/worker.ts`), and `skippy-cli` runs `StartupManager`. [SystemSetup.md](../SystemSetup.md) lists the secrets they need.
+`skippy-web` calls `AccountManager`'s, `CalendarManager`'s and `KitchenManager`'s services from its server functions (`src/server/functions.ts`, `src/server/kitchen.ts`), `skippy-worker` runs `CalendarManager`'s `sync`, on a timer and for its job (`src/worker.ts`), and `skippy-cli` runs `StartupManager`. [SystemSetup.md](../SystemSetup.md) lists the secrets they need.
 
 ## A new package
 

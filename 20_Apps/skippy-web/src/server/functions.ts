@@ -29,11 +29,11 @@ import { signedIn, type Viewer } from "./middleware";
 import { run } from "./runtime";
 
 /** The signed-in member's id. requireSignIn (start.ts) has checked there is one. */
-const memberIdOf = (context: { readonly viewer: Viewer }) =>
+export const memberIdOf = (context: { readonly viewer: Viewer }) =>
   Effect.sync(() => signedIn(context).id);
 
 /** Runs a manager call, encoding its value for the browser and its declared failures as an Outcome. */
-const answer = <
+export const answer = <
   S extends Schema.Top,
   E extends { readonly _tag: string; readonly message?: string },
   R,
@@ -48,7 +48,7 @@ const answer = <
     }),
   );
 
-const input =
+export const input =
   <S extends Schema.Top>(schema: S) =>
   (value: S["Encoded"]): S["Type"] =>
     Schema.decodeUnknownSync(schema as never)(value) as S["Type"];
@@ -72,7 +72,7 @@ export const getSession = createServerFn({ method: "GET" }).handler(({ context }
 export const getSignInOptions = createServerFn({ method: "GET" }).handler(() => signInOptions());
 
 /** Decodes a server function's JSON input with the schema the browser encoded it with. */
-const json =
+export const json =
   <S extends Schema.Top>(schema: S) =>
   (value: Schema.Json): S["Type"] =>
     Schema.decodeUnknownSync(Schema.toCodecJson(schema as never))(value) as S["Type"];

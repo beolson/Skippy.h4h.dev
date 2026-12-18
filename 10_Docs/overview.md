@@ -9,7 +9,7 @@ Skippy is a web app built from a small stack: TanStack Start for the web, Effect
 | `20_Apps`           | Runnable things: apps, background workers, scripts       | `30_Packages`, `40_Ifx`       |
 | `30_Packages`       | Business logic, written as Effect services               | other `30_Packages`, `40_Ifx` |
 | `40_Ifx`            | Internal framework that knows nothing about the business | other `40_Ifx`                |
-| `50_Infrastructure` | The Aspire apphost                                       | nothing in the workspace      |
+| `50_Infrastructure` | The Aspire apphost, and config for what it runs (Garage) | nothing in the workspace      |
 | `60_UAT`            | Playwright tests that exercise the running app           | nothing in the workspace      |
 
 Nothing imports an app, and packages never form a cycle.
@@ -38,4 +38,4 @@ The services today, and the features they serve, are listed in [building-service
 4. The page is rendered on the server, so its data is in the initial HTML.
 5. Work that should happen later is queued as a job. `20_Apps/skippy-worker` picks it up and hands it to the manager it targets, often a durable workflow. See [jobs](building-services.md#jobs) and [durable workflows](building-services.md#durable-workflows).
 
-The runtimes are built on `RuntimeLayer` from `40_Ifx/service-ifx`, which supplies configuration, logging and OpenTelemetry export. Under Aspire, traces, metrics and logs appear in the dashboard; elsewhere, telemetry is off. Data is in Postgres; before the apps start, `20_Apps/skippy-cli` runs `skippy startup`, which brings it up to date. See [persistence.md](persistence.md).
+The runtimes are built on `RuntimeLayer` from `40_Ifx/service-ifx`, which supplies configuration, logging and OpenTelemetry export. Under Aspire, traces, metrics and logs appear in the dashboard; elsewhere, telemetry is off. Data is in Postgres, and photos in an S3-compatible bucket (Garage, run by Aspire locally); before the apps start, `20_Apps/skippy-cli` runs `skippy startup`, which brings it up to date. See [persistence.md](persistence.md).

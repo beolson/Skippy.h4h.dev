@@ -1,6 +1,7 @@
 import { Button } from "@h4hkit/skippy-ui/components/button";
 import type { CalendarEvent } from "@h4hkit/skippy-calendar-manager-contract";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import type { PlannedMeal } from "@h4hkit/skippy-kitchen-manager-contract";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { EventEditor } from "@/components/event-editor";
 import { Header } from "@/components/header";
@@ -10,6 +11,7 @@ import { useSession } from "@/lib/session";
 import { addDays, dayKey, onDay, parseDay, startOfWeek, timeLabel } from "@/lib/time";
 import { decode } from "@/lib/wire";
 import { EventsView, getEvents } from "@/server/functions";
+import { getMeals, MealsView } from "@/server/kitchen";
 
 type Search = { week?: string; members?: string; deleted?: boolean };
 
@@ -28,6 +30,7 @@ export const Route = createFileRoute("/")({
     const session = context.session;
     const week = deps.week ? parseDay(deps.week) : startOfWeek(new Date());
     // A day either side, for all-day events and zones far from UTC; each day filters its own.
+    const meals = getMeals({ data: { from: dayKey(week), to: dayKey(addDays(week, 6)) } });
     const events: unknown = await getEvents({
       data: {
         from: addDays(week, -1).toISOString(),
@@ -36,7 +39,7 @@ export const Route = createFileRoute("/")({
         ...(deps.deleted ? { deleted: true } : {}),
       },
     });
-    return { session, events };
+    return { session, events, meals: await meals };
   },
   component: Home,
 });
@@ -49,6 +52,11 @@ function Home() {
   const events: ReadonlyArray<CalendarEvent> = useMemo(
     () => decode(EventsView, data.events),
     [data.events],
+  );
+  // The week's planned meals show beside its events, read-only; the plan is where they change (FR-39).
+  const meals: ReadonlyArray<PlannedMeal> = useMemo(
+    () => decode(MealsView, data.meals),
+    [data.meals],
   );
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -178,6 +186,20 @@ function Home() {
                 >
                   {day.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}
                 </button>
+                {meals
+                  .filter((meal) => meal.day === key)
+                  .map((meal) => (
+                    <Link
+                      key={`meal-${meal.id}`}
+                      to="/plan"
+                      search={{ week: dayKey(week) }}
+                      aria-label={`${meal.name ?? "Dinner"}: ${meal.dishes.map((dish) => dish.name).join(", ")}`}
+                      className="rounded-md border border-dashed px-2 py-1 text-xs"
+                    >
+                      <span className="text-muted-foreground">🍽 {meal.name ?? "Dinner"}: </span>
+                      {meal.dishes.map((dish) => dish.name).join(", ")}
+                    </Link>
+                  ))}
                 {sorted(day).map((event) => (
                   <button
                     key={event.id}

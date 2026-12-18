@@ -60,6 +60,16 @@ build:
 db-generate package name:
     vp -C 30_Packages/{{ package }} exec drizzle-kit generate --name {{ name }}
 
+# Stop the app and delete the local data: the database and the photos. The next `just dev` or `just uat` starts empty
+[confirm("Delete the local database and photos? [y/N]")]
+db-reset:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    runtime="${ASPIRE_CONTAINER_RUNTIME:-$(command -v docker >/dev/null && echo docker || echo podman)}"
+    aspire stop --apphost {{ apphost }} >/dev/null 2>&1 || true
+    "$runtime" volume rm --force skippy-postgres-data skippy-garage
+    echo "Deleted. The next start migrates an empty database and makes a new bucket."
+
 # Run the system startup tasks (such as migrations) against DB_URI. `just dev` and `just uat` do this first.
 startup:
     vp -C 20_Apps/skippy-cli run startup

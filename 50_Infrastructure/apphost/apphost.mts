@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { createBuilder, OtlpProtocol } from "./.aspire/modules/aspire.mjs";
 
 const builder = await createBuilder();
@@ -17,8 +19,45 @@ const withTelemetry = <
     .withEnvironment("OTEL_METRICS_EXPORTER", "otlp")
     .withEnvironment("OTEL_LOGS_EXPORTER", "otlp");
 
-// Apps read the connection from DB_URI.
-const db = builder.addPostgres("postgres").withDataVolume().addDatabase("db");
+// Apps read the connection from DB_URI. The volume is named so `just db-reset` can find it.
+const db = builder
+  .addPostgres("postgres")
+  .withDataVolume({ name: "skippy-postgres-data" })
+  .addDatabase("db");
+
+// Photos (S3_*): Garage, S3-compatible object storage, as one node with its data in a volume. Its
+// key is made afresh on each run, never stored: Garage gives a new default key the default bucket,
+// whose objects stay in the volume.
+const hex = (bytes: number) => randomBytes(bytes).toString("hex");
+const s3 = { accessKeyId: `GK${hex(12)}`, secretAccessKey: hex(32), bucket: "skippy" };
+const garage = builder
+  .addContainer("garage", "docker.io/dxflrs/garage:v2.6.0")
+  .withBindMount(
+    fileURLToPath(new URL("../garage/garage.toml", import.meta.url)),
+    "/etc/garage.toml",
+    { isReadOnly: true },
+  )
+  .withVolume("/var/lib/garage", { name: "skippy-garage" })
+  .withEnvironment("GARAGE_RPC_SECRET", hex(32))
+  .withEnvironment("GARAGE_DEFAULT_ACCESS_KEY", s3.accessKeyId)
+  .withEnvironment("GARAGE_DEFAULT_SECRET_KEY", s3.secretAccessKey)
+  .withEnvironment("GARAGE_DEFAULT_BUCKET", s3.bucket)
+  .withArgs(["/garage", "server", "--single-node", "--default-bucket"])
+  .withHttpEndpoint({ targetPort: 3900 });
+const garageEndpoint = garage.getEndpoint("http");
+
+/** The photo store, for the apps that keep or read photos. */
+const withStorage = <
+  T extends { withEnvironment(name: string, value: unknown): T; waitFor(resource: unknown): T },
+>(
+  resource: T,
+) =>
+  resource
+    .withEnvironment("S3_ENDPOINT", garageEndpoint)
+    .withEnvironment("S3_ACCESS_KEY_ID", s3.accessKeyId)
+    .withEnvironment("S3_SECRET_ACCESS_KEY", s3.secretAccessKey)
+    .withEnvironment("S3_BUCKET", s3.bucket)
+    .waitFor(garage);
 
 // The key that encrypts linked accounts' credentials (CREDENTIALS_KEY). Generated once and kept in
 // the apphost's secrets: lose it, and every account must be linked again.
@@ -113,14 +152,16 @@ const withCredentials = <T extends { withEnvironment(name: string, value: unknow
     : withKey;
 };
 
-// System startup: `skippy startup` (the CLI) runs the startup tasks, such as migrations, then
-// exits. Apps start only after it succeeds. It only migrates, so it gets no credential settings.
-const startup = withTelemetry(
-  builder
-    .addJavaScriptApp("startup", "../../20_Apps/skippy-cli", { runScriptName: "startup" })
-    .withPnpm()
-    .withReference(db)
-    .waitFor(db),
+// System startup: `skippy startup` (the CLI) runs the startup tasks, such as migrations and the
+// photo bucket, then exits. Apps start only after it succeeds. It gets no credential settings.
+const startup = withStorage(
+  withTelemetry(
+    builder
+      .addJavaScriptApp("startup", "../../20_Apps/skippy-cli", { runScriptName: "startup" })
+      .withPnpm()
+      .withReference(db)
+      .waitFor(db),
+  ),
 );
 
 // Runs queued jobs and durable workflows: syncing calendars, removing unlinked accounts.
@@ -134,18 +175,20 @@ withCredentials(
   ),
 );
 
-const web = withCredentials(
-  withTelemetry(
-    builder
-      .addViteApp("web", "../../20_Apps/skippy-web")
-      .withPnpm()
-      .withExternalHttpEndpoints()
-      .withHttpHealthCheck({ path: "/health" })
-      .withReference(db)
-      .withEnvironment("SESSION_KEY", sessionKey)
-      // Dev sign-in, for `just dev` and UAT. A production build leaves it out, whatever this says.
-      .withEnvironment("AUTH_DEV_LOGIN", "true")
-      .waitForCompletion(startup),
+const web = withStorage(
+  withCredentials(
+    withTelemetry(
+      builder
+        .addViteApp("web", "../../20_Apps/skippy-web")
+        .withPnpm()
+        .withExternalHttpEndpoints()
+        .withHttpHealthCheck({ path: "/health" })
+        .withReference(db)
+        .withEnvironment("SESSION_KEY", sessionKey)
+        // Dev sign-in, for `just dev` and UAT. A production build leaves it out, whatever this says.
+        .withEnvironment("AUTH_DEV_LOGIN", "true")
+        .waitForCompletion(startup),
+    ),
   ),
 );
 // Entra and Google redirect to exactly the registered URIs: the web app keeps their port. Both

@@ -30,6 +30,7 @@ Then read [overview.md](overview.md), the [system design rules](../.agents/skill
 | `just ci`                           | `check`, `test` and `build`                                                                         |
 | `just db-generate <package> <name>` | Write a Drizzle migration from a package's schema changes                                           |
 | `just startup`                      | Run the system startup tasks (such as migrations) against `DB_URI`                                  |
+| `just db-reset`                     | Stop the app and delete the local database and photos, after asking                                 |
 | `just map`                          | Serve diagrams of the services and schema (see [system-map.md](system-map.md))                      |
 | `just map-json [out]`               | Write the system map as JSON                                                                        |
 | `just design <file>`                | List what a design still needs built (see [Feature-Dev-Process.md](../Feature-Dev-Process.md))      |

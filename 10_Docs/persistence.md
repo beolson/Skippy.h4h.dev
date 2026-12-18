@@ -36,6 +36,8 @@ skippy startup  (20_Apps/skippy-cli: a client)
        ├─ UserAccessMembers.migrate() — user.*: members, accounts (first: calendar.* refers to them)
        ├─ CalendarAccessSchedule.migrate() — calendar.*, for the whole calendar-access module
        │    └─ DatabaseUtility     — Drizzle
+       ├─ StorageUtility.migrate() — the photo bucket, if it isn't there
+       ├─ KitchenAccessGroceries.migrate() — kitchen.*, for the whole kitchen-access module
        └─ QueueUtility.migrate()   — the job queue table
 ```
 
@@ -43,7 +45,7 @@ skippy startup  (20_Apps/skippy-cli: a client)
 
 `StartupManager` owns everything that must happen before the apps start; migrations are its first steps, and other startup tasks can join them later. It is a plain manager, not a durable workflow: it runs before anything else, and the database it would keep workflow state in is the one being migrated. A ResourceAccess whose resource has storage exposes `migrate()`; the memory implementations make it a no-op. To add a resource, add a step calling its `migrate()` to `StartupManagerLive`, in the order it should run, and provide its implementation to `StartupManagerLive` in `20_Apps/skippy-cli/src/cli.ts`.
 
-`just db-generate <package> <name>` writes a migration from changes to a package's `schema.ts`; `just startup` runs `skippy startup` against `DB_URI`. `just dev` and `just uat` run startup automatically: Aspire's `startup` resource runs `skippy startup`, and `web` and `worker` start only after it succeeds. A failed step exits non-zero, so the apps don't start.
+`just db-generate <package> <name>` writes a migration from changes to a package's `schema.ts`; `just startup` runs `skippy startup` against `DB_URI`. `just dev` and `just uat` run startup automatically: Aspire's `startup` resource runs `skippy startup`, and `web` and `worker` start only after it succeeds. A failed step exits non-zero, so the apps don't start. `just db-reset` stops the app and deletes the local volumes, `skippy-postgres-data` and `skippy-garage`, so the next start begins with an empty database and bucket.
 
 Never change the schema without a migration.
 

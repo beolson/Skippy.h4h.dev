@@ -12,9 +12,11 @@
     "@h4hkit/service-ifx": "workspace:*",
     "@h4hkit/skippy-calendar-access-postgres": "workspace:*",
     "@h4hkit/skippy-database-utility-postgres": "workspace:*",
+    "@h4hkit/skippy-kitchen-access-postgres": "workspace:*",
     "@h4hkit/skippy-queue-utility-postgres": "workspace:*",
     "@h4hkit/skippy-startup-manager": "workspace:*",
     "@h4hkit/skippy-startup-manager-contract": "workspace:*",
+    "@h4hkit/skippy-storage-utility-s3": "workspace:*",
     "@h4hkit/skippy-user-access-postgres": "workspace:*",
     "effect": "catalog:"
   },

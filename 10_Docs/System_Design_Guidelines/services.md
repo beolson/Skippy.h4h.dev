@@ -33,6 +33,18 @@ The services share the `calendar` schema, which `schedule.migrate()` migrates. E
 
 `CalendarAccessProviderBase` lands and digests changes in Postgres the same way for every provider. It lives in `30-skippy-calendar-access-postgres`, beside the schedule's and events' implementations. `GoogleCalendar` and `AppleCalendar` extend it, in `30-skippy-calendar-access-google` and `-apple`.
 
+### kitchen-access
+
+Split by what the kitchen keeps: the list, the recipes and the plan. All three name things through the module's shared `products` (what can be bought) and `dishes` (what is eaten).
+
+| Service                    | What it covers                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| `kitchen-access/groceries` | the list's items and their versions, the stores, and photos; migrates `kitchen.*` |
+| `kitchen-access/recipes`   | recipes, their ingredients, steps, source photos and reviews                      |
+| `kitchen-access/meals`     | the planned meals and members' meal suggestions                                   |
+
+Each holds the module's `KitchenStore`, private to the package, which resolves names to products and dishes. Photos are stored through `storage-utility`; `groceries` and `recipes` take it, `meals` doesn't.
+
 ### user-access
 
 Split to put a boundary around the credentials.
