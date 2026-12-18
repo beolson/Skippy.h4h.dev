@@ -56,11 +56,11 @@ uat`), a dev-only sign-in takes its place.
 
 ## How it works
 
-- **The services.** `AccountManager` ([10-skippy-account-manager](../../30_Packages/10-skippy-account-manager))
+- **The services.** `AccountManager` ([10-skippy-account-manager](../../../30_Packages/10-skippy-account-manager))
   holds the rules in two of its services: `session` (called by the web app's callback) and
   `members`, whose changes each take the actor's id, and whose `list()` returns removed members
   too, so their tags on kept events still show a name and color.
-  `UserAccessMembers` ([30-skippy-user-access-postgres](../../30_Packages/30-skippy-user-access-postgres))
+  `UserAccessMembers` ([30-skippy-user-access-postgres](../../../30_Packages/30-skippy-user-access-postgres))
   keeps the members and reaches the Entra directory. `just map` shows every operation. To remove a
   member with their events, `members.remove` calls `CalendarAccessSchedule.removeAccount` and
   `UserAccessAccounts.remove` for each of their accounts, then `CalendarAccessSchedule.removeMember`
@@ -72,7 +72,7 @@ uat`), a dev-only sign-in takes its place.
   validates the ID token (signature, issuer, audience, expiry, nonce, and that `tid` is our tenant),
   and drops the tokens. The identity is the token's `oid`, its `email` (or `preferred_username`) and
   `name`. `AccountManagerSession.signIn` finds the member bound to that object id and records the sign-in;
-  a removed one is refused. The code is in [40_Ifx/auth](../../40_Ifx/auth) (OIDC and sealing,
+  a removed one is refused. The code is in [40_Ifx/auth](../../../40_Ifx/auth) (OIDC and sealing,
   nothing about the household) and `20_Apps/skippy-web/src/server/auth.ts`.
 - **The session cookie.** The browser gets one cookie, `skippy-session`: `HttpOnly`,
   `SameSite=Lax`, `Secure` over https, sealed (encrypted and authenticated, JWE `dir` + `A256GCM`)
@@ -106,7 +106,7 @@ uat`), a dev-only sign-in takes its place.
 
 ## Data
 
-The `user.members` table ([schema](../../30_Packages/30-skippy-user-access-postgres/src/schema.ts)),
+The `user.members` table ([schema](../../../30_Packages/30-skippy-user-access-postgres/src/schema.ts)),
 one row per member, ever. A removed member's row stays, because events and their history refer to
 it.
 
@@ -129,7 +129,7 @@ its credential is gone and it never syncs again.
 ## Setup
 
 Entra is one of the things Skippy needs set up once; the rest (Google Calendar, Apple, the
-keys) is in [SystemSetup.md](../../SystemSetup.md).
+keys) is in [SystemSetup.md](../../../SystemSetup.md).
 
 You need to be a Global Administrator (or Application Administrator plus Privileged Role
 Administrator, for the consent) in the tenant. The `az` commands below run as you.
@@ -256,7 +256,7 @@ bootstrap email the apphost adds.
 ## Settings
 
 The `ENTRA_*`, `BOOTSTRAP_MANAGER_EMAILS`, `SESSION_KEY` and `AUTH_DEV_LOGIN` variables are in
-[SystemSetup.md](../../SystemSetup.md#environment-variables).
+[SystemSetup.md](../../../SystemSetup.md#environment-variables).
 
 ## Not supported
 

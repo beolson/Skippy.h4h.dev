@@ -15,7 +15,7 @@ The examples use the [welcome sample](../.agents/skills/system-design-rules/refe
 
 ## The packages today
 
-The infrastructure every system needs, the shared household calendar ([features/calendar.md](features/calendar.md)), and groceries and meals ([features/groceries-and-meals.md](features/groceries-and-meals.md)):
+The infrastructure every system needs, the shared household calendar ([features/calendar/README.md](features/calendar/README.md)), and groceries and meals ([features/groceries-and-meals/README.md](features/groceries-and-meals/README.md)):
 
 | Package                                          | What it is                                                                                                                |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |

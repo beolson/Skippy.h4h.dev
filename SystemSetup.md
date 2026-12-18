@@ -3,16 +3,16 @@
 What you configure and provide so members can sign in and the shared calendar can link Google and
 iCloud accounts. Without any of it, Skippy still runs in development: dev sign-in lets invited
 members in, they keep events created in the app, and iCloud linking works. Signing in with Entra
-needs the app registration in [10_Docs/features/sign-in.md](10_Docs/features/sign-in.md); Google linking needs the
+needs the app registration in [10_Docs/features/sign-in/README.md](10_Docs/features/sign-in/README.md); Google linking needs the
 OAuth client described below.
 
-| What                                                  | Who provides it                     | Needed for                                      |
-| ----------------------------------------------------- | ----------------------------------- | ----------------------------------------------- |
-| [Entra app registration](10_Docs/features/sign-in.md) | You, once, in the hero4hire tenant  | Signing in, and inviting household members      |
-| Session key                                           | Generated for you by the apphost    | Sealing the sign-in cookie                      |
-| [Credentials key](#credentials-key)                   | Generated for you by the apphost    | Storing linked accounts' credentials, encrypted |
-| [Google OAuth client](#google-calendar)               | You, once, in Google Cloud          | Linking Google Calendar accounts                |
-| [Apple app-specific passwords](#icloud-calendar)      | Each member, for their own Apple ID | Linking iCloud calendars                        |
+| What                                                         | Who provides it                     | Needed for                                      |
+| ------------------------------------------------------------ | ----------------------------------- | ----------------------------------------------- |
+| [Entra app registration](10_Docs/features/sign-in/README.md) | You, once, in the hero4hire tenant  | Signing in, and inviting household members      |
+| Session key                                                  | Generated for you by the apphost    | Sealing the sign-in cookie                      |
+| [Credentials key](#credentials-key)                          | Generated for you by the apphost    | Storing linked accounts' credentials, encrypted |
+| [Google OAuth client](#google-calendar)                      | You, once, in Google Cloud          | Linking Google Calendar accounts                |
+| [Apple app-specific passwords](#icloud-calendar)             | Each member, for their own Apple ID | Linking iCloud calendars                        |
 
 The apphost (`50_Infrastructure/apphost/apphost.mts`) reads these from its Aspire secrets and passes
 them to `startup`, `worker` and `web`. The commands below run from the repository root. Leave out a

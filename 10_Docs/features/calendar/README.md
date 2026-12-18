@@ -5,11 +5,11 @@ iCloud calendars with events created in the app, each tagged to the members it i
 are read-only; every change to any event is kept as a new version, which is its history.
 
 Signing in and managing the household's members are a separate feature: see
-[sign-in.md](sign-in.md).
+[sign-in.md](../sign-in/README.md).
 
 ## What members can do
 
-**Accounts page** (`/accounts`, [routes/accounts/index.tsx](../../20_Apps/skippy-web/src/routes/accounts/index.tsx))
+**Accounts page** (`/accounts`, [routes/accounts/index.tsx](../../../20_Apps/skippy-web/src/routes/accounts/index.tsx))
 
 - **Link Google Calendar**: goes to Google's consent page (read-only calendar access, plus `openid`
   and `email` to learn the account's address), then back to `/accounts/google/callback`.
@@ -37,14 +37,14 @@ Signing in and managing the household's members are a separate feature: see
   (Google only; see [Scopes and features](#scopes-and-features)).
 - **Unlink** removes the account and all its events from the calendar.
 
-**Calendar page** (`/`, [routes/index.tsx](../../20_Apps/skippy-web/src/routes/index.tsx))
+**Calendar page** (`/`, [routes/index.tsx](../../../20_Apps/skippy-web/src/routes/index.tsx))
 
 - A week view (previous, this, next week). Each event shows its time, title, provider (Google or
   iCloud) and tagged members, with their colours on its edge.
 - Filter by member ("Everyone" or any set of members); **Show deleted** includes deleted events,
   struck through.
 - **New event**, or click a day: title, all-day or start and end, location, notes, and the members
-  it is for ([event-editor.tsx](../../20_Apps/skippy-web/src/components/event-editor.tsx)).
+  it is for ([event-editor.tsx](../../../20_Apps/skippy-web/src/components/event-editor.tsx)).
 - Any member can edit, delete and restore any event created in the app.
 - On a synced event only the tagged members can change ("Change it there"). Its owner (the member
   whose account it came from) always stays tagged; added tags survive later syncs.
@@ -57,21 +57,21 @@ Signing in and managing the household's members are a separate feature: see
 
 Every operation, and each one's call chain, is in `just map`.
 
-| Service         | Kind                                | Package                                                                                                                                                                                                                                                      | What it does                                                                                                                                                                                                                                                                                           |
-| --------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| AccountManager  | Manager (web)                       | [10-skippy-account-manager](../../30_Packages/10-skippy-account-manager)                                                                                                                                                                                     | `links`: connects and reconnects a member's accounts, and unlinks them with everything they brought in. (Also signs in and manages members: [sign-in.md](sign-in.md).)                                                                                                                                 |
-| CalendarManager | Manager (web; `sync` in the worker) | [10-skippy-calendar-manager](../../30_Packages/10-skippy-calendar-manager)                                                                                                                                                                                   | `calendars`: which calendars each account syncs, sync settings, Sync now. `events`: the shared calendar's events. `sync`: all syncing, over a durable workflow per account. Never connects.                                                                                                            |
-| UserAccess      | ResourceAccess module               | [30-skippy-user-access-postgres](../../30_Packages/30-skippy-user-access-postgres)                                                                                                                                                                           | `members`, `accounts` and `credentials`, sharing the `user` schema. `credentials` is the only holder of credentials: it makes the connections (Google OAuth, iCloud login check), encrypts credentials and maps features to scopes. `accounts` never reads a credential.                               |
-| CalendarAccess  | ResourceAccess module               | [contract](../../30_Packages/30-skippy-calendar-access-contract), [postgres](../../30_Packages/30-skippy-calendar-access-postgres), [google](../../30_Packages/30-skippy-calendar-access-google), [apple](../../30_Packages/30-skippy-calendar-access-apple) | `provider`, `schedule` and `events`, sharing the `calendar` schema. `provider` is one subclass per provider of a base class that owns landing and the digest rules; each implements three hooks. `schedule` and `events` are Postgres implementations that share the events' versions through a store. |
+| Service         | Kind                                | Package                                                                                                                                                                                                                                                                  | What it does                                                                                                                                                                                                                                                                                           |
+| --------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AccountManager  | Manager (web)                       | [10-skippy-account-manager](../../../30_Packages/10-skippy-account-manager)                                                                                                                                                                                              | `links`: connects and reconnects a member's accounts, and unlinks them with everything they brought in. (Also signs in and manages members: [sign-in.md](../sign-in/README.md).)                                                                                                                       |
+| CalendarManager | Manager (web; `sync` in the worker) | [10-skippy-calendar-manager](../../../30_Packages/10-skippy-calendar-manager)                                                                                                                                                                                            | `calendars`: which calendars each account syncs, sync settings, Sync now. `events`: the shared calendar's events. `sync`: all syncing, over a durable workflow per account. Never connects.                                                                                                            |
+| UserAccess      | ResourceAccess module               | [30-skippy-user-access-postgres](../../../30_Packages/30-skippy-user-access-postgres)                                                                                                                                                                                    | `members`, `accounts` and `credentials`, sharing the `user` schema. `credentials` is the only holder of credentials: it makes the connections (Google OAuth, iCloud login check), encrypts credentials and maps features to scopes. `accounts` never reads a credential.                               |
+| CalendarAccess  | ResourceAccess module               | [contract](../../../30_Packages/30-skippy-calendar-access-contract), [postgres](../../../30_Packages/30-skippy-calendar-access-postgres), [google](../../../30_Packages/30-skippy-calendar-access-google), [apple](../../../30_Packages/30-skippy-calendar-access-apple) | `provider`, `schedule` and `events`, sharing the `calendar` schema. `provider` is one subclass per provider of a base class that owns landing and the digest rules; each implements three hooks. `schedule` and `events` are Postgres implementations that share the events' versions through a store. |
 
-The provider hooks ([hooks.ts](../../30_Packages/30-skippy-calendar-access-postgres/src/hooks.ts)) are
+The provider hooks ([hooks.ts](../../../30_Packages/30-skippy-calendar-access-postgres/src/hooks.ts)) are
 `listCalendars`, `fetchChanges` and `parse`:
 
-- **Google** ([google-api.ts](../../30_Packages/30-skippy-calendar-access-google/src/google-api.ts)):
+- **Google** ([google-api.ts](../../../30_Packages/30-skippy-calendar-access-google/src/google-api.ts)):
   Calendar REST API; `calendarList`; `events.list` with `singleEvents=true` (Google expands
   recurrences) and sync tokens; 30 s timeout, retries on 5xx and 429 with backoff.
-- **iCloud** ([caldav.ts](../../30_Packages/30-skippy-calendar-access-apple/src/caldav.ts),
-  [icalendar.ts](../../30_Packages/30-skippy-calendar-access-apple/src/icalendar.ts)): CalDAV via
+- **iCloud** ([caldav.ts](../../../30_Packages/30-skippy-calendar-access-apple/src/caldav.ts),
+  [icalendar.ts](../../../30_Packages/30-skippy-calendar-access-apple/src/icalendar.ts)): CalDAV via
   `tsdav` and `ical.js`; calendar-query and multiget with `expand`, sync-collection reports. When the
   server doesn't expand a recurring event, it is expanded locally (at most 2,000 occurrences).
 
@@ -82,11 +82,11 @@ events are the same for every provider, so they are services of their own
 
 ### Jobs and workflows
 
-| What                                                                                                       | Trigger                                                                                                           | Steps                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CalendarManagerSync.sync` ([sync-live.ts](../../30_Packages/10-skippy-calendar-manager/src/sync-live.ts)) | Every minute in the worker ([worker.ts](../../20_Apps/skippy-worker/src/worker.ts)), and the `sync-calendars` job | `claimDue` takes up to 100 schedules with `next_sync_at <= now` and moves each forward by its interval in the same statement (`FOR UPDATE SKIP LOCKED`); starts a `sync` workflow for each, without waiting.                                                                                                                                                            |
-| `sync` workflow, private to that service                                                                   | `CalendarManagerSync.sync`, for each account it claims                                                            | Durable, one execution per `<accountId>/<dueAt>`. Activities: **open** (not connected: stop), **ingest** (revoked credential: mark the account failed, stop), **digest**, **record** (`last_synced_at` and the counts). A failure after **open** runs **record-failure** (`last_failed_at`, `last_failure`), then the sync fails. A restarted sync resumes at its step. |
-| `sync-calendars` job                                                                                       | Queued by CalendarManager for Sync now and the first configure; by AccountManager after `links.complete`          | Runs `CalendarManagerSync.sync`. It carries no account: whoever queues it has made the account due first (`requestSync`, or the first `configure`). If it is lost, the next minute's run finds the account.                                                                                                                                                             |
+| What                                                                                                          | Trigger                                                                                                              | Steps                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CalendarManagerSync.sync` ([sync-live.ts](../../../30_Packages/10-skippy-calendar-manager/src/sync-live.ts)) | Every minute in the worker ([worker.ts](../../../20_Apps/skippy-worker/src/worker.ts)), and the `sync-calendars` job | `claimDue` takes up to 100 schedules with `next_sync_at <= now` and moves each forward by its interval in the same statement (`FOR UPDATE SKIP LOCKED`); starts a `sync` workflow for each, without waiting.                                                                                                                                                            |
+| `sync` workflow, private to that service                                                                      | `CalendarManagerSync.sync`, for each account it claims                                                               | Durable, one execution per `<accountId>/<dueAt>`. Activities: **open** (not connected: stop), **ingest** (revoked credential: mark the account failed, stop), **digest**, **record** (`last_synced_at` and the counts). A failure after **open** runs **record-failure** (`last_failed_at`, `last_failure`), then the sync fails. A restarted sync resumes at its step. |
+| `sync-calendars` job                                                                                          | Queued by CalendarManager for Sync now and the first configure; by AccountManager after `links.complete`             | Runs `CalendarManagerSync.sync`. It carries no account: whoever queues it has made the account due first (`requestSync`, or the first `configure`). If it is lost, the next minute's run finds the account.                                                                                                                                                             |
 
 Syncs of one account never overlap: ingest and digest take a Postgres advisory lock on the account
 id.
@@ -105,7 +105,7 @@ id.
   occurrence). A retried ingest replaces its own batch (`sync_id` is the workflow's id).
 
 **Digest** applies one batch to the shared calendar, in one transaction
-([provider-base.ts](../../30_Packages/30-skippy-calendar-access-postgres/src/provider-base.ts)):
+([provider-base.ts](../../../30_Packages/30-skippy-calendar-access-postgres/src/provider-base.ts)):
 
 - Each row is parsed by the provider's `parse` hook into a provider-neutral event, and marked
   `applied` or `skipped` with a reason.
@@ -159,7 +159,7 @@ can't both land: the loser is retried from the new latest (up to 3 times).
 
 The app asks for **features**, never provider scopes. `REQUIRED_FEATURES` (default `calendar.read`)
 says what every connection must allow. UserAccessCredentials alone maps features to scopes
-([scopes.ts](../../30_Packages/30-skippy-user-access-postgres/src/scopes.ts)): Google
+([scopes.ts](../../../30_Packages/30-skippy-user-access-postgres/src/scopes.ts)): Google
 `calendar.read` is `calendar.readonly` (or `calendar`), `calendar.write` is `calendar.events`; an
 Apple app-specific password is one scope, `caldav`, covering every feature. `user.account_scopes`
 keeps the scopes each grant reported; each account shows the features they cover and the required
@@ -169,7 +169,7 @@ with `include_granted_scopes` and the account as login hint. Only `calendar.read
 ### Credentials
 
 Google refresh tokens and Apple app-specific passwords are encrypted with AES-256-GCM
-([crypto.ts](../../30_Packages/30-skippy-user-access-postgres/src/crypto.ts)), with a key derived by
+([crypto.ts](../../../30_Packages/30-skippy-user-access-postgres/src/crypto.ts)), with a key derived by
 HKDF-SHA256 from `CREDENTIALS_KEY`. The ciphertext is `v1.<key id>.<iv>.<tag>.<data>`, so it names
 its key. The Google OAuth state (member, features, 10-minute expiry) is encrypted the same way, so it
 can't be forged. Only `UserAccessCredentials.open` decrypts, and the sync workflow never stores the credential
@@ -178,18 +178,18 @@ in its state.
 ## Data
 
 Migrations live beside each schema; UserAccessMembers migrates before CalendarAccessSchedule, because `calendar.*`
-refers to `user.*` and never the reverse ([persistence.md](../persistence.md)).
+refers to `user.*` and never the reverse ([persistence.md](../../persistence.md)).
 
-**`user`** ([schema.ts](../../30_Packages/30-skippy-user-access-postgres/src/schema.ts))
+**`user`** ([schema.ts](../../../30_Packages/30-skippy-user-access-postgres/src/schema.ts))
 
 | Table            | Purpose                                                                                                                                                     |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `providers`      | Lookup seeded with `local` (1), `google` (2), `apple` (3); used by accounts and events.                                                                     |
-| `members`        | The household's members (see [sign-in.md](sign-in.md)); events, tags and audit columns refer to them.                                                       |
+| `members`        | The household's members (see [sign-in.md](../sign-in/README.md)); events, tags and audit columns refer to them.                                             |
 | `accounts`       | A member's linked account: provider, label (Google email or Apple ID), encrypted secret, status, last error. Unique per member and provider; never `local`. |
 | `account_scopes` | The scopes each account's grant covers, with when each was granted.                                                                                         |
 
-**`calendar`** ([schema.ts](../../30_Packages/30-skippy-calendar-access-postgres/src/schema.ts))
+**`calendar`** ([schema.ts](../../../30_Packages/30-skippy-calendar-access-postgres/src/schema.ts))
 
 | Table             | Purpose                                                                                                                                                                                                                                               |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -206,11 +206,11 @@ them. The job queue and the workflow engine keep their own tables.
 
 ## Configuration and setup
 
-- [SystemSetup.md](../../SystemSetup.md) has everything: the
-  [credentials key](../../SystemSetup.md#credentials-key), the
-  [Google OAuth client](../../SystemSetup.md#google-calendar), members'
-  [iCloud app-specific passwords](../../SystemSetup.md#icloud-calendar), and the
-  [environment variables](../../SystemSetup.md#environment-variables).
+- [SystemSetup.md](../../../SystemSetup.md) has everything: the
+  [credentials key](../../../SystemSetup.md#credentials-key), the
+  [Google OAuth client](../../../SystemSetup.md#google-calendar), members'
+  [iCloud app-specific passwords](../../../SystemSetup.md#icloud-calendar), and the
+  [environment variables](../../../SystemSetup.md#environment-variables).
 - Without the Google settings, Skippy runs, but linking Google fails with "Google isn't configured".
   iCloud needs nothing system-wide.
 - `skippy startup` migrates the tables; the worker runs the syncs, on a timer and for the `sync-calendars` job.
