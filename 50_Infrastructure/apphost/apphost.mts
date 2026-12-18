@@ -93,7 +93,7 @@ const google =
       }
     : undefined;
 
-// Sign-in with Entra, when its app registration is configured (see 10_Docs/features/sign-in.md):
+// Sign-in with Entra, when its app registration is configured (see 10_Docs/features/sign-in/README.md):
 //   aspire secret set Parameters:entra-tenant-id <tenant id>
 //   aspire secret set Parameters:entra-client-id <application (client) id>
 //   aspire secret set Parameters:entra-client-secret <secret>

@@ -1,6 +1,6 @@
 ---
 name: build-feature
-description: Implement a designed feature from its folder in 10_Docs/designs - the functional requirements, the system design and, if there is one, the UI design - with tests, until the code matches the design and the project's checks pass. Use whenever the user wants to build, implement, code or continue a feature that has been through define-feature and design-feature-system, or says the design is approved and asks to go ahead. Not for designing, and not for small fixes outside a feature.
+description: Implement a designed feature from its folder in 10_Docs/features - the functional requirements, the system design and, if there is one, the UI design - with tests, until the code matches the design and the project's checks pass. Use whenever the user wants to build, implement, code or continue a feature that has been through define-feature and design-feature-system, or says the design is approved and asks to go ahead. Not for designing, and not for small fixes outside a feature.
 ---
 
 # Build a feature
@@ -10,7 +10,7 @@ Turn the approved design into working, tested code. The design was settled with 
 ## Start
 
 1. Read `10_Docs/Feature_Guidelines/project.md` and `10_Docs/Feature_Guidelines/build-feature.md`, if they exist: the commands, the build docs and the project's rules. They take precedence over this skill's defaults. Look up what they don't cover, ask only for what you can't find, and offer to record the answer there.
-2. Find the feature: the part of the branch name after its prefix, with a folder in `10_Docs/designs/`. If there is no match, run `.agents/skills/define-feature/scripts/find-features.sh`, show what exists, and offer to switch. Never switch branches without the user's answer.
+2. Find the feature: the part of the branch name after its prefix, with a folder in `10_Docs/features/`. If there is no match, run `.agents/skills/define-feature/scripts/find-features.sh`, show what exists, and offer to switch. Never switch branches without the user's answer.
 3. Read everything in the feature's folder, decisions included, then `system-design-rules` and the project's guidelines.
    - Without requirements or an approved system design, stop and suggest the step that is missing. Open questions in either file come first: settle them with the user.
    - Without `ui-design.md`, a feature with screens gets a UI of your choosing. Say so in a sentence and go on; the user chose to skip that step.

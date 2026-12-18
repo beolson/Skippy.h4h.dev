@@ -70,7 +70,7 @@ The interview is done when you could describe any reasonable situation in the fe
 1. Show the complete draft in the conversation, using the template below. Check each line against the test above first. Point out anything you assumed rather than heard.
 2. Ask in plain text whether it is ready to be written, and end your turn. Don't use AskUserQuestion here: its dialog can cover the draft the user needs to read.
 3. If they want changes, make them and show what changed. If a change opens a new question, go back to the interview.
-4. Once they confirm, write it to `10_Docs/designs/{feature-name}/functional-requirements.md`, relative to the project root, creating the folder if needed. Don't write the file before they confirm. If it already exists, read it first and revise it, keeping what still holds.
+4. Once they confirm, write it to `10_Docs/features/{feature-name}/functional-requirements.md`, relative to the project root, creating the folder if needed. Don't write the file before they confirm. If it already exists, read it first and revise it, keeping what still holds.
 
 Then give the user the path, and offer to commit it to the feature's own branch. The later steps find the feature by its branch name, so it must end with the feature name: `feature/guest-invitations`. If they agree, create the branch from an up-to-date main branch, following the project's git rules, and commit only the requirements. Uncommitted changes that aren't this feature's stay out of it: if they get in the way, ask.
 

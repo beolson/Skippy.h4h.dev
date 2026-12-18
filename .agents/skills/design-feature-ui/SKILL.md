@@ -12,7 +12,7 @@ This step is optional. Without it, `build-feature` chooses the UI itself, so it 
 ## Start
 
 1. Read `10_Docs/Feature_Guidelines/project.md` and `10_Docs/Feature_Guidelines/design-feature-ui.md`, if they exist: the devices, the UI stack, where prototypes go and how to open them. They take precedence over this skill's defaults. Look up what they don't cover, ask only for what you can't find, and offer to record the answer there.
-2. Find the feature: the part of the branch name after its prefix, with a folder in `10_Docs/designs/`. If there is no match, run `.agents/skills/define-feature/scripts/find-features.sh`, show what exists, and offer to switch. Never switch branches without the user's answer.
+2. Find the feature: the part of the branch name after its prefix, with a folder in `10_Docs/features/`. If there is no match, run `.agents/skills/define-feature/scripts/find-features.sh`, show what exists, and offer to switch. Never switch branches without the user's answer.
 3. Read what is in the feature's folder. Without `functional-requirements.md`, suggest `define-feature` and stop. Without `system-design.md`, say the system design isn't finished and ask whether to go on. An existing `ui-design.md` means you are resuming: say where it stands.
 4. Look at the app as it is: its pages, navigation, shared components and words. A new screen should look like it belongs, unless the user wants a change of direction.
 

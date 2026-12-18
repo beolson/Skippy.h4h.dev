@@ -57,7 +57,7 @@ const isSecure = (request: Request) =>
 let oidc: Promise<Oidc> | undefined;
 /** Entra's client, made once: its metadata is fetched on first use. */
 const entraClient = () => {
-  if (!entra) throw new Error("Entra isn't configured: see 10_Docs/features/sign-in.md.");
+  if (!entra) throw new Error("Entra isn't configured: see 10_Docs/features/sign-in/README.md.");
   oidc ??= makeOidc({
     issuer: `https://login.microsoftonline.com/${entra.tenantId}/v2.0`,
     clientId: entra.clientId,

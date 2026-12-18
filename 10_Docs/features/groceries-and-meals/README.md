@@ -4,21 +4,22 @@ The household has one shared grocery list that any member can add to from anywhe
 store and check at home. Beside it are a recipe collection and a weekly meal plan, so the week's
 meals and the list can be worked out in one sitting; planned meals also show on the shared calendar.
 
-Sign-in, members and managers come from [sign-in.md](sign-in.md); the calendar is
-[calendar.md](calendar.md).
+Sign-in, members and managers come from [sign-in.md](../sign-in/README.md); the calendar is
+[calendar.md](../calendar/README.md).
 
-The code and tests cite the feature's requirements by number, such as "(FR-24)". They are in git:
-`git show db82d3e:10_Docs/designs/groceries-and-meals/functional-requirements.md`.
+The code and tests cite the [requirements](functional-requirements.md) by number, such as "(FR-24)".
+The [system design](system-design.md) has the decisions, and [verification](verification.md) what was
+checked.
 
 ## What members can do
 
-A **manager** is a member with the manager role ([sign-in.md](sign-in.md)). The header links to
+A **manager** is a member with the manager role ([sign-in.md](../sign-in/README.md)). The header links to
 **Groceries**, **Meals** and **Recipes**.
 
-**Grocery list** (`/groceries`, [routes/groceries.tsx](../../20_Apps/skippy-web/src/routes/groceries.tsx))
+**Grocery list** (`/groceries`, [routes/groceries.tsx](../../../20_Apps/skippy-web/src/routes/groceries.tsx))
 
 - **Add an item**: a name, and optionally a quantity in words ("2 cartons"), a note, store tags and a
-  photo (an image, at most 10 MB) ([item-form.tsx](../../20_Apps/skippy-web/src/components/kitchen/item-form.tsx)).
+  photo (an image, at most 10 MB) ([item-form.tsx](../../../20_Apps/skippy-web/src/components/kitchen/item-form.tsx)).
   After adding, the form empties, store ticks included.
 - **Already on the list**: a name that matches an item to get or in the cart, ignoring case and a
   plural last word ("tomato" = "Tomatoes"), shows that item and who added it, with **Leave it**,
@@ -27,7 +28,7 @@ A **manager** is a member with the manager role ([sign-in.md](sign-in.md)). The 
   added it since the page was opened. The page reads the list every 3 seconds while it is visible.
 - **Edit** and **Remove** appear on the member's own items, and on every item for a manager.
 - **History**: each change, who made it and when; an edit lists the fields it changed, before and
-  after ([item-history.tsx](../../20_Apps/skippy-web/src/components/kitchen/item-history.tsx)).
+  after ([item-history.tsx](../../../20_Apps/skippy-web/src/components/kitchen/item-history.tsx)).
 - **Shopping at**: choosing a store puts the items tagged for it first; the others show their tags.
   "Any store" keeps the order they were added in.
 - **To get**: **Got it** checks an item off into the cart, for every store. **Couldn't find** marks
@@ -38,7 +39,7 @@ A **manager** is a member with the manager role ([sign-in.md](sign-in.md)). The 
   out of the cart.
 - An item in the cart for 24 hours counts as bought and leaves the list.
 - **Suggest items** opens the suggestions
-  ([suggested-items.tsx](../../20_Apps/skippy-web/src/components/kitchen/suggested-items.tsx)),
+  ([suggested-items.tsx](../../../20_Apps/skippy-web/src/components/kitchen/suggested-items.tsx)),
   worked out afresh each time:
   - **For the meals coming up**: each ingredient of the recipes of meals planned from today, once,
     with each need, such as "1.5 cup for Lasagne (Mon, Mar 20)". A quantity can be typed before
@@ -51,11 +52,11 @@ A **manager** is a member with the manager role ([sign-in.md](sign-in.md)). The 
 - **Stores** (managers only): add, rename and remove. Removing a store takes its tag off every item;
   the items stay.
 
-**Recipes** (`/recipes`, [routes/recipes/index.tsx](../../20_Apps/skippy-web/src/routes/recipes/index.tsx); `/recipes/<id>`, [$recipeId.tsx](../../20_Apps/skippy-web/src/routes/recipes/$recipeId.tsx))
+**Recipes** (`/recipes`, [routes/recipes/index.tsx](../../../20_Apps/skippy-web/src/routes/recipes/index.tsx); `/recipes/<id>`, [$recipeId.tsx](../../../20_Apps/skippy-web/src/routes/recipes/$recipeId.tsx))
 
 - **Find by name**, with thumbs up and down counts, and "Not filled in" on recipes that have no
   ingredients or steps yet.
-- **New recipe** ([recipe-editor.tsx](../../20_Apps/skippy-web/src/components/kitchen/recipe-editor.tsx)):
+- **New recipe** ([recipe-editor.tsx](../../../20_Apps/skippy-web/src/components/kitchen/recipe-editor.tsx)):
   only the name is required. Where to find it: a web link, a note ("Joy of Cooking, p. 212") and
   photos, such as cookbook pages. Ingredients have a name, an optional number and an optional unit
   from the household's units. **Add a part** groups ingredients and steps into named parts, such as
@@ -67,20 +68,20 @@ A **manager** is a member with the manager role ([sign-in.md](sign-in.md)). The 
 - **Units** (managers only add): the list starts with the common units; a name already there is
   refused.
 
-**Meal plan** (`/plan`, [routes/plan.tsx](../../20_Apps/skippy-web/src/routes/plan.tsx))
+**Meal plan** (`/plan`, [routes/plan.tsx](../../../20_Apps/skippy-web/src/routes/plan.tsx))
 
 - A week from Monday to Sunday, with **← Week**, **This week** and **Week →**. Each day shows its
   meals, or "Nothing planned".
 - Managers plan this week and later: **Add a meal** on a day, with a name ("Birthday brunch"; empty
   means dinner) and one or more dishes, each a recipe or plain words such as "Leftovers"
-  ([meal-form.tsx](../../20_Apps/skippy-web/src/components/kitchen/meal-form.tsx)). They change,
+  ([meal-form.tsx](../../../20_Apps/skippy-web/src/components/kitchen/meal-form.tsx)). They change,
   move to another day, and remove meals. Members see the plan, without these buttons.
 - **Make the grocery list** (managers) opens the grocery list with the suggestions open.
 - **Suggest a meal**: any member, as a recipe or words, with an optional day and note. Members see
   and can withdraw their own; managers see every waiting suggestion, who made it, and can put it on
   the plan (opening the meal form with it filled in) or dismiss it.
 
-**Calendar** (`/`, [routes/index.tsx](../../20_Apps/skippy-web/src/routes/index.tsx))
+**Calendar** (`/`, [routes/index.tsx](../../../20_Apps/skippy-web/src/routes/index.tsx))
 
 - Each day shows its planned meals, dashed, as "🍽 Dinner: Curry, Salad". Clicking one opens the plan
   for that week. Meals can't be changed there.
@@ -91,20 +92,20 @@ A **manager** is a member with the manager role ([sign-in.md](sign-in.md)). The 
 
 Every operation, and each one's call chain, is in `just map`.
 
-| Service        | Kind                  | Package                                                                                                                          | What it does                                                                                                                                                                                      |
-| -------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| KitchenManager | Manager (web)         | [contract](../../30_Packages/10-skippy-kitchen-manager-contract), [implementation](../../30_Packages/10-skippy-kitchen-manager)  | `list`: the grocery list, suggestions, shopping, checking at home, history, photos. `stores`. `recipes`, their reviews and units. `plan`: the meals and meal suggestions. Checks who may do what. |
-| KitchenAccess  | ResourceAccess module | [contract](../../30_Packages/30-skippy-kitchen-access-contract), [postgres](../../30_Packages/30-skippy-kitchen-access-postgres) | `groceries`, `recipes` and `meals`, sharing the `kitchen` schema, which `groceries.migrate()` migrates. Holds the name matching, the 24-hour rule and the items' versions.                        |
-| StorageUtility | Utility               | [contract](../../30_Packages/40-skippy-storage-utility-contract), [s3](../../30_Packages/40-skippy-storage-utility-s3)           | A bucket of objects by key over the S3 API: `migrate` (make the bucket), `put`, `get`. Knows nothing of photos.                                                                                   |
-| StartupManager | Manager (CLI)         | [10-skippy-startup-manager](../../30_Packages/10-skippy-startup-manager)                                                         | Also makes the bucket and migrates `kitchen.*`.                                                                                                                                                   |
+| Service        | Kind                  | Package                                                                                                                                | What it does                                                                                                                                                                                      |
+| -------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KitchenManager | Manager (web)         | [contract](../../../30_Packages/10-skippy-kitchen-manager-contract), [implementation](../../../30_Packages/10-skippy-kitchen-manager)  | `list`: the grocery list, suggestions, shopping, checking at home, history, photos. `stores`. `recipes`, their reviews and units. `plan`: the meals and meal suggestions. Checks who may do what. |
+| KitchenAccess  | ResourceAccess module | [contract](../../../30_Packages/30-skippy-kitchen-access-contract), [postgres](../../../30_Packages/30-skippy-kitchen-access-postgres) | `groceries`, `recipes` and `meals`, sharing the `kitchen` schema, which `groceries.migrate()` migrates. Holds the name matching, the 24-hour rule and the items' versions.                        |
+| StorageUtility | Utility               | [contract](../../../30_Packages/40-skippy-storage-utility-contract), [s3](../../../30_Packages/40-skippy-storage-utility-s3)           | A bucket of objects by key over the S3 API: `migrate` (make the bucket), `put`, `get`. Knows nothing of photos.                                                                                   |
+| StartupManager | Manager (CLI)         | [10-skippy-startup-manager](../../../30_Packages/10-skippy-startup-manager)                                                            | Also makes the bucket and migrates `kitchen.*`.                                                                                                                                                   |
 
 The managers read the actor through `user-access/members#get`: only an active member counts, and
 only an active manager may do what managers do. Checking off, couldn't find, confirming and marking
 wrong are open to any member.
 
-The web app's server functions are in [server/kitchen.ts](../../20_Apps/skippy-web/src/server/kitchen.ts).
+The web app's server functions are in [server/kitchen.ts](../../../20_Apps/skippy-web/src/server/kitchen.ts).
 Photos are served to signed-in members at `/photos/<id>`
-([routes/photos/$photoId.ts](../../20_Apps/skippy-web/src/routes/photos/$photoId.ts)), cached by the
+([routes/photos/$photoId.ts](../../../20_Apps/skippy-web/src/routes/photos/$photoId.ts)), cached by the
 browser, since a photo never changes.
 
 ### Main flows
@@ -122,7 +123,7 @@ browser, since a photo never changes.
 ### Item versions
 
 `kitchen.grocery_items` is append-only, like `calendar.calendar_events`
-([calendar.md](calendar.md#event-versioning)): each add, edit, check off, undo, couldn't find,
+([calendar.md](../calendar/README.md#event-versioning)): each add, edit, check off, undo, couldn't find,
 wrong, confirm and remove is a new version, linked by `root_item_id` and `previous_id`, with its store
 tags in `item_stores`. `previous_id` is unique, so of two changes from the same version the second is
 retried (up to 3 times) from the new latest. A change that would alter nothing appends nothing.
@@ -135,8 +136,8 @@ retried (up to 3 times) from the new latest. A change that would alter nothing a
 
 ## Data
 
-All in the `kitchen` schema ([schema.ts](../../30_Packages/30-skippy-kitchen-access-postgres/src/schema.ts)),
-which refers to `user.members` and migrates after it ([persistence.md](../persistence.md)).
+All in the `kitchen` schema ([schema.ts](../../../30_Packages/30-skippy-kitchen-access-postgres/src/schema.ts)),
+which refers to `user.members` and migrates after it ([persistence.md](../../persistence.md)).
 
 | Table                | Purpose                                                                                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -176,11 +177,11 @@ Rules the tables don't show:
 ## Configuration and setup
 
 - Photos need an S3-compatible bucket: the `S3_*` variables in
-  [SystemSetup.md](../../SystemSetup.md#environment-variables). Locally Aspire runs Garage and sets
+  [SystemSetup.md](../../../SystemSetup.md#environment-variables). Locally Aspire runs Garage and sets
   them; nothing to do.
 - `skippy startup` makes the bucket and migrates `kitchen.*`.
 - `just db-reset` deletes the local database and bucket, to see the app empty
-  ([persistence.md](../persistence.md)).
+  ([persistence.md](../../persistence.md)).
 
 ## Not supported
 
@@ -230,5 +231,5 @@ Not built:
   `HowToSection`s, steps `HowToStep`s, one level deep. Ingredients are grouped into the same parts
   (schema.org keeps them flat, so an export would list them in order).
 - **Fixed sets are lookup tables** (`item_states`, `thumbs`), per the
-  [data guideline](../System_Design_Guidelines/data.md). Couldn't find, wrong and removed are marks
+  [data guideline](../../System_Design_Guidelines/data.md). Couldn't find, wrong and removed are marks
   on an item, not states. Units aren't a lookup, since managers add rows.

@@ -12,7 +12,7 @@ The step before is `define-feature`, which writes the requirements. This skill w
 - **`system-design-rules`**: what belongs where, and who may call whom.
 - **`system-map`**: reading the current system, and writing, checking and showing a design.
 
-Everything goes in the feature's folder, `10_Docs/designs/<feature>/`:
+Everything goes in the feature's folder, `10_Docs/features/<feature>/`:
 
 | File                         | Holds                                                       |
 | ---------------------------- | ----------------------------------------------------------- |

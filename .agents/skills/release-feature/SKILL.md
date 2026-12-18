@@ -10,13 +10,8 @@ Get the finished feature into the main branch, with a pull request that someone 
 ## Start
 
 1. Read `10_Docs/Feature_Guidelines/project.md` and `10_Docs/Feature_Guidelines/release-feature.md`, if they exist: the branch rules, the checks, and what else a release involves. They take precedence over this skill's defaults. Look up what they don't cover, ask only for what you can't find, and offer to record the answer there.
-2. Find the feature from the branch name, the part after its prefix. By now its folder in `10_Docs/designs/` should be gone, and its as-is doc should exist.
-3. Check that it is ready: signed off, as-is doc written, plan deleted, nothing uncommitted. The sign-off is in the branch's history:
-
-   ```bash
-   git log --diff-filter=D --format=%h -1 -- 10_Docs/designs/<feature>/verification.md   # the commit that deleted it
-   git show <that commit>~1:10_Docs/designs/<feature>/verification.md
-   ```
+2. Find the feature from the branch name, the part after its prefix, with a folder in `10_Docs/features/`.
+3. Check that it is ready: `verification.md` there records the user's sign-off, the `README.md` is written, the `*.design.json` and prototypes are gone, and nothing is uncommitted.
 
 If something is missing, say what, and which step provides it. The user may still decide to release: then the pull request says what was skipped.
 
@@ -32,16 +27,15 @@ Run everything the project requires, end-to-end tests included, on the merged re
 
 ## 3. Open the pull request
 
-Read the whole difference from main first, for anything that shouldn't go out: secrets, leftover debugging, unrelated files, links to the deleted plan.
+Read the whole difference from main first, for anything that shouldn't go out: secrets, leftover debugging, unrelated files, links to the deleted design file or prototypes.
 
 Push, then open the pull request, or update the one that exists. The title says what people can now do. In the description:
 
-- **What it does**, for someone who has never heard of the feature, with a link to the as-is doc;
+- **What it does**, for someone who has never heard of the feature, with a link to its README;
 - **How it works**, in a few lines: what is new or changed in the system;
 - **What else changed:** existing behavior, tools, guidelines or skills;
 - **How it was verified:** the checks that passed, how many requirements are met, and each one that is deferred, different or unchecked;
 - **To deploy:** migrations, settings, accounts, and any order that matters;
-- **Where the plan is:** the last commit that has the requirements and designs.
 
 Leave out sections with nothing to say. Give the user the link, and what they need to do.
 

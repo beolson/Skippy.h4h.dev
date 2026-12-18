@@ -40,7 +40,7 @@ The analysis doesn't follow calls made through a variable that could hold differ
 
 ## Writing a design
 
-A design is a `*.design.json` file that proposes changes to services, contracts, calls, jobs and tables before any code is written. It belongs at `10_Docs/designs/<feature>/<feature>.design.json`, where `just map` finds it.
+A design is a `*.design.json` file that proposes changes to services, contracts, calls, jobs and tables before any code is written. It belongs at `10_Docs/features/<feature>/<feature>.design.json`, where `just map` finds it. It lives only until the feature is built: then `retro-feature` deletes it, since it would show later changes to the code as differences, and the feature's `system-design.md` keeps its decisions.
 
 Read [references/design-format.md](references/design-format.md) before writing or editing one. The format is strict: an unknown key is an error.
 
@@ -56,7 +56,7 @@ Read [references/design-format.md](references/design-format.md) before writing o
 `just map` runs until stopped, so run it in the background, and stop the one you started when the review is over. If port 4310 is taken, find out which folder that server is serving. If it is another checkout, the design won't be listed there. Leave that server running and serve this one on another port:
 
 ```bash
-node 40_Ifx/system-map/dist/cli.mjs serve --root . --designs 10_Docs/designs --port 4311
+node 40_Ifx/system-map/dist/cli.mjs serve --root . --designs 10_Docs/features --port 4311
 ```
 
 Tell the user to open the URL and choose the design by its title under **Compare with**, at the top of the sidebar. Added items are marked **+**, changed **•** and removed **−**. Modules start closed, as one box, and a double-click opens them. Choosing an operation in the sidebar numbers the calls in its chain. Notes appear in the details panel. The page reloads within 2 seconds of the design file changing, so the user can leave it open while you edit. It doesn't notice code changes: use **Refresh** for those.
