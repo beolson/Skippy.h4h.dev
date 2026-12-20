@@ -689,19 +689,6 @@
         <button data-v="cabinet">Cabinet</button><button data-v="header">Header detail</button>
       </div>
 
-      <h2>Speakerphone</h2>
-      <div class="seg" data-opt="spk">
-        <button data-v="top">Top, camera beside</button
-        ><button data-v="bottom">Bottom, camera on top</button>
-      </div>
-      <p class="note" id="spkNote"></p>
-
-      <h2>Divider rail</h2>
-      <div class="seg" data-opt="rail">
-        <button data-v="on">Rail above the monitor</button><button data-v="off">No rail</button>
-      </div>
-      <p class="note" id="railNote"></p>
-
       <h2>Wood</h2>
       <div class="seg" data-opt="wood">
         <button data-v="walnut">Walnut</button><button data-v="oak">Red oak</button
@@ -714,10 +701,9 @@
         ><button data-v="white">White</button>
       </div>
       <p class="note">
-        The header panel and screen trim are 3D printed in one color. The panel fills the box from
-        under the top board down to the top of the screen, so it also forms the screen's top border.
-        The trim is 15 mm on all four sides; the bottom piece snaps in over the monitor's bottom
-        bezel.
+        The header boxes and screen trim are 3D printed in one color. The boxes fill the space
+        between the top board and the divider rail. The trim is 15 mm on all four sides; the bottom
+        piece snaps in over the monitor's bottom bezel.
       </p>
 
       <h2>Seasonal topper</h2>
@@ -750,11 +736,12 @@
       <dl class="spec" id="cuts"></dl>
       <p class="note">
         Box: the sides run full height and the top and bottom fit between them, all cut from 1×4 red
-        oak (19 × 89 mm), so 19 mm shows on all four sides and the cabinet is one board deep. Two
+        oak (19 × 89 mm), so 19 mm shows on all four sides and the cabinet is one board deep. The
+        divider rail is a third 1×4 across the box, between the speakerphone and the monitor. Two
         more boards lie flat across the back: a 1×4 under the rail and a 2″ rip at the bottom.
-        Everything inside the box is printed: the header panel (from under the top board down to the
-        top of the screen, carrying the speakerphone and camera) and the left, right and bottom
-        trim. Wood sizes are finished dimensions, before joinery allowances.
+        Everything inside the box is printed: the three header boxes (above the rail, carrying the
+        speakerphone and camera) and the trim on all four sides of the screen. Wood sizes are
+        finished dimensions, before joinery allowances.
       </p>
 
       <h2>Assumptions to check</h2>
@@ -872,8 +859,8 @@
       // low enough to leave the VESA screws in the open.
       const HANG = { t: LUMBER.t, h: LUMBER.w };
       const LOW = { h: 50.8 };
-      // Header mount (speakerphone on top): three printed boxes hang from the top board, each on its own M4 bolts, down
-      // through the board into heat-set inserts in its roof. With the rail, 4 more come up through it into
+      // Header mount: three printed boxes hang from the top board, each on its own M4 bolts, down
+      // through the board into heat-set inserts in its roof. 4 more come up through the divider rail into
       // the floors, behind the monitor and in front of the Pi. Nothing goes through the sides.
       // holes: [in from the end of the top board, back from the front]; mirrored left and right. The heads sit on
       // top of the board, and the 4 front bolts also go through the bases of the toppers. All clear the top vent.
@@ -882,7 +869,7 @@
         face: 5, // their front; thins to the panel thickness around the camera
         wall: 4,
         floor: 8, // side boxes; the centre box's is what is left under the speakerphone
-        low: { z: 30, in: 33, len: 25 }, // with the rail: a bolt up through it into each side box, 2 into the centre box
+        low: { z: 30, in: 48, len: 25 }, // a bolt up through the rail into each side box, 2 into the centre box
         roof: 10, // takes the inserts, side and centre boxes
         strip: 23, // the side boxes' roof stops here, to save plastic
         post: 14, // and carries on to the back as this post
@@ -899,19 +886,22 @@
         boltF: 30, // front row: through a topper's base too (a washer takes its place when there is none)
         boltB: 25, // back row: always holds the boxes, so a topper can come off without dropping one
         bar: { z: 75.5, t: 4, h: 20 },
+        // Speakerphone USB and camera ribbon, down to the Pi: a hole through the rail under the camera box, just in front
+        // of the hanging board, and a slot this wide in that box's floor from the hole to its back. dx: right of centre.
+        cable: { dx: 160, z: 48, d: 30, slot: 32 },
       };
-      const SB_BOT = () => (RAIL ? PANEL_BOT - 0.5 : HEADER - BEZEL.t - 1); // underside of the boxes, clear of the rail or monitor
       const STILE = LUMBER.t; // box board thickness: 19 mm shows on all four sides
-      const PANEL_SET = 0; // printed header panel: flush with the box front (its lip covers the top bezel)
-      const HEAD_PAD = 12; // panel margin above and below the speakerphone
       const SPK_GAP = 1; // clearance around it in the opening
-      // Box top + printed header panel, down to the top of the screen. The panel takes the place of the
-      // top trim strip too, so the mic's lower margin and the screen border are one and the same.
-      let HEADER = STILE + HEAD_PAD + SPK.h + HEAD_PAD;
+      // Divider rail: a third 1×4 across the box between the speakerphone and the monitor.
+      // The speakerphone compartment sits above it; a printed top trim strip comes back below it.
+      const RAIL_PAD = 10; // speakerphone compartment margin above and below
+      const PANEL_BOT = STILE + RAIL_PAD + SPK.h + RAIL_PAD; // top of the rail
+      const HEADER = PANEL_BOT + STILE + TRIM; // top of the box → top of the glass
+      const SB_BOT = PANEL_BOT - 0.5; // underside of the boxes, clear of the rail
       // Printed header panel in 3 pieces: a centre piece holding the speakerphone, and a left and right piece
       // (the camera sits centred in the right one), so each mount can be designed on its own.
-      let HP = { mid: SPK.w + 2 * 8, side: (WIN.w - (SPK.w + 2 * 8)) / 2 };
-      let CAM_DX = HP.mid / 2 + HP.side / 2; // camera centre, right of the speakerphone centre
+      const HP = { mid: SPK.w + 2 * 8, side: (WIN.w - (SPK.w + 2 * 8)) / 2 };
+      const CAM_DX = HP.mid / 2 + HP.side / 2; // camera centre, right of the speakerphone centre
       // Ventilation, all Ø 30 (one hole saw). Air in: 2 through the bottom board, either side of the Pi's mount. Air out:
       // 1 in each side at the top of the monitor chamber, and 1 through the middle of the top board. The
       // speakerphone box's roof has a channel (chan wide) under it, open to the back, so air from behind gets out.
@@ -944,42 +934,7 @@
         while (!bedFit(L / n, w).ok && n < 20) n++;
         return { n, len: L / n, angle: bedFit(L / n, w).angle };
       }
-      let MIC_Y = STILE + HEAD_PAD + SPK.h / 2; // camera centre, from the top of the box
-      // Where the speakerphone goes: 'top' = centred in the header with the camera beside it;
-      // 'bottom' = centred in a printed footer panel under the screen, with the camera alone in a short header.
-      const FOOT_P = HEAD_PAD + SPK.h + HEAD_PAD; // footer panel height (bottom layout)
-      const FP = { mid: SPK.w + 2 * 8, side: (WIN.w - (SPK.w + 2 * 8)) / 2 }; // footer panel pieces
-      const BOT = () => opt.spk === "bottom";
-      // Divider rail (top layout): a third 1×4 across the box between the speakerphone and the monitor.
-      // The speakerphone compartment sits above it; a printed top trim strip comes back below it.
-      const RAIL_PAD = 10; // speakerphone compartment margin above and below
-      let RAIL = false,
-        PANEL_BOT = HEADER; // PANEL_BOT: bottom of the printed header panel
-      function applySpk() {
-        if (BOT()) {
-          HEADER = STILE + HEAD_PAD + CAM.h + HEAD_PAD;
-          HP = { mid: 80, side: (WIN.w - 80) / 2 };
-          CAM_DX = 0;
-          MIC_Y = STILE + HEAD_PAD + CAM.h / 2;
-          RAIL = false;
-          PANEL_BOT = HEADER;
-        } else if (opt.rail === "on") {
-          const comp = RAIL_PAD + SPK.h + RAIL_PAD;
-          HEADER = STILE + comp + STILE + TRIM; // top board + compartment + rail + top trim → top of the glass
-          HP = { mid: SPK.w + 2 * 8, side: (WIN.w - (SPK.w + 2 * 8)) / 2 };
-          CAM_DX = HP.mid / 2 + HP.side / 2;
-          MIC_Y = STILE + comp / 2;
-          RAIL = true;
-          PANEL_BOT = STILE + comp;
-        } else {
-          HEADER = STILE + HEAD_PAD + SPK.h + HEAD_PAD;
-          HP = { mid: SPK.w + 2 * 8, side: (WIN.w - (SPK.w + 2 * 8)) / 2 };
-          CAM_DX = HP.mid / 2 + HP.side / 2;
-          MIC_Y = STILE + HEAD_PAD + SPK.h / 2;
-          RAIL = false;
-          PANEL_BOT = HEADER;
-        }
-      }
+      const MIC_Y = STILE + RAIL_PAD + SPK.h / 2; // speakerphone and camera centre, from the top of the box
       const WOODS = {
         walnut: {
           base: "#5e3d27",
@@ -995,7 +950,7 @@
       };
       const NOTE =
         "A 15.6″ touch monitor, landscape, in a box of 19 mm 1×4 stock. There are no hardware buttons: the soft keys are on the screen and you tap them, so the sides are plain wood. " +
-        "A Dell SP3022 speakerphone (speaker + mics in one) sits in a printed panel, either in the header with the camera beside it or below the screen with the camera alone at the top; there is no soundbar or shelf, so the box ends at its bottom board. " +
+        "A Dell SP3022 speakerphone (speaker + mics in one) sits in a printed panel, at the top with the camera beside it, and a divider rail runs between them and the monitor; there is no soundbar or shelf, so the box ends at its bottom board. " +
         "The monitor is only about 15 mm deep, so there is room behind it. Two boards run across the back: the top one hangs on the wall cleats and holds the Pi, and the bottom one is only 2″ tall. A 3D-printed bracket screws to both and carries the monitor, and the opening between them lets you reach the monitor's screws from the back.";
 
       const opt = Object.assign(
@@ -1004,18 +959,14 @@
           trim: "black",
           wood: "oak",
           dims: "on",
-          spk: "top",
           view: "cabinet",
-          rail: "on",
           mon: "on",
           hdr: "on",
         },
         Object.fromEntries(new URLSearchParams(location.search)),
       );
       if (!["black", "gray", "white"].includes(opt.trim)) opt.trim = "black";
-      if (!["top", "bottom"].includes(opt.spk)) opt.spk = "top";
       if (!["cabinet", "header"].includes(opt.view)) opt.view = "cabinet";
-      if (!["on", "off"].includes(opt.rail)) opt.rail = "on";
       if (!["on", "off"].includes(opt.mon)) opt.mon = "on";
       if (!["on", "off"].includes(opt.hdr)) opt.hdr = "on";
       if (
@@ -1350,11 +1301,6 @@
           return pts.join(" ");
         };
         const panelD = (side, kind) => {
-          if (BOT()) {
-            const xm = side === "l" ? mL : mR,
-              xe = side === "l" ? -MOUNT_IN : MOUNT_IN;
-            return `M${xe},0 L${f(xm)},0 L${f(xm)},${f(PB)} ${edgePts(xm, xe, kind)} Z`;
-          }
           // Top edges run to the centre line, so the two panels meet above the speakerphone; then each steps
           // around its keep-out and down to the panel bottom.
           const yT = micY - KY;
@@ -1376,7 +1322,7 @@
             `<clipPath id="${id}"><path d="${d}" clip-rule="evenodd"/></clipPath>` +
             `<path d="${d}" fill="${c(bg)}" fill-rule="evenodd" stroke="rgba(0,0,0,.35)" stroke-width=".7"/>` +
             `<g clip-path="url(#${id})"><g transform="translate(0,${f(DY)})">${scene}</g>` +
-            (side === "r" || BOT()
+            (side === "r"
               ? `<circle cx="${f(cR)}" cy="${f(micY)}" r="${f(camHole + 5)}" fill="${c(bg)}"/>`
               : "") +
             `</g>`
@@ -2290,32 +2236,10 @@
     <defs><linearGradient id="ppg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c0}"/></linearGradient></defs>
     <rect width="${w}" height="${h}" fill="url(#ppg)"><title>Printed header panel (includes the top screen border)</title></rect>
     ${sx.map((x) => `<path d="M${x},0 L${x},${h}" stroke="rgba(0,0,0,.5)" stroke-width=".5"/><path d="M${x + 0.6},0 L${x + 0.6},${h}" stroke="rgba(255,255,255,.14)" stroke-width=".4"/>`).join("")}
-    <rect x="${sx[0]}" y="0" width="${HP.mid}" height="${h}" fill="none"><title>Centre piece: ${BOT() ? "camera" : "speakerphone"} mount</title></rect>
-    ${BOT() ? "" : `<rect x="${mx - ow / 2}" y="${my - oh / 2}" width="${ow}" height="${oh}" rx="15" fill="#0b0b0c" stroke="rgba(0,0,0,.6)" stroke-width="1"/>`}
+    <rect x="${sx[0]}" y="0" width="${HP.mid}" height="${h}" fill="none"><title>Centre piece: speakerphone mount</title></rect>
+    <rect x="${mx - ow / 2}" y="${my - oh / 2}" width="${ow}" height="${oh}" rx="15" fill="#0b0b0c" stroke="rgba(0,0,0,.6)" stroke-width="1"/>
     <circle cx="${cx}" cy="${cy}" r="${cr + 1.5}" fill="#0b0b0c"/>
     <rect x="0" y="${h - 0.6}" width="${w}" height=".6" fill="rgba(0,0,0,.6)"/>
-  </svg>`;
-      }
-
-      // Bottom layout: a printed footer panel from the screen down to the box's bottom board, holding the speakerphone.
-      function footerPanelSvg(g) {
-        if (!BOT()) return "";
-        const [c0, c1] = TRIMS[opt.trim],
-          x0 = g.rail,
-          y0 = HEADER + PANEL.h,
-          w = g.W - 2 * g.rail,
-          h = FOOT_P;
-        const mx = g.mic.x - x0,
-          my = g.mic.y - y0,
-          ow = SPK.w + 2 * SPK_GAP,
-          oh = SPK.h + 2 * SPK_GAP;
-        const sx = [w / 2 - FP.mid / 2, w / 2 + FP.mid / 2];
-        return `<svg class="ppanel" style="position:absolute;left:${px(x0)}px;top:${px(y0)}px;width:${px(w)}px;height:${px(h)}px" viewBox="0 0 ${w} ${h}">
-    <defs><linearGradient id="fpg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c0}"/><stop offset="1" stop-color="${c1}"/></linearGradient></defs>
-    <rect width="${w}" height="${h}" fill="url(#fpg)"><title>Printed footer panel (includes the bottom screen border; its lip covers the monitor's bottom bezel)</title></rect>
-    ${sx.map((x) => `<path d="M${x},0 L${x},${h}" stroke="rgba(0,0,0,.5)" stroke-width=".5"/><path d="M${x + 0.6},0 L${x + 0.6},${h}" stroke="rgba(255,255,255,.14)" stroke-width=".4"/>`).join("")}
-    <rect x="${mx - ow / 2}" y="${my - oh / 2}" width="${ow}" height="${oh}" rx="15" fill="#0b0b0c" stroke="rgba(0,0,0,.6)" stroke-width="1"/>
-    <rect x="0" y="0" width="${w}" height=".6" fill="rgba(0,0,0,.6)"/>
   </svg>`;
       }
 
@@ -2337,32 +2261,20 @@
         const pc = (d, title, hi) =>
           `<path d="${d}" fill="${hi ? c1 : c0}" stroke="rgba(0,0,0,.45)" stroke-width=".35"><title>${title}</title></path>`;
         return `<svg class="trim" style="position:absolute;left:${px(x0)}px;top:${px(y0)}px;width:${px(w)}px;height:${px(h)}px" viewBox="0 0 ${w} ${h}">
-    ${
-      RAIL
-        ? `
+    
     ${pc(`M0,0 L${t},${t} L${t},${h - tb} L0,${h} Z`, "Spacer", false)}
     ${pc(`M0,0 L${w},0 L${w - t},${t} L${t},${t} Z`, "Spacer (under the rail)", true)}
     ${pc(`M${w},0 L${w},${h} L${w - t},${h - tb} L${w - t},${t} Z`, "Spacer", false)}
-    ${pc(`M0,${h} L${t},${h - tb} L${w - t},${h - tb} L${w},${h} Z`, "Snap-in cover over the monitor's bottom bezel", false)}`
-        : BOT()
-          ? `
-    ${pc(`M0,${t} L${t},${t} L${t},${h - tb} L0,${h - tb} Z`, "Spacer", false)}
-    ${pc(`M${w},${t} L${w},${h - tb} L${w - t},${h - tb} L${w - t},${t} Z`, "Spacer", false)}`
-          : `
-    ${pc(`M0,${t} L${t},${t} L${t},${h - tb} L0,${h} Z`, "Spacer", false)}
-    ${pc(`M${w},${t} L${w},${h} L${w - t},${h - tb} L${w - t},${t} Z`, "Spacer", false)}
-    ${pc(`M0,${h} L${t},${h - tb} L${w - t},${h - tb} L${w},${h} Z`, "Snap-in cover over the monitor's bottom bezel", false)}`
-    }
+    ${pc(`M0,${h} L${t},${h - tb} L${w - t},${h - tb} L${w},${h} Z`, "Snap-in cover over the monitor's bottom bezel", false)}
     ${seams(g)}
     <rect x="${t - 0.3}" y="${t - 0.3}" width="${w - 2 * t + 0.6}" height="${h - t - tb + 0.6}" fill="none" stroke="rgba(0,0,0,.6)" stroke-width=".6"/>
   </svg>`;
         function seams() {
-          const sl = RAIL ? h : BOT() ? h - t - tb : h - t,
-            side = bedSplit(sl, t),
-            bot = BOT() ? { n: 1 } : bedSplit(w, tb),
+          const side = bedSplit(h, t),
+            bot = bedSplit(w, tb),
             ln = [];
           for (let i = 1; i < side.n; i++) {
-            const y = (RAIL ? 0 : t) + (sl * i) / side.n;
+            const y = (h * i) / side.n;
             ln.push(`M0,${y} L${t},${y} M${w - t},${y} L${w},${y}`);
           }
           for (let i = 1; i < bot.n; i++) {
@@ -2406,8 +2318,7 @@
         const W = WIN.w + 2 * rail;
 
         // No shelf: the box ends at its bottom board.
-        const below = STILE,
-          bottom = below + (BOT() ? FOOT_P - TRIM_B : 0),
+        const bottom = STILE,
           H = top + WIN.h + bottom;
         const base = { w: W, h: 0, start: H, top: H, x: W / 2, y: H };
 
@@ -2415,13 +2326,13 @@
         // share the space between them and the thin monitor. What has to fit inside the 89 mm:
         const depth = LUMBER.w;
         const needs = {
-          speaker: PANEL_SET + SPK.d,
+          speaker: SPK.d,
           monitor: FACE + BODY.d,
           cleat: HANG.t + CLEAT.t,
         };
         // Hanging board: tight under the rail (or header), its back 5.5 mm in from the wall. The metal cleats fill that gap,
         // centred on the board's height: cabinet half on top, wall half hooked up behind it.
-        const cy0 = RAIL ? PANEL_BOT + STILE : HEADER,
+        const cy0 = PANEL_BOT + STILE,
           zb = depth - CLEAT.t,
           ky0 = cy0 + (HANG.h - CLEAT.pair) / 2;
         const cleat = {
@@ -2436,8 +2347,8 @@
           wy1: ky0 + CLEAT.pair,
         };
 
-        // Lower board: same inset, down on the bottom board (or just above the footer, clear of the speakerphone).
-        const ly1 = BOT() ? HEADER + PANEL.h : H - STILE;
+        // Lower board: same inset, down on the bottom board.
+        const ly1 = H - STILE;
         const low = { z0: cleat.z0, z1: zb, y0: ly1 - LOW.h, y1: ly1 };
         // Printed bracket: spans the gap between the boards, from their faces to the monitor's back.
         const sy = [cleat.y1 - BRK.in, low.y0 + BRK.in];
@@ -2450,7 +2361,7 @@
           sy,
         };
 
-        const mic = BOT() ? { x: W / 2, y: HEADER + PANEL.h + FOOT_P / 2 } : { x: W / 2, y: MIC_Y }; // the speakerphone
+        const mic = { x: W / 2, y: MIC_Y }; // the speakerphone
         const cam = { x: W / 2 + CAM_DX, y: MIC_Y };
         const ext = { l: 0, r: 0 };
         const sideZ = Math.min((FACE + BODY.d + cleat.z0) / 2, cleat.z0 - VENT.side / 2 - 1); // as far back as the hanging board allows
@@ -2464,30 +2375,26 @@
         };
         const piY1 = cleat.y0 + PI4.top + PI4.h,
           piZ1 = low.z0 - PI4.off; // board's bottom edge, board's back face
-        const pi = BOT()
-          ? null
-          : {
-              x: W / 2 + PI4.dx,
-              y0: piY1 - PI4.h,
-              y1: piY1,
-              z1: piZ1,
-              zp: piZ1 - PI4.pcb,
-              z0: piZ1 - PI4.pcb - PI4.comp,
-              gap: piZ1 - PI4.pcb - PI4.comp - mount.z0,
-            };
+        const pi = {
+          x: W / 2 + PI4.dx,
+          y0: piY1 - PI4.h,
+          y1: piY1,
+          z1: piZ1,
+          zp: piZ1 - PI4.pcb,
+          z0: piZ1 - PI4.pcb - PI4.comp,
+          gap: piZ1 - PI4.pcb - PI4.comp - mount.z0,
+        };
         // Power tap lies on the bottom board in a 4 mm cradle, outlets up, in front of the lower board.
         const tz1 = low.z0 - TAP.back,
           ty1 = H - STILE - 4,
-          power = BOT()
-            ? null
-            : {
-                x: W / 2 + TAP.dx,
-                y0: ty1 - TAP.h,
-                y1: ty1,
-                z0: tz1 - TAP.d,
-                z1: tz1,
-                notchX: W / 2 + TAP.notchDx,
-              };
+          power = {
+            x: W / 2 + TAP.dx,
+            y0: ty1 - TAP.h,
+            y1: ty1,
+            z0: tz1 - TAP.d,
+            z1: tz1,
+            notchX: W / 2 + TAP.notchDx,
+          };
         return {
           W,
           H,
@@ -2578,7 +2485,7 @@
             { x: x1 - R, y: 0, w: R, h: ys, v: true }, // box sides
             { x: x0 + R, y: 0, w: W - 2 * R, h: R, v: false }, // box top
             { x: x0 + R, y: ys - R, w: W - 2 * R, h: R, v: false }, // box bottom
-            ...(RAIL ? [{ x: x0 + R, y: px(PANEL_BOT), w: W - 2 * R, h: R, v: false }] : []), // divider rail
+            { x: x0 + R, y: px(PANEL_BOT), w: W - 2 * R, h: R, v: false }, // divider rail
           ];
         }
         return woodSvg(OW, H, boards, wood, outline);
@@ -2598,7 +2505,7 @@
       function behindSvg(g) {
         const x0 = g.rail,
           x1 = g.W - g.rail,
-          y0 = RAIL ? PANEL_BOT + STILE : PANEL_BOT,
+          y0 = PANEL_BOT + STILE,
           y1 = g.H - STILE,
           w = x1 - x0,
           h = y1 - y0;
@@ -2650,7 +2557,7 @@
             (s += `<rect x="${N(x - x0 - (x === x0 ? 0 : 6))}" y="${N(g.vents.sideY - VENT.side / 2 - y0)}" width="${N(6)}" height="${N(VENT.side)}" fill="#111"><title>Ø 30 side vent</title></rect>`),
         );
         // Raspberry Pi 4 on standoffs on the hanging board
-        if (g.pi) {
+        {
           const q = g.pi,
             l = q.x - PI4.w / 2;
           s += r(
@@ -2678,7 +2585,27 @@
             ),
           );
         }
-        if (g.power) {
+        {
+          const X = (v) => N(v - x0),
+            Y = (v) => N(v - y0),
+            hx = g.W / 2 + SB.cable.dx,
+            px1 = g.pi.x + PI4.w / 2 + 2,
+            uy = g.pi.y0 + 28,
+            cxp = g.pi.x - PI4.w / 2 + 45,
+            cy = g.pi.y0 + 38;
+          s += r(
+            hx - SB.cable.d / 2,
+            y0,
+            SB.cable.d,
+            3,
+            "#111",
+            "Ø 30 cable hole in the divider rail",
+          );
+          s += `<path d="M${X(hx + 6)},${Y(y0)} V${Y(cy - 12)} Q${X(hx + 6)},${Y(cy)} ${X(hx - 6)},${Y(cy)} H${X(cxp)}" fill="none" stroke="#e9dfb8" stroke-width="${N(3)}"><title>Camera ribbon, through the cable hole to the Pi's camera port</title></path>`;
+          s += `<path d="M${X(hx - 5)},${Y(y0)} V${Y(uy - 14)} Q${X(hx - 5)},${Y(uy)} ${X(hx - 19)},${Y(uy)} H${X(px1 + 28)}" fill="none" stroke="#17181b" stroke-width="${N(4)}"><title>Speakerphone USB cable, through the cable hole to the Pi</title></path>`;
+          s += r(px1, uy - 4, 30, 8, "#17181b", "Speakerphone's USB plug", 'rx="2"');
+        }
+        {
           const t = g.power,
             tx = t.x - TAP.w / 2,
             oy = t.y0;
@@ -2712,7 +2639,7 @@
             "Raspberry Pi USB-C supply",
             'rx="4" stroke="#8d939b"',
           );
-          if (g.pi) {
+          {
             const X = (v) => N(v - x0),
               Y = (v) => N(v - y0),
               gx = g.W / 2 - BRK.w / 2 - 9,
@@ -2798,12 +2725,7 @@
         // Header panel: set back a little inside the box, so a shadow line shows on three sides
         const hdr = opt.hdr === "on";
         h += hdr ? headerPanelSvg(g) : openBaySvg(g, g.rail, PANEL_BOT);
-        if (hdr && PANEL_SET)
-          h += `<div class="recess" title="Printed header panel, set ${PANEL_SET} mm back" style="left:${px(g.rail)}px;top:${px(g.rail)}px;width:${px(g.W - 2 * g.rail)}px;height:${px(PANEL_BOT - g.rail)}px"></div>`;
-        if (hdr) h += footerPanelSvg(g);
-        else if (BOT()) h += openBaySvg(g, HEADER + PANEL.h, g.H - STILE);
-        if (hdr && BOT() && PANEL_SET)
-          h += `<div class="recess" title="Printed footer panel, set ${PANEL_SET} mm back" style="left:${px(g.rail)}px;top:${px(HEADER + PANEL.h)}px;width:${px(g.W - 2 * g.rail)}px;height:${px(FOOT_P)}px"></div>`;
+
         h += opt.mon === "off" ? behindSvg(g) : trimSvg(g);
         h += topperSvg(g, opt.season);
         if (!hdr) return h;
@@ -2864,32 +2786,25 @@
       "#d9b98a",
       "Lower board (2″)",
     )}
-    ${
-      BOT()
-        ? ""
-        : xr(
-            [
-              [0, STILE],
-              [SB.bar.z, STILE],
-              [SB.bar.z, SB_BOT()],
-              [0, SB_BOT()],
-            ],
-            "#5b84b1",
-            "Printed header boxes, hanging from the top board",
-          )
-    }
-    ${(BOT() ? SB.mid.slice(0, 1) : SB.mid.slice(1, 3))
+    ${xr(
+      [
+        [0, STILE],
+        [SB.bar.z, STILE],
+        [SB.bar.z, SB_BOT],
+        [0, SB_BOT],
+      ],
+      "#5b84b1",
+      "Printed header boxes, hanging from the top board",
+    )}
+    ${SB.mid
+      .slice(1, 3)
       .map(([, z], i) => {
-        const len = BOT() ? 16 : i ? SB.boltB : SB.boltF,
+        const len = i ? SB.boltB : SB.boltF,
           up = !i && SEASONS[opt.season] ? FOOT_T : 0;
         return `<g fill="#e5e7eb" stroke="#2b2e33" stroke-width="1"><rect x="${px(z - 2)}" y="${-px(up)}" width="${px(4)}" height="${px(len)}"/><rect x="${px(z - 3.8)}" y="${-px(up + 2.2)}" width="${px(7.6)}" height="${px(2.2)}"/><title>M4 bolt, down through the top board</title></g>`;
       })
       .join("")}
-    ${
-      BOT() || !RAIL
-        ? ""
-        : `<g fill="#e5e7eb" stroke="#2b2e33" stroke-width="1"><rect x="${px(SB.low.z - 2)}" y="${px(PANEL_BOT + STILE - SB.low.len)}" width="${px(4)}" height="${px(SB.low.len)}"/><rect x="${px(SB.low.z - 3.8)}" y="${px(PANEL_BOT + STILE)}" width="${px(7.6)}" height="${px(2.2)}"/><title>M4 bolt, up through the divider rail</title></g>`
-    }
+    <g fill="#e5e7eb" stroke="#2b2e33" stroke-width="1"><rect x="${px(SB.low.z - 2)}" y="${px(PANEL_BOT + STILE - SB.low.len)}" width="${px(4)}" height="${px(SB.low.len)}"/><rect x="${px(SB.low.z - 3.8)}" y="${px(PANEL_BOT + STILE)}" width="${px(7.6)}" height="${px(2.2)}"/><title>M4 bolt, up through the divider rail</title></g><rect x="${px(SB.cable.z - SB.cable.d / 2)}" y="${px(PANEL_BOT)}" width="${px(SB.cable.d)}" height="${px(STILE)}" fill="rgba(10,12,14,.35)" stroke="#2f6fd6" stroke-dasharray="4 3"><title>Ø 30 cable hole in the divider rail</title></rect>
     ${xr(
       [
         [m.z0, m.y0],
@@ -2920,72 +2835,66 @@
       "#b9c7d6",
       "Metal cleat, wall half (screwed to the wall)",
     )}
-    ${
-      g.pi
-        ? (() => {
-            const q = g.pi,
-              fy = H - STILE;
-            return (
-              [q.y1 - 3.5, q.y0 + 3.5]
-                .map((y) =>
-                  xr(
-                    [
-                      [q.z1, y - 2.5],
-                      [g.cleat.z0, y - 2.5],
-                      [g.cleat.z0, y + 2.5],
-                      [q.z1, y + 2.5],
-                    ],
-                    "#5b84b1",
-                    "Pi standoff, on the hanging board",
-                  ),
-                )
-                .join("") +
-              (g.power
-                ? xr(
-                    [
-                      [g.power.z0, g.power.y0],
-                      [g.power.z1, g.power.y0],
-                      [g.power.z1, g.power.y1],
-                      [g.power.z0, g.power.y1],
-                    ],
-                    "#e3e6ea",
-                    "Slim 3-outlet power tap (outlets facing up)",
-                  ) +
-                  xr(
-                    [
-                      [g.power.z0 - 2, g.power.y1],
-                      [g.power.z1 + 2, g.power.y1],
-                      [g.power.z1 + 2, fy],
-                      [g.power.z0 - 2, fy],
-                    ],
-                    "#5b84b1",
-                    "Printed tap cradle (on the bottom board, beside the Pi)",
-                  )
-                : "") +
-              xr(
-                [
-                  [q.zp, q.y0],
-                  [q.z1, q.y0],
-                  [q.z1, q.y1],
-                  [q.zp, q.y1],
-                ],
-                "#2f7d4a",
-                "Raspberry Pi 4 board (upright)",
-              ) +
-              xr(
-                [
-                  [q.z0, q.y0 + 4],
-                  [q.zp, q.y0 + 4],
-                  [q.zp, q.y1 - 10],
-                  [q.z0, q.y1 - 10],
-                ],
-                "rgba(200,205,212,.7)",
-                "Pi 4 ports and parts (USB/Ethernet stack 17 mm)",
-              )
-            );
-          })()
-        : ""
-    }
+    ${(() => {
+      const q = g.pi,
+        fy = H - STILE;
+      return (
+        [q.y1 - 3.5, q.y0 + 3.5]
+          .map((y) =>
+            xr(
+              [
+                [q.z1, y - 2.5],
+                [g.cleat.z0, y - 2.5],
+                [g.cleat.z0, y + 2.5],
+                [q.z1, y + 2.5],
+              ],
+              "#5b84b1",
+              "Pi standoff, on the hanging board",
+            ),
+          )
+          .join("") +
+        (xr(
+          [
+            [g.power.z0, g.power.y0],
+            [g.power.z1, g.power.y0],
+            [g.power.z1, g.power.y1],
+            [g.power.z0, g.power.y1],
+          ],
+          "#e3e6ea",
+          "Slim 3-outlet power tap (outlets facing up)",
+        ) +
+          xr(
+            [
+              [g.power.z0 - 2, g.power.y1],
+              [g.power.z1 + 2, g.power.y1],
+              [g.power.z1 + 2, fy],
+              [g.power.z0 - 2, fy],
+            ],
+            "#5b84b1",
+            "Printed tap cradle (on the bottom board, beside the Pi)",
+          )) +
+        xr(
+          [
+            [q.zp, q.y0],
+            [q.z1, q.y0],
+            [q.z1, q.y1],
+            [q.zp, q.y1],
+          ],
+          "#2f7d4a",
+          "Raspberry Pi 4 board (upright)",
+        ) +
+        xr(
+          [
+            [q.z0, q.y0 + 4],
+            [q.zp, q.y0 + 4],
+            [q.zp, q.y1 - 10],
+            [q.z0, q.y1 - 10],
+          ],
+          "rgba(200,205,212,.7)",
+          "Pi 4 ports and parts (USB/Ethernet stack 17 mm)",
+        )
+      );
+    })()}
   </svg>`;
       }
 
@@ -3079,9 +2988,15 @@
               (s += `<rect class="ghost" x="${ox + px(x)}" y="${oy + px(v.sideY - sd / 2)}" width="${px(STILE)}" height="${px(sd)}"/>`),
           );
           s += `<text class="ghost-t" x="${ox + px(v.bot[v.bot.length - 1] + d / 2) + 4}" y="${oy + px(g.H) - 4}">${v.bot.length} × Ø30 vents</text>`;
+          {
+            const c = SB.cable,
+              x = g.W / 2 + c.dx - c.d / 2;
+            s += `<rect class="ghost" x="${ox + px(x)}" y="${oy + px(PANEL_BOT)}" width="${px(c.d)}" height="${px(STILE)}"/>`;
+            s += `<text class="ghost-t" text-anchor="end" x="${ox + px(x) - 4}" y="${oy + px(PANEL_BOT + STILE / 2) + 4}">Ø30 cable hole</text>`;
+          }
           s += `<text class="ghost-t" x="${ox + px(v.top[0] + d / 2) + 4}" y="${oy + px(STILE) + 11}">Ø30 vent</text>`;
         }
-        if (g.pi) {
+        {
           const q = g.pi;
           s += ghost(
             ox + px(q.x - PI4.w / 2),
@@ -3093,7 +3008,7 @@
             oy + px(q.y0) + 12,
           );
         }
-        if (g.power) {
+        {
           const t = g.power;
           s += ghost(
             ox + px(t.x - TAP.w / 2),
@@ -3119,29 +3034,18 @@
         s += vdim(T0, B0, L0 - 46, `${mm(g.OH)}  (${inch(g.OH)})`, L0 - 6);
         const xr = R0 + 34;
         const HD = px(HEADER),
-          SB = HD + px(PANEL.h);
+          scrB = HD + px(PANEL.h);
         s += vdim(
           oy,
           oy + HD,
           xr,
-          RAIL
-            ? `${mm(HEADER)} (top ${STILE} + panel ${Math.round(PANEL_BOT - STILE)} + rail ${STILE} + trim ${TRIM})`
-            : `${mm(HEADER)} (top ${STILE} + printed panel ${Math.round(HEADER - STILE)})`,
+          `${mm(HEADER)} (top ${STILE} + panel ${Math.round(PANEL_BOT - STILE)} + rail ${STILE} + trim ${TRIM})`,
           ox + W + 6,
           1,
         );
-        s += vdim(oy + HD, oy + SB, xr, `screen ${mm(PANEL.h)}`, ox + W + 6, 1);
+        s += vdim(oy + HD, oy + scrB, xr, `screen ${mm(PANEL.h)}`, ox + W + 6, 1);
         s += hdim(ox + px(g.rail), ox + px(g.rail) + TR, oy + T + P * 0.42, `${TRIM}`, null);
-        s += vdim(
-          oy + SB,
-          oy + H,
-          xr,
-          BOT()
-            ? `${mm(g.H - HEADER - PANEL.h)} (printed panel ${Math.round(FOOT_P)} + bottom ${STILE})`
-            : mm(g.H - HEADER - PANEL.h),
-          R0 + 6,
-          1,
-        );
+        s += vdim(oy + scrB, oy + H, xr, mm(g.H - HEADER - PANEL.h), R0 + 6, 1);
         const bodyX = ox + px(g.rail + TRIM - BEZEL.l),
           bodyY = oy + T + px(TRIM - BEZEL.t);
         s += ghost(
@@ -3200,7 +3104,7 @@
           sy + T + px(TRIM - BEZEL.t) - 6,
         );
         s += ghost(
-          sx + px(PANEL_SET),
+          sx,
           sy + px(g.mic.y - SPK.h / 2),
           px(SPK.d),
           px(SPK.h),
@@ -3263,36 +3167,30 @@
         const rows = [
           ["Box sides × 2 (1×4)", `${r(boxH)} long`],
           ["Box top + bottom × 2 (1×4)", `${r(inner)} long`],
-          ...(RAIL
-            ? [
-                [
-                  "Divider rail (1×4)",
-                  `${r(inner)} long, between the sides ${Math.round(PANEL_BOT)} down from the top`,
-                ],
-              ]
-            : []),
+          [
+            "Divider rail (1×4)",
+            `${r(inner)} long, between the sides ${Math.round(PANEL_BOT)} down from the top`,
+          ],
           [
             "Hanging board",
             `${r(inner)} long, 1×4 laid flat (${r(HANG.h)} tall), ${Math.round(g.cleat.y0)} down from the top; back face ${CLEAT.t} in from the back edge`,
           ],
           [
             "Lower board",
-            `${r(inner)} long, 1×4 ripped to 2″ (${r(LOW.h)} tall), laid flat, ${BOT() ? "just above the footer panel" : "sitting on the bottom board"}; back face ${CLEAT.t} in from the back edge`,
+            `${r(inner)} long, 1×4 ripped to 2″ (${r(LOW.h)} tall), laid flat, sitting on the bottom board; back face ${CLEAT.t} in from the back edge`,
           ],
           [
-            BOT() ? "Topper bolt holes × 4" : "Header bolt holes × 8",
-            BOT()
-              ? `for threaded M4 wood inserts, into the top board: ${SB.mid[0][1]} back, at ±${SB.mid[1][0]} and ±${Math.round(WIN.w / 2 - SB.side[0][0])} from the centre`
-              : `Ø 5 straight down through the top board. From the centre: ${SB.side[0][1]} back at ±${SB.mid[1][0]} and ±${Math.round(WIN.w / 2 - SB.side[0][0])}; ${SB.side[1][1]} back at ±${SB.mid[1][0]} and ±${Math.round(WIN.w / 2 - SB.side[1][0])}`,
+            "Header bolt holes × 8",
+            `Ø 5 straight down through the top board. From the centre: ${SB.side[0][1]} back at ±${SB.mid[1][0]} and ±${Math.round(WIN.w / 2 - SB.side[0][0])}; ${SB.side[1][1]} back at ±${SB.mid[1][0]} and ±${Math.round(WIN.w / 2 - SB.side[1][0])}`,
           ],
-          ...(RAIL
-            ? [
-                [
-                  "Divider rail bolt holes × 4",
-                  `Ø 5 straight up through the rail, ${SB.low.z} back from the front, at ±${SB.mid[1][0]} and ±${Math.round(WIN.w / 2 - SB.low.in)} from the centre`,
-                ],
-              ]
-            : []),
+          [
+            "Divider rail bolt holes × 4",
+            `Ø 5 straight up through the rail, ${SB.low.z} back from the front, at ±${SB.mid[1][0]} and ±${Math.round(WIN.w / 2 - SB.low.in)} from the centre`,
+          ],
+          [
+            "Cable hole in the divider rail",
+            `Ø ${SB.cable.d} (the vent hole saw), centred ${SB.cable.dx} right of centre seen from the front, ${SB.cable.z} back; for the speakerphone's USB cable and the camera ribbon. Sand its edges smooth`,
+          ],
           [
             "Bracket pilot holes × 4",
             `for #8 wood screws, from the front; 2 in the hanging board ${BRK.in} above its bottom edge, ${BRK.sx} either side of centre; 2 in the lower board ${BRK.in} below its top edge, ${BRK.fx} either side; no more than 15 deep`,
@@ -3301,17 +3199,13 @@
             "Vent holes (Ø 30, one hole saw)",
             `1 through the middle of the top board; ${VENT.bot.length} through the bottom board at ${VENT.bot.map((x) => (x > 0 ? "+" : "") + x).join(" / ")} from centre; all ${Math.round(g.depth / 2)} back. 1 in each side, ${Math.round(g.vents.sideY)} down, ${Math.round(g.vents.sideZ)} back`,
           ],
-          ...(g.power
-            ? [
-                [
-                  "Cord notch",
-                  `${TAP.notch} × ${TAP.notch} through the back edge of the bottom board, ${TAP.notchDx} right of centre; cut the same notch in the lower board's bottom edge, right through`,
-                ],
-              ]
-            : []),
+          [
+            "Cord notch",
+            `${TAP.notch} × ${TAP.notch} through the back edge of the bottom board, ${TAP.notchDx} right of centre; cut the same notch in the lower board's bottom edge, right through`,
+          ],
           ["Vent grille", "Ø 30 press-fit bug grille for the top vent; PETG"],
         ];
-        const sideLen = RAIL ? WIN.h : BOT() ? PANEL.h : WIN.h - TRIM,
+        const sideLen = WIN.h,
           r1 = (v) => v.toFixed(0);
         const lay = (f) => (f.angle > 1 ? ` (lay it diagonally, ~${Math.round(f.angle)}°)` : "");
         const strip = (L, w) => {
@@ -3328,62 +3222,35 @@
             ? topperPieces(opt.season).map((_, i) => pieceBox(opt.season, i))
             : [];
         const printed = [
+          ["Header box: left (blank)", `${r1(HP.side)} × ${r1(hp)}, ${SB.d} deep`],
           [
-            BOT() ? "Header panel: left" : "Header box: left (blank)",
-            `${r1(HP.side)} × ${r1(hp)}${BOT() ? "" : `, ${SB.d} deep`}`,
+            "Header box: right (camera)",
+            `${r1(HP.side)} × ${r1(hp)}, ${SB.d} deep; camera Ø ${CAM.hole} centred`,
           ],
-          ...(BOT()
-            ? [
-                [
-                  "Header panel: centre (camera)",
-                  `${r1(HP.mid)} × ${r1(hp)}, camera Ø ${CAM.hole} centred`,
-                ],
-                ["Header panel: right", `${r1(HP.side)} × ${r1(hp)}`],
-                ["Footer panel: left", `${r1(FP.side)} × ${r1(FOOT_P)}`],
-                [
-                  "Footer panel: centre (speakerphone)",
-                  `${r1(FP.mid)} × ${r1(FOOT_P)}, opening ${r1(SPK.w + 2 * SPK_GAP)} × ${r1(SPK.h + 2 * SPK_GAP)} centred`,
-                ],
-                ["Footer panel: right", `${r1(FP.side)} × ${r1(FOOT_P)}`],
-              ]
-            : [
-                [
-                  "Header box: right (camera)",
-                  `${r1(HP.side)} × ${r1(hp)}, ${SB.d} deep; camera Ø ${CAM.hole} centred`,
-                ],
-                [
-                  "Header box: centre (speakerphone)",
-                  `${r1(HP.mid)} × ${r1(hp)}, ${r1(SB.bar.z)} deep, roof channel ${VENT.chan} wide under the vent, opening ${r1(SPK.w + 2 * SPK_GAP)} × ${r1(SPK.h + 2 * SPK_GAP)} centred`,
-                ],
-                [
-                  "Speakerphone bar",
-                  `${r1(HP.mid)} × ${SB.bar.h} × ${SB.bar.t}, 2 × M3 from the back into the centre box`,
-                ],
-              ]),
+          [
+            "Header box: centre (speakerphone)",
+            `${r1(HP.mid)} × ${r1(hp)}, ${r1(SB.bar.z)} deep, roof channel ${VENT.chan} wide under the vent, opening ${r1(SPK.w + 2 * SPK_GAP)} × ${r1(SPK.h + 2 * SPK_GAP)} centred`,
+          ],
+          [
+            "Speakerphone bar",
+            `${r1(HP.mid)} × ${SB.bar.h} × ${SB.bar.t}, 2 × M3 from the back into the centre box`,
+          ],
           ["Left trim", strip(sideLen, TRIM)],
           ["Right trim", strip(sideLen, TRIM)],
-          ...(RAIL ? [["Top trim (under the rail)", strip(inner, TRIM)]] : []),
-          ...(BOT() ? [] : [["Bottom trim (snaps over the bottom bezel)", strip(inner, TRIM_B)]]),
+          ["Top trim (under the rail)", strip(inner, TRIM)],
+          ["Bottom trim (snaps over the bottom bezel)", strip(inner, TRIM_B)],
           [
             "Monitor bracket (yours to design)",
             `body ${BRK.w} × ${r1(g.mount.yb - g.mount.y0)}, then a foot ${BRK.foot} wide down to ${r1(g.mount.y1 - g.mount.y0)}; ${r1(g.mount.z1 - g.mount.z0)} deep; VESA holes ${r1(VESA_Y() - g.mount.sy[0])} below its top screws, foot screws ${r1(g.mount.sy[1] - g.mount.sy[0])} below them`,
           ],
-          ...(g.power
-            ? [
-                [
-                  "Power-tap cradle",
-                  `${TAP.w + 8} × ${TAP.d + 4} tray, screwed down to the bottom board; PETG, 1 piece`,
-                ],
-              ]
-            : []),
-          ...(g.pi
-            ? [
-                [
-                  "Pi 4 standoffs × 4",
-                  `M2.5, ${PI4.off} long, screwed to the front of the hanging board on the Pi's 49 × 58 hole pattern`,
-                ],
-              ]
-            : []),
+          [
+            "Power-tap cradle",
+            `${TAP.w + 8} × ${TAP.d + 4} tray, screwed down to the bottom board; PETG, 1 piece`,
+          ],
+          [
+            "Pi 4 standoffs × 4",
+            `M2.5, ${PI4.off} long, screwed to the front of the hanging board on the Pi's 49 × 58 hole pattern`,
+          ],
           ...(tp.length
             ? [
                 [
@@ -3402,7 +3269,7 @@
         ];
         const fmt = ([k, v]) =>
           `<dt>${k}</dt><dd>${v}${/through|deep|piece|Ø|halves|opening|bevel|back from|long|ripped|×.*and/.test(v) ? "" : " mm"}</dd>`;
-        const buy = lumberPlan([boxH, boxH, inner, inner, inner, inner, ...(RAIL ? [inner] : [])]); // box, hanging board, lower board
+        const buy = lumberPlan([boxH, boxH, inner, inner, inner, inner, inner]); // box, hanging board, lower board
 
         return (
           `<dt style="grid-column:1/-1;font-weight:600">Wood: red oak, 1×4 unless noted; lengths in mm</dt>` +
@@ -3432,26 +3299,22 @@
         ]);
         rows.push([
           "Speakerphone",
-          `${SPK.name}, ${SPK.w} × ${SPK.h} × ${SPK.d} mm, centred ${BOT() ? "below the screen" : "in the header"}`,
+          `${SPK.name}, ${SPK.w} × ${SPK.h} × ${SPK.d} mm, centred in the header`,
         ]);
         rows.push([
           "Camera",
-          BOT()
-            ? "centred in the header, alone"
-            : `${mm(CAM_DX)} right of the speakerphone centre, ${mm(CAM_DX - SPK.w / 2 - CAM.w / 2)} from its end to the camera board`,
+          `${mm(CAM_DX)} right of the speakerphone centre, ${mm(CAM_DX - SPK.w / 2 - CAM.w / 2)} from its end to the camera board`,
         ]);
         rows.push(["Camera lens above screen", mm(g.top + TRIM - g.cam.y)]);
         rows.push(["Inside the box", `${mm(WIN.w)} × ${mm(g.H - 2 * STILE)}`]);
-        if (g.power)
-          rows.push([
-            "Power",
-            `one cord: a slim 3-outlet tap lying on the bottom board ${TAP.dx} mm right of centre, outlets up, in a printed cradle in front of the lower board; it feeds the monitor and the Pi's USB-C supply. The Pi powers the speakerphone (USB) and camera. The cord leaves through matching notches in the lower board and the bottom board's back edge`,
-          ]);
-        if (g.pi)
-          rows.push([
-            "Raspberry Pi 4",
-            `on ${PI4.off} mm standoffs on the front of the hanging board, ${-PI4.dx} mm left of centre; USB end to the right, above the bracket, power and HDMI edge down; ${Math.round(g.pi.gap)} mm of air between its parts and the monitor. Camera: a 15-pin ribbon up the back corner`,
-          ]);
+        rows.push([
+          "Power",
+          `one cord: a slim 3-outlet tap lying on the bottom board ${TAP.dx} mm right of centre, outlets up, in a printed cradle in front of the lower board; it feeds the monitor and the Pi's USB-C supply. The Pi powers the speakerphone (USB) and camera. The cord leaves through matching notches in the lower board and the bottom board's back edge`,
+        ]);
+        rows.push([
+          "Raspberry Pi 4",
+          `on ${PI4.off} mm standoffs on the front of the hanging board, ${-PI4.dx} mm left of centre; USB end to the right, above the bracket, power and HDMI edge down; ${Math.round(g.pi.gap)} mm of air between its parts and the monitor. The speakerphone's USB cable and the camera ribbon come down through the Ø ${SB.cable.d} hole in the rail, then run left to the Pi in front of the hanging board; get a 500 mm camera ribbon`,
+        ]);
         {
           const v = g.vents,
             over = Math.max(0, FACE + BODY.d - (v.sideZ - VENT.side / 2));
@@ -3464,14 +3327,13 @@
           "Monitor mount",
           `a printed bracket, yours to design, in the ${Math.round(g.mount.z1 - g.mount.z0)} mm between the monitor's back and the two back boards. Screw it to the boards from the front with 4 wood screws, ${mm(g.mount.sy[0])} and ${mm(g.mount.sy[1])} down. Set the monitor in from the front, then drive its 2 × M4 from the back, through the ${Math.round(g.low.y0 - g.cleat.y1)} mm opening between the boards: ${VESA.pitch} mm apart, ${mm(VESA_Y())} down. Leave the bracket open behind those two holes`,
         ]);
-        if (!BOT())
-          rows.push([
-            "Header mount",
-            `three printed boxes hang from the top board on 8 M4 bolts, down into heat-set inserts in their roofs: 4 in the speakerphone's box, 2 in each side box. The front 4 also hold the toppers.${RAIL ? " 4 more M4 bolts come up through the divider rail into their floors." : ""} The deepest part ends ${(g.depth - SB.bar.z - SB.bar.t).toFixed(1)} mm short of the back`,
-          ]);
+        rows.push([
+          "Header mount",
+          `three printed boxes hang from the top board on 8 M4 bolts, down into heat-set inserts in their roofs: 4 in the speakerphone's box, 2 in each side box. The front 4 also hold the toppers. 4 more M4 bolts come up through the divider rail into their floors. The deepest part ends ${(g.depth - SB.bar.z - SB.bar.t).toFixed(1)} mm short of the back`,
+        ]);
         rows.push([
           "Wall cleats",
-          `one 12″ DaTools Z-Hanger pair, ${CLEAT.t} mm deep and ${Math.round(CLEAT.pair)} mm tall hooked together; lift the cabinet ${Math.round(CLEAT.lap)} mm to take it off. The cabinet half screws to a 1×4 hanging board ${mm(g.cleat.y0)} down, right under the ${BOT() ? "camera header" : RAIL ? "divider rail" : "speakerphone"}; the board is set in ${CLEAT.t} mm, so the cabinet's edges touch the wall.`,
+          `one 12″ DaTools Z-Hanger pair, ${CLEAT.t} mm deep and ${Math.round(CLEAT.pair)} mm tall hooked together; lift the cabinet ${Math.round(CLEAT.lap)} mm to take it off. The cabinet half screws to a 1×4 hanging board ${mm(g.cleat.y0)} down, right under the divider rail; the board is set in ${CLEAT.t} mm, so the cabinet's edges touch the wall.`,
         ]);
         const nd = g.needs,
           ok = (v) =>
@@ -3486,15 +3348,11 @@
         ]);
         rows.push([
           "Screen border",
-          RAIL
-            ? `${TRIM} mm printed trim on all four sides; the top strip sits under the divider rail`
-            : BOT()
-              ? `${TRIM} mm printed trim left and right; the header and footer panels run straight to the screen`
-              : `${TRIM} mm printed trim left, right and bottom; on top, the header panel runs straight down to the screen`,
+          `${TRIM} mm printed trim on all four sides; the top strip sits under the divider rail`,
         ]);
         rows.push([
           "Topper mounts",
-          `the 4 front bolts${BOT() ? ", into threaded inserts in the top board" : " that hold the header boxes"}: 2 go down through the ${FOOT_T} mm base of each topper, ${SB.mid[1][0]} and ${Math.round(WIN.w / 2 - SB.side[0][0])} from the centre${BOT() ? "" : ". The back bolts keep the boxes up while you swap"}`,
+          `the 4 front bolts that hold the header boxes: 2 go down through the ${FOOT_T} mm base of each topper, ${SB.mid[1][0]} and ${Math.round(WIN.w / 2 - SB.side[0][0])} from the centre. The back bolts keep the boxes up while you swap`,
         ]);
         if (SEASONS[opt.season]) {
           const bx = topperPieces(opt.season).map((p, i) => pieceBox(opt.season, i));
@@ -3517,14 +3375,12 @@
       const PLATE_T = 3, // printed front panel
         GASKET = 1; // between the panel and the speakerphone
       function headerDetailHtml(g) {
-        if (BOT())
-          return `<div class="dt-card"><h3>Header detail</h3><p>This detail is drawn for the speakerphone-at-top layout. Switch <b>Speakerphone</b> to <b>Top</b> to see it.</p></div>`;
         const D = g.depth,
           TB = STILE,
           IW = WIN.w,
           sw = HP.side,
           cx = IW / 2,
-          yb = SB_BOT(),
+          yb = SB_BOT,
           bar = SB.bar,
           sy0 = MIC_Y - SPK.h / 2,
           sy1 = MIC_Y + SPK.h / 2,
@@ -3609,6 +3465,47 @@
         A += T(L_LBL, Z(SB.d / 2) + 1.6, "blank box below", "end", "lbl");
         A += T(R_LBL, Z(SB.d / 2) + 5, "camera box below", "start", "lbl");
 
+        // ---------- The divider rail from above, same way round ----------
+        const cb = SB.cable,
+          lowX = [SB.low.in, mir(SB.low.in), cx - SB.mid[1][0], cx + SB.mid[1][0]];
+        let A2 =
+          R(-STILE, 0, STILE, D, "wood") +
+          R(IW, 0, STILE, D, "wood") +
+          R(0, 0, IW, D, "wood") +
+          R(0.5, Z(SB.d), sw - 1, SB.d - 0.5, "", ghost) +
+          R(mir(0.5, sw - 1), Z(SB.d), sw - 1, SB.d - 0.5, "", ghost) +
+          R(sw + 0.5, Z(bar.z), HP.mid - 1, bar.z - 0.5, "", ghost) +
+          R(
+            0,
+            Z(g.cleat.zb),
+            IW,
+            HANG.t,
+            "",
+            'stroke-dasharray="1.5 2" style="fill:none;stroke:#333;stroke-width:.6"',
+          ) +
+          T(
+            cx,
+            Z((g.cleat.z0 + g.cleat.zb) / 2) + 1.6,
+            "hanging board, under the rail",
+            "middle",
+            "small",
+          );
+        lowX.forEach((x) => {
+          A2 +=
+            C(x, Z(SB.low.z), 5, "hole") +
+            `<path class="lead" d="M${n(x)},${n(Z(SB.low.z))} V${D + 5}"/>` +
+            T(x, D + 10.5, `${r1(Math.abs(x - cx))}`, "middle", "lbl");
+        });
+        A2 +=
+          C(cx + cb.dx, Z(cb.z), cb.d, "hole") +
+          T(cx + cb.dx, Z(cb.z) + 1.6, "cables", "middle", "small inv") +
+          `<path class="lead" d="M${n(cx + cb.dx)},${n(Z(cb.z + cb.d / 2))} V-4"/>` +
+          T(cx + cb.dx, -6, `${cb.dx}`, "middle", "lbl") +
+          `<path class="lead" stroke-dasharray="6 2 1 2" d="M${cx},-4 V${D + 4}"/>`;
+        A2 +=
+          T(R_LBL, Z(cb.z) + 1.6, `cable hole Ø ${cb.d}: ${cb.z} back`, "start", "lbl") +
+          T(R_LBL, Z(SB.low.z) + 5, `bolt holes Ø 5: ${SB.low.z} back`, "start", "lbl");
+
         // a bolt through the top board into an insert in the roof; drawn at x, its head `up` above the board
         const bolt = (x, len, up = 0) =>
           R(x - 3, TB, 6, 8, "brass") +
@@ -3616,7 +3513,6 @@
           R(x - 3.8, -up - 2.2, 7.6, 2.2, "steel");
 
         // a bolt up through the rail into an insert in the floor
-        const lowX = [SB.low.in, mir(SB.low.in), cx - SB.mid[1][0], cx + SB.mid[1][0]];
         const boltUp = (x) =>
           R(x - 3, yb - 6, 6, 6, "brass") +
           R(x - 2, PANEL_BOT + STILE - SB.low.len, 4, SB.low.len, "steel") +
@@ -3627,7 +3523,7 @@
           R(-STILE, 0, STILE, PANEL_BOT + STILE + 8, "wood") +
           R(IW, 0, STILE, PANEL_BOT + STILE + 8, "wood") +
           R(0, 0, IW, TB, "wood") +
-          (RAIL ? R(0, PANEL_BOT, IW, STILE, "wood") : "");
+          R(0, PANEL_BOT, IW, STILE, "wood");
         [0, 1].forEach((k) => {
           const X = (x, w = 0) => (k ? mir(x, w) : x),
             w = sw - 0.5;
@@ -3652,8 +3548,12 @@
           R(cx - VENT.d / 2, 0, VENT.d, TB, "hole") +
           R(cx - VENT.chan / 2, TB, VENT.chan, SB.roof, "hole") +
           T(cx, 12, "vent", "middle", "small inv");
-        if (RAIL) {
+        {
           lowX.forEach((x) => (F += boltUp(x)));
+          const hx = cx - cb.dx; // seen from the back, so on the left
+          F += R(hx - cb.slot / 2, yb - SB.floor, cb.slot, SB.floor + 0.5, "hole");
+          F += R(hx - cb.d / 2, PANEL_BOT, cb.d, STILE, "hole");
+          F += lead(hx, PANEL_BOT + 10, L_LBL, PANEL_BOT + 10, "Cable hole to the Pi", "end");
           const ly = PANEL_BOT + STILE + 9;
           lowX.forEach((x) => (F += T(x, ly, `${r1(Math.abs(x - cx))}`, "middle", "lbl")));
           F += T(cx, ly, `${SB.low.z} back from the front`, "middle", "lbl");
@@ -3674,7 +3574,7 @@
         let B =
           R(D, -4, 8, PANEL_BOT + STILE + 12, "hatch") +
           `<path class="wall" d="M${D},-4 V${n(PANEL_BOT + STILE + 8)}"/>`;
-        B += R(0, 0, D, TB, "wood") + (RAIL ? R(0, PANEL_BOT, D, STILE, "wood") : "");
+        B += R(0, 0, D, TB, "wood") + R(0, PANEL_BOT, D, STILE, "wood");
         B += R(0, TB, bar.z, SB.roof, "pla"); // roof
         B += R(0, sy1, bar.z, yb - sy1, "pla"); // floor
         B += R(0, TB, PLATE_T, sy0 - SPK_GAP - TB, "pla") + R(0, sy1, PLATE_T, yb - sy1, "pla");
@@ -3704,32 +3604,34 @@
         );
         B += lead(bar.z - 5, TB + 5, D + 16, TB + 5, `Box roof, ${SB.roof} mm, holds the inserts`);
         B += lead(bar.z + 2, by, D + 16, by, "Bar, comes off to free the speakerphone");
-        if (RAIL) {
-          B += boltUp(SB.low.z);
-          B += lead(
-            SB.low.z,
-            PANEL_BOT + 12,
-            D + 16,
-            PANEL_BOT + 12,
-            `Rail bolt, M4 × ${SB.low.len}: put in before the monitor`,
-          );
-        }
+
+        B += boltUp(SB.low.z);
+        B += lead(
+          SB.low.z,
+          PANEL_BOT + 12,
+          D + 16,
+          PANEL_BOT + 12,
+          `Rail bolt, M4 × ${SB.low.len}: put in before the monitor`,
+        );
+
         B += lead(12, (sy1 + yb) / 2, -8, (sy1 + yb) / 2, "Box floor", "end");
 
         const K2 = 1.25,
           padL = 125,
           W = (IW + 2 * STILE + 190) * K2,
-          y2 = (D + 34) * K2,
+          yr = (D + 34) * K2,
+          y2 = yr + (D + 38) * K2,
           y3 = y2 + (PANEL_BOT + STILE + 64) * K2,
           H = y3 + (PANEL_BOT + STILE + 12) * K2,
           hp = Math.round(yb - TB);
         return `<div class="dt-card">
     <h3>Header detail · three boxes bolted to the top board</h3>
-    <p>The speakerphone, the camera and the blank end each get their own printed box, and its front is the finished panel. M4 bolts go down through the top board into heat-set inserts in the roof of each box. The four front bolts also go through the bases of the toppers. ${RAIL ? "Four more bolts come up through the divider rail into the floors. " : ""}The sides have no holes.</p>
+    <p>The speakerphone, the camera and the blank end each get their own printed box, and its front is the finished panel. M4 bolts go down through the top board into heat-set inserts in the roof of each box. The four front bolts also go through the bases of the toppers. Four more bolts come up through the divider rail into the floors. The sides have no holes.</p>
     <svg class="dt" viewBox="${-padL} -42 ${W} ${H + 42}" width="${W * 1.9}" height="${(H + 42) * 1.9}">
       <defs><pattern id="dtHatch" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2.4" stroke="#9aa0a6" stroke-width=".5"/></pattern></defs>
       <g transform="scale(${K2})">${A}</g>
       ${T(-STILE * K2, -30, "TOP BOARD FROM ABOVE · front at the bottom, distances from the centre line", "start", "h")}
+      <g transform="translate(0,${yr}) scale(${K2})">${A2}</g>${T(-STILE * K2, yr - 16, "DIVIDER RAIL FROM ABOVE · front at the bottom, distances from the centre line", "start", "h")}
       <g transform="translate(0,${y2}) scale(${K2})">${F}</g>
       ${T(-STILE * K2, y2 - 8, "BACK VIEW · top board cut open at the bolts", "start", "h")}
       <g transform="translate(${80 * K2},${y3}) scale(${K2})">${B}</g>
@@ -3739,37 +3641,26 @@
       <div><h4>Printed parts</h4><table>
         <tr><th>Part</th><th>Size (mm)</th></tr>
         <tr><td>Speakerphone box</td><td>${Math.round(HP.mid)} × ${hp}, ${r1(bar.z)} deep; roof ${SB.roof}, with a ${VENT.chan} wide channel from the vent to the back. PETG, 5 walls, 40% infill</td></tr>
-        <tr><td>Camera box, blank box</td><td>${Math.round(sw)} × ${hp}, ${SB.d} deep; roof ${SB.roof}</td></tr>
+        <tr><td>Camera box, blank box</td><td>${Math.round(sw)} × ${hp}, ${SB.d} deep; roof ${SB.roof}. The camera box's floor has a ${SB.cable.slot} wide slot at the back, over the cable hole</td></tr>
         <tr><td>Speakerphone bar</td><td>${Math.round(HP.mid)} × ${bar.h} × ${bar.t}, notched for the USB cable</td></tr>
         <tr><td>Gasket</td><td>${GASKET} thick ring, TPU</td></tr>
       </table></div>
       <div><h4>Hardware</h4><table>
         <tr><td>4 × M4 × ${SB.boltF} button-head bolts</td><td>front row; also hold the toppers (with a washer when there is no topper)</td></tr>
         <tr><td>4 × M4 × ${SB.boltB} button-head bolts</td><td>back row</td></tr>
-        ${RAIL ? `<tr><td>4 × M4 × ${SB.low.len} button-head bolts</td><td>up through the divider rail</td></tr><tr><td>4 × M4 heat-set inserts, up to 6 long</td><td>in the floors, from below</td></tr>` : ""}
+        <tr><td>4 × M4 × ${SB.low.len} button-head bolts</td><td>up through the divider rail</td></tr><tr><td>4 × M4 heat-set inserts, up to 6 long</td><td>in the floors, from below</td></tr>
         <tr><td>8 × M4 heat-set inserts, up to 8 long</td><td>in the roofs, from the top</td></tr>
         <tr><td>2 × M3 × 12 self-tapping</td><td>bar to the speakerphone box</td></tr>
         <tr><td>4 × M2 × 5 self-tapping</td><td>camera board to its box</td></tr>
       </table></div>
     </div>
-    <p class="dt-note">To fit: drill the eight 5 mm holes through the top board${RAIL ? " and the four through the rail before you assemble the frame" : ""}. Hold each box up, start its bolts loosely, line the fronts up flush and tighten. ${RAIL ? "Then add the rail bolts from below, just snug: there is a half-millimetre gap over the rail, and overtightening would bow the wood. Do this before the monitor goes in. " : ""} To swap a topper, undo only its two front bolts. The boxes stop ${RAIL ? "half a millimetre above the rail" : "just above the monitor"}. Check the camera's hole pattern (21 × 12.5 mm) against Raspberry Pi's drawing.</p>
+    <p class="dt-note">To fit: drill the eight 5 mm holes through the top board and the four through the rail, plus its 30 mm cable hole, before you assemble the frame. Hold each box up, start its bolts loosely, line the fronts up flush and tighten. Then add the rail bolts from below, just snug: there is a half-millimetre gap over the rail, and overtightening would bow the wood. Do this before the monitor goes in. Feed the speakerphone's USB plug and the camera ribbon down through the cable hole from behind, before you hang the cabinet.  To swap a topper, undo only its two front bolts. The boxes stop half a millimetre above the rail. Check the camera's hole pattern (21 × 12.5 mm) against Raspberry Pi's drawing.</p>
   </div>`;
       }
 
       function render() {
-        applySpk();
         topperCacheReset();
         G = geom();
-        $("railNote").textContent = BOT()
-          ? "The divider rail applies to the speakerphone-at-top layout."
-          : RAIL
-            ? `A third 1×4 runs across the box between the speakerphone and the monitor, like the top and bottom boards. The printed header boxes hang just above it and fill the ${Math.round(PANEL_BOT - STILE)} mm above it, and a ${TRIM} mm printed trim strip goes back under it so the top border matches the sides.`
-            : "No rail: the printed header panel runs from under the top board straight down to the screen.";
-        $("spkNote").textContent = BOT()
-          ? "The speakerphone sits centred in a printed footer panel under the screen (it replaces the bottom trim). The camera sits alone, centred in a short header, so the top is only " +
-            Math.round(HEADER) +
-            " mm."
-          : "The speakerphone sits centred in the printed header with the camera in the piece to its right.";
         svgSeq = 0;
         const layout = "landscape",
           want = layout;
