@@ -1,0 +1,1280 @@
+{
+  "designVersion": 1,
+  "title": "Todos",
+  "summary": "Members' own, assigned and up-for-grabs todos, with rewards and balances, recurring todos, suggestions and lists. One todo area: a todo-manager module over a todo-access module in a new todo schema; the worker's timer creates recurring occurrences.",
+  "services": [
+    {
+      "className": "TodoManagerTodos",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-todo-manager-contract",
+      "notes": "A member's todos: own, assigned and up for grabs, recurring setup, suggestions, done and deleted todos, and dated todos for the calendar. Reads the actor from user-access/members#get to check roles and ownership (FR-4, 9, 10, 13, 16). Every change carries the version the member saw; a stale one fails with TodoChanged and the current todo (FR-8).",
+      "operations": [
+        {
+          "name": "list",
+          "signature": "list(actorId: number, query: TodoQuery): Effect.Effect<TodoBoard>",
+          "calls": ["user-access/members#get", "todo-access/todos#list"],
+          "notes": "FR-2, 3, 5: open todos by member (the actor's own, assigned and claimed together; overdue and expired worked out from today), or done ones with who and when. Todos on others' private lists are left out."
+        },
+        {
+          "name": "get",
+          "signature": "get(actorId: number, todoId: number): Effect.Effect<Todo, TodoNotFound>",
+          "calls": ["todo-access/todos#get"]
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, draft: TodoDraft): Effect.Effect<Todo, TodoRejected>",
+          "calls": ["todo-access/todos#add"],
+          "notes": "FR-1, 27-29: an own todo, optionally repeating."
+        },
+        {
+          "name": "assign",
+          "signature": "assign(actorId: number, memberId: number, draft: TodoDraft): Effect.Effect<Todo, TodoRejected>",
+          "calls": ["user-access/members#get", "todo-access/todos#add"],
+          "notes": "FR-9, 17: managers only; may carry a reward."
+        },
+        {
+          "name": "post",
+          "signature": "post(actorId: number, draft: TodoDraft): Effect.Effect<Todo, TodoRejected>",
+          "calls": ["user-access/members#get", "todo-access/todos#add"],
+          "notes": "FR-13: up for grabs; only a manager may add a reward."
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, todoId: number, seen: number, draft: TodoDraft, scope: RepeatScope): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": ["user-access/members#get", "todo-access/todos#get", "todo-access/todos#update"],
+          "notes": "FR-4, 10, 16, 32, 36: edit, including moving to a list; scope is this one or this and later."
+        },
+        {
+          "name": "checkOff",
+          "signature": "checkOff(actorId: number, todoId: number, seen: number): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": [
+            "user-access/members#get",
+            "todo-access/todos#get",
+            "todo-access/todos#checkOff"
+          ],
+          "notes": "FR-11, 18, 20, 21: done, or waiting for approval when it has a reward and the actor isn't a manager. Refused once expired."
+        },
+        {
+          "name": "uncheck",
+          "signature": "uncheck(actorId: number, todoId: number, seen: number): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": ["todo-access/todos#get", "todo-access/todos#uncheck"],
+          "notes": "FR-5: refused once its reward is approved."
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, todoId: number, seen: number, scope: RepeatScope): Effect.Effect<void, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": ["user-access/members#get", "todo-access/todos#get", "todo-access/todos#remove"]
+        },
+        {
+          "name": "deleted",
+          "signature": "deleted(actorId: number): Effect.Effect<ReadonlyArray<Todo>>",
+          "calls": ["user-access/members#get", "todo-access/todos#deleted"],
+          "notes": "FR-6: what the actor could restore, deleted within 30 days."
+        },
+        {
+          "name": "restore",
+          "signature": "restore(actorId: number, todoId: number): Effect.Effect<Todo, TodoNotFound | TodoRejected>",
+          "calls": ["user-access/members#get", "todo-access/todos#get", "todo-access/todos#restore"]
+        },
+        {
+          "name": "reassign",
+          "signature": "reassign(actorId: number, todoId: number, seen: number, memberId: number): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": ["user-access/members#get", "todo-access/todos#reassign"],
+          "notes": "FR-10: managers only."
+        },
+        {
+          "name": "reoffer",
+          "signature": "reoffer(actorId: number, todoId: number, expiresOn: LocalDate): Effect.Effect<Todo, TodoNotFound | TodoRejected>",
+          "calls": ["user-access/members#get", "todo-access/todos#reoffer"],
+          "notes": "FR-12: an expired todo, offered again with a new date."
+        },
+        {
+          "name": "claim",
+          "signature": "claim(actorId: number, todoId: number): Effect.Effect<Todo, TodoNotFound | AlreadyClaimed>",
+          "calls": ["todo-access/todos#claim"],
+          "notes": "FR-14: the first claim wins."
+        },
+        {
+          "name": "release",
+          "signature": "release(actorId: number, todoId: number): Effect.Effect<Todo, TodoNotFound | TodoRejected>",
+          "calls": ["user-access/members#get", "todo-access/todos#release"],
+          "notes": "FR-15: the claimer or a manager."
+        },
+        {
+          "name": "calendar",
+          "signature": "calendar(actorId: number, from: LocalDate, to: LocalDate): Effect.Effect<ReadonlyArray<DatedTodo>>",
+          "calls": ["todo-access/todos#dated"],
+          "notes": "FR-43, 44: open todos with a due or expire-by date in the range, never those on private lists. The calendar page filters by member."
+        },
+        {
+          "name": "suggestions",
+          "signature": "suggestions(actorId: number): Effect.Effect<Suggestions>",
+          "calls": ["todo-access/todos#suggestions"],
+          "notes": "FR-33, 35: those waiting for the actor, and those the actor sent that still wait."
+        },
+        {
+          "name": "suggest",
+          "signature": "suggest(actorId: number, memberId: number, draft: SuggestionDraft): Effect.Effect<Suggestion, SuggestionRejected>",
+          "calls": ["todo-access/todos#suggest"]
+        },
+        {
+          "name": "accept",
+          "signature": "accept(actorId: number, suggestionId: number): Effect.Effect<Todo, SuggestionNotFound>",
+          "calls": ["todo-access/todos#accept"],
+          "notes": "FR-34: becomes the actor's own todo, and the suggestion is gone, in one transaction."
+        },
+        {
+          "name": "dismiss",
+          "signature": "dismiss(actorId: number, suggestionId: number): Effect.Effect<void, SuggestionNotFound>",
+          "calls": ["todo-access/todos#closeSuggestion"]
+        },
+        {
+          "name": "withdraw",
+          "signature": "withdraw(actorId: number, suggestionId: number): Effect.Effect<void, SuggestionNotFound>",
+          "calls": ["todo-access/todos#closeSuggestion"]
+        },
+        {
+          "name": "photo",
+          "signature": "photo(photoId: number): Effect.Effect<Option.Option<Photo>>",
+          "calls": ["todo-access/todos#photo"]
+        }
+      ]
+    },
+    {
+      "className": "TodoManagerLists",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-todo-manager-contract",
+      "notes": "Shared and private lists (FR-36-42). The creator or a manager changes a shared list; only the owner a private one.",
+      "operations": [
+        {
+          "name": "list",
+          "signature": "list(actorId: number): Effect.Effect<ReadonlyArray<TodoList>>",
+          "calls": ["todo-access/lists#list"],
+          "notes": "The shared lists and the actor's private ones, with how many todos are left (FR-37)."
+        },
+        {
+          "name": "get",
+          "signature": "get(actorId: number, listId: number): Effect.Effect<TodoListDetail, ListNotFound>",
+          "calls": ["todo-access/lists#get", "todo-access/todos#list"],
+          "notes": "FR-37, 42: a list and all its todos, archived ones too."
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, draft: ListDraft): Effect.Effect<TodoList, ListRejected>",
+          "calls": ["todo-access/lists#add"]
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, listId: number, draft: ListDraft): Effect.Effect<TodoList, ListNotFound | ListRejected>",
+          "calls": ["user-access/members#get", "todo-access/lists#get", "todo-access/lists#update"],
+          "notes": "FR-40: rename, or make private while every todo on it is the creator's own."
+        },
+        {
+          "name": "archive",
+          "signature": "archive(actorId: number, listId: number): Effect.Effect<TodoList, ListNotFound | ListRejected>",
+          "calls": ["user-access/members#get", "todo-access/lists#get", "todo-access/lists#archive"]
+        },
+        {
+          "name": "unarchive",
+          "signature": "unarchive(actorId: number, listId: number): Effect.Effect<TodoList, ListNotFound | ListRejected>",
+          "calls": [
+            "user-access/members#get",
+            "todo-access/lists#get",
+            "todo-access/lists#unarchive"
+          ]
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, listId: number, todos: \"keep\" | \"remove\"): Effect.Effect<void, ListNotFound | ListRejected>",
+          "calls": ["user-access/members#get", "todo-access/lists#get", "todo-access/lists#remove"],
+          "notes": "FR-41: its todos stay, on no list, unless the owner of a private list chooses to delete them too."
+        }
+      ]
+    },
+    {
+      "className": "TodoManagerRewards",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-todo-manager-contract",
+      "notes": "Rewards, approval and balances (FR-17-26). Every operation but balance and entries for the actor's own member is managers only.",
+      "operations": [
+        {
+          "name": "reward",
+          "signature": "reward(actorId: number, todoId: number, seen: number, amount: Option.Option<Money>): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": ["user-access/members#get", "todo-access/todos#reward"],
+          "notes": "FR-17: set, change or remove a reward until approval."
+        },
+        {
+          "name": "waiting",
+          "signature": "waiting(actorId: number): Effect.Effect<ReadonlyArray<Todo>, RewardRejected>",
+          "calls": ["user-access/members#get", "todo-access/todos#waiting"],
+          "notes": "FR-18: everything waiting for approval."
+        },
+        {
+          "name": "approve",
+          "signature": "approve(actorId: number, todoId: number, seen: number): Effect.Effect<Todo, TodoNotFound | RewardRejected | TodoChanged>",
+          "calls": ["user-access/members#get", "todo-access/ledger#approve"],
+          "notes": "FR-18: done, and the reward credited once, in one transaction."
+        },
+        {
+          "name": "sendBack",
+          "signature": "sendBack(actorId: number, todoId: number, seen: number, back: SendBack): Effect.Effect<Todo, TodoNotFound | RewardRejected | TodoChanged>",
+          "calls": ["user-access/members#get", "todo-access/todos#sendBack"],
+          "notes": "FR-19, 20: with a reason; after the expire-by date, with a new date or to let it expire."
+        },
+        {
+          "name": "balances",
+          "signature": "balances(actorId: number): Effect.Effect<ReadonlyArray<Balance>>",
+          "calls": ["user-access/members#get", "todo-access/ledger#balances"],
+          "notes": "FR-26: a manager gets everyone's, a member their own. Also shown before a member is removed (FR-46)."
+        },
+        {
+          "name": "entries",
+          "signature": "entries(actorId: number, memberId: number): Effect.Effect<ReadonlyArray<LedgerEntry>, RewardRejected>",
+          "calls": ["user-access/members#get", "todo-access/ledger#entries"],
+          "notes": "FR-25, 26."
+        },
+        {
+          "name": "pay",
+          "signature": "pay(actorId: number, memberId: number, amount: Money, note: string): Effect.Effect<LedgerEntry, RewardRejected>",
+          "calls": ["user-access/members#get", "todo-access/ledger#record"],
+          "notes": "FR-23."
+        },
+        {
+          "name": "adjust",
+          "signature": "adjust(actorId: number, memberId: number, amount: Money, note: string): Effect.Effect<LedgerEntry, RewardRejected>",
+          "calls": ["user-access/members#get", "todo-access/ledger#record"],
+          "notes": "FR-24: up or down."
+        }
+      ]
+    },
+    {
+      "className": "TodoManagerRepeats",
+      "kind": "manager",
+      "package": "@h4hkit/skippy-todo-manager-contract",
+      "notes": "Driven by the worker's timer, so the web app doesn't provide it.",
+      "operations": [
+        {
+          "name": "advance",
+          "signature": "advance(): Effect.Effect<RepeatsAdvanced, RepeatsFailed>",
+          "calls": ["todo-access/todos#advance"],
+          "notes": "FR-27-31: creates each occurrence that is due to appear, and records the one it replaces as missed. Safe to repeat."
+        }
+      ]
+    },
+    {
+      "className": "TodoAccessTodos",
+      "kind": "resource-access",
+      "package": "@h4hkit/skippy-todo-access-contract",
+      "notes": "Todos and their versions, repeats, suggestions and photos; migrates the todo schema. Visibility of private lists, the 30-day restore window and first-claim-wins are enforced here. Photos are stored through storage-utility. Reaches Postgres through database-utility. Shares the module's TodoStore, private to the package.",
+      "operations": [
+        {
+          "name": "migrate",
+          "signature": "migrate(): Effect.Effect<void, TodoAccessError>",
+          "calls": []
+        },
+        {
+          "name": "list",
+          "signature": "list(viewerId: number, query: TodoQueryRecord): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:lists"]
+        },
+        {
+          "name": "get",
+          "signature": "get(viewerId: number, todoId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:lists"]
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, todo: NewTodoRecord): Effect.Effect<TodoRecord, TodoAccessError>",
+          "calls": [
+            "storage-utility#put",
+            "table:@h4hkit/skippy-todo-access-postgres/photos",
+            "table:repeats",
+            "table:todos",
+            "table:todo_photos"
+          ],
+          "notes": "A repeating todo adds its repeat, whose template is a todo row never shown, and its first occurrence."
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, todoId: number, seen: number, todo: TodoEditRecord, scope: \"one\" | \"later\"): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": [
+            "storage-utility#put",
+            "table:@h4hkit/skippy-todo-access-postgres/photos",
+            "table:todos",
+            "table:todo_photos",
+            "table:repeats"
+          ]
+        },
+        {
+          "name": "checkOff",
+          "signature": "checkOff(actorId: number, todoId: number, seen: number, waits: boolean): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:repeats"],
+          "notes": "A repeat after done (FR-31) moves its next date."
+        },
+        {
+          "name": "uncheck",
+          "signature": "uncheck(actorId: number, todoId: number, seen: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:ledger_entries"]
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, todoId: number, seen: number, scope: \"one\" | \"later\"): Effect.Effect<boolean, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:repeats"]
+        },
+        {
+          "name": "deleted",
+          "signature": "deleted(actorId: number, since: DateTime.Utc): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos"]
+        },
+        {
+          "name": "restore",
+          "signature": "restore(actorId: number, todoId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos"]
+        },
+        {
+          "name": "reassign",
+          "signature": "reassign(actorId: number, todoId: number, seen: number, memberId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos"]
+        },
+        {
+          "name": "reoffer",
+          "signature": "reoffer(actorId: number, todoId: number, expiresOn: LocalDate): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos"]
+        },
+        {
+          "name": "claim",
+          "signature": "claim(actorId: number, todoId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | Taken>",
+          "calls": ["table:todos"]
+        },
+        {
+          "name": "release",
+          "signature": "release(actorId: number, todoId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos"]
+        },
+        {
+          "name": "reward",
+          "signature": "reward(actorId: number, todoId: number, seen: number, amountCents: Option.Option<number>): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:repeats"]
+        },
+        {
+          "name": "waiting",
+          "signature": "waiting(): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos"]
+        },
+        {
+          "name": "sendBack",
+          "signature": "sendBack(actorId: number, todoId: number, seen: number, back: SendBackRecord): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos"]
+        },
+        {
+          "name": "dated",
+          "signature": "dated(from: LocalDate, to: LocalDate): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:lists"]
+        },
+        {
+          "name": "advance",
+          "signature": "advance(today: LocalDate): Effect.Effect<AdvanceResult, TodoAccessError>",
+          "calls": ["table:repeats", "table:todos", "table:todo_photos"],
+          "notes": "Each due occurrence once: a unique key on repeat and date makes a second run a no-op."
+        },
+        {
+          "name": "suggestions",
+          "signature": "suggestions(memberId: number): Effect.Effect<ReadonlyArray<SuggestionRecord>, TodoAccessError>",
+          "calls": ["table:suggestions", "table:suggestion_photos"]
+        },
+        {
+          "name": "suggest",
+          "signature": "suggest(actorId: number, memberId: number, draft: SuggestionDraftRecord): Effect.Effect<SuggestionRecord, TodoAccessError>",
+          "calls": [
+            "storage-utility#put",
+            "table:@h4hkit/skippy-todo-access-postgres/photos",
+            "table:suggestions",
+            "table:suggestion_photos"
+          ]
+        },
+        {
+          "name": "accept",
+          "signature": "accept(actorId: number, suggestionId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "calls": [
+            "table:suggestions",
+            "table:suggestion_photos",
+            "table:todos",
+            "table:todo_photos"
+          ]
+        },
+        {
+          "name": "closeSuggestion",
+          "signature": "closeSuggestion(actorId: number, suggestionId: number): Effect.Effect<boolean, TodoAccessError>",
+          "calls": ["table:suggestion_photos", "table:suggestions"],
+          "notes": "The recipient dismisses, or the suggester withdraws."
+        },
+        {
+          "name": "photo",
+          "signature": "photo(photoId: number): Effect.Effect<Option.Option<PhotoRecord>, TodoAccessError>",
+          "calls": ["table:@h4hkit/skippy-todo-access-postgres/photos", "storage-utility#get"]
+        },
+        {
+          "name": "removeMember",
+          "signature": "removeMember(actorId: number, memberId: number): Effect.Effect<void, TodoAccessError>",
+          "calls": [
+            "table:todos",
+            "table:repeats",
+            "table:lists",
+            "table:suggestions",
+            "table:suggestion_photos"
+          ],
+          "notes": "FR-45, 46: their assigned and claimed open todos go up for grabs; their own open todos, private lists and waiting suggestions are removed; the rest stays under their name."
+        }
+      ]
+    },
+    {
+      "className": "TodoAccessLists",
+      "kind": "resource-access",
+      "package": "@h4hkit/skippy-todo-access-contract",
+      "notes": "Lists. Shares the todo schema and the module's TodoStore.",
+      "operations": [
+        {
+          "name": "list",
+          "signature": "list(viewerId: number): Effect.Effect<ReadonlyArray<ListRecord>, TodoAccessError>",
+          "calls": ["table:lists", "table:todos"]
+        },
+        {
+          "name": "get",
+          "signature": "get(viewerId: number, listId: number): Effect.Effect<Option.Option<ListRecord>, TodoAccessError>",
+          "calls": ["table:lists", "table:todos"]
+        },
+        {
+          "name": "add",
+          "signature": "add(actorId: number, draft: ListDraftRecord): Effect.Effect<ListRecord, TodoAccessError>",
+          "calls": ["table:lists"]
+        },
+        {
+          "name": "update",
+          "signature": "update(actorId: number, listId: number, draft: ListDraftRecord): Effect.Effect<Option.Option<ListRecord>, TodoAccessError | NotAllOwn>",
+          "calls": ["table:lists", "table:todos"],
+          "notes": "Making a list private fails with NotAllOwn unless every todo on it is the creator's own, checked in the same transaction (FR-40)."
+        },
+        {
+          "name": "archive",
+          "signature": "archive(actorId: number, listId: number): Effect.Effect<Option.Option<ListRecord>, TodoAccessError>",
+          "calls": ["table:lists"]
+        },
+        {
+          "name": "unarchive",
+          "signature": "unarchive(actorId: number, listId: number): Effect.Effect<Option.Option<ListRecord>, TodoAccessError>",
+          "calls": ["table:lists"]
+        },
+        {
+          "name": "remove",
+          "signature": "remove(actorId: number, listId: number, todos: \"keep\" | \"remove\"): Effect.Effect<boolean, TodoAccessError>",
+          "calls": ["table:todos", "table:lists"]
+        }
+      ]
+    },
+    {
+      "className": "TodoAccessLedger",
+      "kind": "resource-access",
+      "package": "@h4hkit/skippy-todo-access-contract",
+      "notes": "The balance ledger: append-only entries. Shares the todo schema and the module's TodoStore.",
+      "operations": [
+        {
+          "name": "approve",
+          "signature": "approve(actorId: number, todoId: number, seen: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:ledger_entries"],
+          "notes": "Marks the todo done and adds its reward entry in one transaction; the entry's unique todo key credits it once."
+        },
+        {
+          "name": "record",
+          "signature": "record(actorId: number, entry: EntryDraftRecord): Effect.Effect<EntryRecord, TodoAccessError>",
+          "calls": ["table:ledger_entries"],
+          "notes": "A payment or an adjustment."
+        },
+        {
+          "name": "balances",
+          "signature": "balances(memberIds: ReadonlyArray<number>): Effect.Effect<ReadonlyArray<BalanceRecord>, TodoAccessError>",
+          "calls": ["table:ledger_entries"]
+        },
+        {
+          "name": "entries",
+          "signature": "entries(memberId: number): Effect.Effect<ReadonlyArray<EntryRecord>, TodoAccessError>",
+          "calls": ["table:ledger_entries", "table:todos"]
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-startup-manager-contract/startup-manager",
+      "operations": [
+        {
+          "name": "start",
+          "calls": [
+            "user-access/members#migrate",
+            "calendar-access/schedule#migrate",
+            "storage-utility#migrate",
+            "kitchen-access/groceries#migrate",
+            "todo-access/todos#migrate",
+            "queue-utility#migrate"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-account-manager-contract/account-manager/members",
+      "operations": [
+        {
+          "name": "remove",
+          "calls": [
+            "user-access/members#list",
+            "user-access/accounts#list",
+            "calendar-access/schedule#removeAccount",
+            "user-access/accounts#remove",
+            "calendar-access/schedule#removeMember",
+            "todo-access/todos#removeMember",
+            "user-access/members#remove"
+          ],
+          "notes": "Also frees the member's todos (FR-45, 46). The page calls todo-manager/rewards#balances first to show a balance that isn't zero."
+        }
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "name": "holds",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Lookup: how a todo is held: the member's own, assigned by a manager, or up for grabs (claimed when holder_id is set). Seeded: own, assigned, open.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "notNull": true,
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "todo_states",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Lookup: a todo's state. Overdue and expired are worked out from the dates when reading. Seeded: open, waiting, done, missed.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "notNull": true,
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "repeat_kinds",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Lookup: how a todo repeats (FR-28). Seeded: weekdays, weeks, monthly, yearly, after_done.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "notNull": true,
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "entry_kinds",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Lookup: a ledger entry's kind. Seeded: reward, payment, adjustment.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "notNull": true,
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "lists",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Shared and private lists. Deleting one removes its row; its todos' later versions are on no list.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "private",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "repeats",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "A repeating todo's rule. Its template is a todos row that is never listed; editing 'this and later' versions the template.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "kind_id",
+          "type": "smallint",
+          "references": {
+            "table": "repeat_kinds",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "weekdays",
+          "type": "smallint",
+          "notes": "A bit per weekday, for weekdays."
+        },
+        {
+          "name": "every",
+          "type": "integer",
+          "notNull": true,
+          "notes": "Weeks, months, years or days between, by kind."
+        },
+        {
+          "name": "lead_days",
+          "type": "integer",
+          "notNull": true,
+          "notes": "How many days ahead each one appears (FR-29)."
+        },
+        {
+          "name": "next_on",
+          "type": "date",
+          "notes": "The next occurrence's date; empty for after_done until the last is done."
+        },
+        {
+          "name": "ended",
+          "type": "boolean",
+          "notNull": true,
+          "notes": "Deleted from some occurrence on."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "todos",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Every version of every todo, append-only like kitchen.grocery_items: the latest live version is the todo. A unique previous_id stops two changes from the same version both landing (FR-8). Unique (repeat_id, occurs_on) makes each occurrence once.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "root_todo_id",
+          "type": "bigint",
+          "references": {
+            "table": "todos",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "previous_id",
+          "type": "bigint",
+          "references": {
+            "table": "todos",
+            "column": "id"
+          },
+          "unique": true
+        },
+        {
+          "name": "deleted",
+          "type": "boolean",
+          "notNull": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "note",
+          "type": "text"
+        },
+        {
+          "name": "list_id",
+          "type": "bigint",
+          "references": {
+            "table": "lists",
+            "column": "id"
+          }
+        },
+        {
+          "name": "hold_id",
+          "type": "smallint",
+          "references": {
+            "table": "holds",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "holder_id",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          },
+          "notes": "Whose todo it is: owner, assignee or claimer; empty while up for grabs."
+        },
+        {
+          "name": "assigned_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          },
+          "notes": "The manager who assigned it (FR-9)."
+        },
+        {
+          "name": "due_on",
+          "type": "date"
+        },
+        {
+          "name": "expires_on",
+          "type": "date",
+          "notes": "At most one of due_on and expires_on."
+        },
+        {
+          "name": "reward_cents",
+          "type": "integer"
+        },
+        {
+          "name": "state_id",
+          "type": "smallint",
+          "references": {
+            "table": "todo_states",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "done_at",
+          "type": "timestamp"
+        },
+        {
+          "name": "done_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "sent_back_reason",
+          "type": "text"
+        },
+        {
+          "name": "repeat_id",
+          "type": "bigint",
+          "references": {
+            "table": "repeats",
+            "column": "id"
+          }
+        },
+        {
+          "name": "occurs_on",
+          "type": "date",
+          "notes": "An occurrence's date; empty on a template and one-off todos."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "photos",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Each uploaded photo once, its key in the bucket. Never deleted.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "storage_key",
+          "type": "text",
+          "notNull": true,
+          "unique": true
+        },
+        {
+          "name": "content_type",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "todo_photos",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "A version's photos, in order. Key: version_id, position.",
+      "columns": [
+        {
+          "name": "version_id",
+          "type": "bigint",
+          "references": {
+            "table": "todos",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "photo_id",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-todo-access-postgres/photos",
+            "column": "id"
+          },
+          "notNull": true
+        }
+      ]
+    },
+    {
+      "name": "suggestions",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Waiting suggestions only; accepting, dismissing or withdrawing deletes the row, so the suggester can't tell which (FR-35).",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "member_id",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          },
+          "notNull": true,
+          "notes": "Who it is for."
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "notNull": true
+        },
+        {
+          "name": "note",
+          "type": "text"
+        },
+        {
+          "name": "due_on",
+          "type": "date"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "suggestion_photos",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Key: suggestion_id, position.",
+      "columns": [
+        {
+          "name": "suggestion_id",
+          "type": "bigint",
+          "references": {
+            "table": "suggestions",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "notNull": true
+        },
+        {
+          "name": "photo_id",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-todo-access-postgres/photos",
+            "column": "id"
+          },
+          "notNull": true
+        }
+      ]
+    },
+    {
+      "name": "ledger_entries",
+      "package": "@h4hkit/skippy-todo-access-postgres",
+      "schema": "todo",
+      "notes": "Append-only: never updated or deleted (FR-25). A member's balance is the sum of their amounts.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "hasDefault": true
+        },
+        {
+          "name": "member_id",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "kind_id",
+          "type": "smallint",
+          "references": {
+            "table": "entry_kinds",
+            "column": "id"
+          },
+          "notNull": true
+        },
+        {
+          "name": "amount_cents",
+          "type": "integer",
+          "notNull": true,
+          "notes": "Positive raises the balance, negative lowers it."
+        },
+        {
+          "name": "todo_id",
+          "type": "bigint",
+          "references": {
+            "table": "todos",
+            "column": "id"
+          },
+          "unique": true,
+          "notes": "The approved version, for a reward; unique, so each todo is credited once."
+        },
+        {
+          "name": "note",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "notNull": true
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "references": {
+            "table": "@h4hkit/skippy-user-access-postgres/members",
+            "column": "id"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "id": "@h4hkit/skippy-web",
+      "calls": [
+        "calendar-manager/events#create",
+        "calendar-manager/events#update",
+        "calendar-manager/events#delete",
+        "calendar-manager/events#restore",
+        "calendar-manager/events#assign",
+        "calendar-manager/events#list",
+        "kitchen-manager/list#history",
+        "kitchen-manager/list#suggest",
+        "account-manager/links#complete",
+        "account-manager/links#get",
+        "calendar-manager/calendars#list",
+        "account-manager/links#update",
+        "account-manager/links#begin",
+        "calendar-manager/calendars#discover",
+        "calendar-manager/calendars#sync",
+        "calendar-manager/calendars#configure",
+        "account-manager/links#unlink",
+        "account-manager/session#signIn",
+        "kitchen-manager/list#list",
+        "kitchen-manager/list#add",
+        "kitchen-manager/list#update",
+        "kitchen-manager/list#addStaple",
+        "kitchen-manager/list#checkOff",
+        "kitchen-manager/list#clearNotFound",
+        "kitchen-manager/list#markNotFound",
+        "kitchen-manager/list#remove",
+        "kitchen-manager/list#confirm",
+        "kitchen-manager/list#markWrong",
+        "kitchen-manager/list#uncheck",
+        "kitchen-manager/stores#rename",
+        "kitchen-manager/stores#remove",
+        "kitchen-manager/stores#add",
+        "account-manager/members#add",
+        "account-manager/members#update",
+        "account-manager/members#invite",
+        "account-manager/members#remove",
+        "kitchen-manager/plan#meals",
+        "account-manager/members#list",
+        "kitchen-manager/list#photo",
+        "kitchen-manager/plan#suggestions",
+        "kitchen-manager/recipes#find",
+        "kitchen-manager/plan#add",
+        "kitchen-manager/plan#update",
+        "kitchen-manager/plan#accept",
+        "kitchen-manager/plan#remove",
+        "kitchen-manager/plan#dismiss",
+        "kitchen-manager/plan#withdraw",
+        "kitchen-manager/plan#suggest",
+        "kitchen-manager/recipes#get",
+        "kitchen-manager/recipes#units",
+        "kitchen-manager/recipes#update",
+        "kitchen-manager/recipes#review",
+        "kitchen-manager/recipes#remove",
+        "kitchen-manager/recipes#removeReview",
+        "kitchen-manager/recipes#add",
+        "kitchen-manager/recipes#addUnit",
+        "todo-manager/todos#list",
+        "todo-manager/todos#get",
+        "todo-manager/todos#add",
+        "todo-manager/todos#assign",
+        "todo-manager/todos#post",
+        "todo-manager/todos#update",
+        "todo-manager/todos#checkOff",
+        "todo-manager/todos#uncheck",
+        "todo-manager/todos#remove",
+        "todo-manager/todos#deleted",
+        "todo-manager/todos#restore",
+        "todo-manager/todos#reassign",
+        "todo-manager/todos#reoffer",
+        "todo-manager/todos#claim",
+        "todo-manager/todos#release",
+        "todo-manager/todos#calendar",
+        "todo-manager/todos#suggestions",
+        "todo-manager/todos#suggest",
+        "todo-manager/todos#accept",
+        "todo-manager/todos#dismiss",
+        "todo-manager/todos#withdraw",
+        "todo-manager/todos#photo",
+        "todo-manager/lists#list",
+        "todo-manager/lists#get",
+        "todo-manager/lists#add",
+        "todo-manager/lists#update",
+        "todo-manager/lists#archive",
+        "todo-manager/lists#unarchive",
+        "todo-manager/lists#remove",
+        "todo-manager/rewards#reward",
+        "todo-manager/rewards#waiting",
+        "todo-manager/rewards#approve",
+        "todo-manager/rewards#sendBack",
+        "todo-manager/rewards#balances",
+        "todo-manager/rewards#entries",
+        "todo-manager/rewards#pay",
+        "todo-manager/rewards#adjust"
+      ]
+    },
+    {
+      "id": "@h4hkit/skippy-worker",
+      "calls": ["calendar-manager/sync#sync", "todo-manager/repeats#advance"],
+      "notes": "The worker's 1-minute timer also calls todo-manager/repeats#advance."
+    }
+  ]
+}
