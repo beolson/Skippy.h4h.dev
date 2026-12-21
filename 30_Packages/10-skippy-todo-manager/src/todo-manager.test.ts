@@ -38,6 +38,10 @@ import {
   TodoManagerTodosLive,
 } from "./index";
 
+/** A record's fields as a plain object, to copy into a new record. */
+const fieldsOf = <A extends object>(record: A) =>
+  Object.fromEntries(Object.entries(record)) as { [K in keyof A]: A[K] };
+
 // Stand-ins for the access packages, which this package must not depend on. ---------------------
 
 const at = DateTime.makeUnsafe("2026-12-01T10:00:00Z");
@@ -127,7 +131,7 @@ const change = (
     if (seen !== undefined && current.version !== seen) {
       return Effect.fail(new StaleVersion({ current }));
     }
-    const next = new TodoRecord({ ...current, ...fields, version: current.version + 1 });
+    const next = new TodoRecord({ ...fieldsOf(current), ...fields, version: current.version + 1 });
     todos.set(todoId, next);
     return Effect.succeed(Option.some(next));
   });
@@ -255,19 +259,19 @@ const ListsStub = ResourceAccess.succeed(
         ),
       ),
     list: () => Effect.succeed([...lists.values()]),
-    add: (actorId, draft) => Effect.succeed(list(50, { ...draft, createdBy: actorId })),
+    add: (actorId, draft) => Effect.succeed(list(50, { ...fieldsOf(draft), createdBy: actorId })),
     update: (_actor, id, draft) =>
       draft.private && lists.get(id)?.name === "mixed"
         ? Effect.fail(new NotAllOwn({ listId: id }))
         : Effect.succeed(
             Option.map(Option.fromUndefinedOr(lists.get(id)), (each) =>
-              list(id, { ...each, ...draft }),
+              list(id, { ...fieldsOf(each), ...fieldsOf(draft) }),
             ),
           ),
     archive: (_actor, id) =>
       Effect.succeed(
         Option.map(Option.fromUndefinedOr(lists.get(id)), (each) =>
-          list(id, { ...each, archivedAt: at }),
+          list(id, { ...fieldsOf(each), archivedAt: at }),
         ),
       ),
     remove: (actorId, id, choice) =>

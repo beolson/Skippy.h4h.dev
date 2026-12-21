@@ -14,6 +14,9 @@ export function Header({ member }: { member: Member }) {
         <Link to="/" className="[&.active]:font-semibold">
           Calendar
         </Link>
+        <Link to="/todos" className="[&.active]:font-semibold">
+          Todos
+        </Link>
         <Link to="/groceries" className="[&.active]:font-semibold">
           Groceries
         </Link>

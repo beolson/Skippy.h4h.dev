@@ -12,8 +12,10 @@ import { addDays, dayKey, onDay, parseDay, startOfWeek, timeLabel } from "@/lib/
 import { decode } from "@/lib/wire";
 import { EventsView, getEvents } from "@/server/functions";
 import { getMeals, MealsView } from "@/server/kitchen";
+import type { DatedTodo } from "@h4hkit/skippy-todo-manager-contract";
+import { DatedTodosView, getDatedTodos } from "@/server/todos";
 
-type Search = { week?: string; members?: string; deleted?: boolean };
+type Search = { week?: string; members?: string; deleted?: boolean; hideTodos?: boolean };
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): Search => ({
@@ -24,6 +26,7 @@ export const Route = createFileRoute("/")({
       ? { members: search.members }
       : {}),
     ...(search.deleted === true ? { deleted: true } : {}),
+    ...(search.hideTodos === true ? { hideTodos: true } : {}),
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps, context }) => {
@@ -31,6 +34,9 @@ export const Route = createFileRoute("/")({
     const week = deps.week ? parseDay(deps.week) : startOfWeek(new Date());
     // A day either side, for all-day events and zones far from UTC; each day filters its own.
     const meals = getMeals({ data: { from: dayKey(week), to: dayKey(addDays(week, 6)) } });
+    const todos = deps.hideTodos
+      ? Promise.resolve([])
+      : getDatedTodos({ data: { from: dayKey(week), to: dayKey(addDays(week, 6)) } });
     const events: unknown = await getEvents({
       data: {
         from: addDays(week, -1).toISOString(),
@@ -39,7 +45,7 @@ export const Route = createFileRoute("/")({
         ...(deps.deleted ? { deleted: true } : {}),
       },
     });
-    return { session, events, meals: await meals };
+    return { session, events, meals: await meals, todos: await todos };
   },
   component: Home,
 });
@@ -57,6 +63,11 @@ function Home() {
   const meals: ReadonlyArray<PlannedMeal> = useMemo(
     () => decode(MealsView, data.meals),
     [data.meals],
+  );
+  // Todos on their due or expire-by date, set apart from events (FR-43); never a private list's.
+  const todos: ReadonlyArray<DatedTodo> = useMemo(
+    () => decode(DatedTodosView, data.todos),
+    [data.todos],
   );
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -163,6 +174,14 @@ function Home() {
           <label className="ml-2 flex items-center gap-1">
             <input
               type="checkbox"
+              checked={search.hideTodos !== true}
+              onChange={(e) => go({ hideTodos: e.target.checked ? undefined : true })}
+            />
+            Show todos
+          </label>
+          <label className="ml-2 flex items-center gap-1">
+            <input
+              type="checkbox"
               checked={search.deleted === true}
               onChange={(e) => go({ deleted: e.target.checked ? true : undefined })}
             />
@@ -200,6 +219,39 @@ function Home() {
                       {meal.dishes.map((dish) => dish.name).join(", ")}
                     </Link>
                   ))}
+                {todos
+                  // The member filter applies to todos too; up for grabs ones have no member (FR-44).
+                  .filter(
+                    (todo) =>
+                      todo.date === key &&
+                      (filter.length === 0 ||
+                        (todo.holderId !== undefined && filter.includes(todo.holderId))),
+                  )
+                  .map((todo) => {
+                    const holder =
+                      todo.holderId === undefined ? undefined : memberOf(todo.holderId);
+                    const finished = todo.state === "done" || todo.state === "missed";
+                    return (
+                      <Link
+                        key={`todo-${todo.id}`}
+                        to="/todos/$todoId"
+                        params={{ todoId: String(todo.id) }}
+                        aria-label={`Todo: ${todo.title}`}
+                        style={edgeStyle(holder ? [holder.color] : [])}
+                        className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${finished ? "text-muted-foreground line-through" : ""}`}
+                      >
+                        <span aria-hidden>{finished ? "☑" : "☐"}</span>
+                        <span className="font-medium">{todo.title}</span>
+                        <span className="ml-auto text-muted-foreground">
+                          {todo.upForGrabs
+                            ? "Up for grabs"
+                            : todo.dateKind === "expires"
+                              ? "expires"
+                              : holder?.displayName}
+                        </span>
+                      </Link>
+                    );
+                  })}
                 {sorted(day).map((event) => (
                   <button
                     key={event.id}

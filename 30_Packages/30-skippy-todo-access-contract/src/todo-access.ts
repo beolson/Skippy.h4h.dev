@@ -357,7 +357,11 @@ export class TodoAccessTodos extends ResourceAccess.Contract<
     ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>;
     /** Deletes a suggestion for or from the actor: dismissed or withdrawn. */
     closeSuggestion(actorId: number, suggestionId: number): Effect.Effect<boolean, TodoAccessError>;
-    photo(photoId: number): Effect.Effect<Option.Option<PhotoRecord>, TodoAccessError>;
+    /** A photo of a todo or suggestion the viewer may read: none on another's private list. */
+    photo(
+      viewerId: number,
+      photoId: number,
+    ): Effect.Effect<Option.Option<PhotoRecord>, TodoAccessError>;
     /**
      * A member leaves (FR-45, 46): their assigned and claimed open todos go up for grabs; their own
      * open todos, their private lists and the todos on them, and suggestions for or from them go.

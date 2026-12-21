@@ -893,9 +893,22 @@ class Todos
       );
   }
 
-  photo(photoId: number) {
+  photo(viewerId: number, photoId: number) {
     return Effect.gen({ self: this }, function* () {
-      const [row] = yield* this.db.select().from(photos).where(eq(photos.id, photoId));
+      const [row] = yield* this.db
+        .select()
+        .from(photos)
+        .where(
+          and(
+            eq(photos.id, photoId),
+            // On a todo the viewer may read (FR-38), or on a suggestion for or from them.
+            sql`(exists (select 1 from "todo"."todo_photos" as "tp" join "todo"."todos" as "t" on "t"."id" = "tp"."version_id"
+                  where "tp"."photo_id" = ${photos.id}
+                    and ("t"."list_id" is null or exists (select 1 from "todo"."lists" as "l" where "l"."id" = "t"."list_id" and (not "l"."private" or "l"."created_by" = ${viewerId}))))
+              or exists (select 1 from "todo"."suggestion_photos" as "sp" join "todo"."suggestions" as "s" on "s"."id" = "sp"."suggestion_id"
+                  where "sp"."photo_id" = ${photos.id} and (${viewerId} in ("s"."member_id", "s"."created_by"))))`,
+          ),
+        );
       if (!row) return Option.none();
       const object = yield* this.storage.get(row.storageKey);
       return Option.map(

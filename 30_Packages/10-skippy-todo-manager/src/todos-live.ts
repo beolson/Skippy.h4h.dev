@@ -577,8 +577,8 @@ export const TodoManagerTodosLive = Manager.layer(
         }
       }),
 
-      photo: Effect.fn("TodoManagerTodos.photo")(function* (photoId: number) {
-        const found = yield* todos.photo(photoId).pipe(Effect.orDie);
+      photo: Effect.fn("TodoManagerTodos.photo")(function* (actorId: number, photoId: number) {
+        const found = yield* todos.photo(actorId, photoId).pipe(Effect.orDie);
         return Option.map(
           found,
           (photo) => new Photo({ contentType: photo.contentType, bytes: photo.bytes }),

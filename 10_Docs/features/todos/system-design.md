@@ -78,6 +78,12 @@ Nothing. Photos use the existing storage bucket.
 - 2026-12-21: Overdue and expired are worked out from the dates when reading, not by a timer (FR-12, 20).
 - 2026-12-21: A repeat's template is a hidden `todos` row, so "this and all later" edits (FR-32) reuse versioning and photos. Template columns on `repeats` were rejected as a copy of most of `todos`.
 - 2026-12-21: Suggestions stay in `todo-manager/todos`, as meal suggestions do in `kitchen-manager/plan`. Suggestions are deleted when accepted, dismissed or withdrawn, so the suggester can't tell which (FR-35).
+- 2026-12-21 (build): Corrections found while building. The managers also read what they check before changing it: `todos#add`, `assign`, `post` and `update` call `todo-access/lists#get` to check the list a todo goes on (FR-38, 39, 42); `todos#add`, `assign`, `suggest`, `uncheck` and `lists#add` call `user-access/members#get` for the actor or recipient; `todos#reassign`, `reoffer` and `release` and `rewards#reward`, `approve` and `sendBack` call `todo-access/todos#get`; `rewards#balances` calls `user-access/members#list`. The tables each access operation touches are listed as the code touches them.
+- 2026-12-21 (build): `todo-access/todos#checkOff` takes `today`, so an after-done repeat's next date is counted from the household's day. "Today" is the household's day in an optional `HOUSEHOLD_TIME_ZONE` setting (an IANA zone such as `America/Chicago`), the server's zone when it isn't set.
+- 2026-12-21 (build): `photo` takes the viewer (`todo-manager/todos#photo(actorId, photoId)`, `todo-access/todos#photo(viewerId, photoId)`): a photo is served only for a todo the viewer may read or a suggestion to or from them, so a private list's photos stay private (FR-38).
+- 2026-12-21 (build): The unique key on (`repeat_id`, `occurs_on`) is a partial index over first versions only (`WHERE version = 1`), since every later version of an occurrence repeats both. `todos.list_id` is `ON DELETE SET NULL`, so deleting a list leaves its todos on no list (FR-41).
+- 2026-12-21 (build): `removeMember` also deletes todos on the member's private lists, with the lists (FR-45). `lists#remove` with `todos: "remove"` deletes them only for a private list; a shared list's todos always stay (FR-41).
+- 2026-12-21 (build): The worker now needs the bucket's settings: the todos service it uses for repeats also keeps photos.
 
 ## Open questions
 

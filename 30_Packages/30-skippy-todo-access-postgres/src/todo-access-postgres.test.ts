@@ -111,7 +111,7 @@ it("adds, reads and edits a todo, refusing an edit from a stale version (FR-1, F
       );
       expect(added).toMatchObject({ version: 1, note: "by the fence", hold: "own", state: "open" });
       expect(added.photoIds).toHaveLength(1);
-      const picture = yield* todos.photo(added.photoIds[0] ?? 0);
+      const picture = yield* todos.photo(ben, added.photoIds[0] ?? 0);
       expect(Option.getOrThrow(picture).bytes).toEqual(new Uint8Array([1, 2]));
 
       const changed = yield* todos.update(
@@ -342,7 +342,9 @@ it("repeats appear ahead by their lead days, once, and an open one left behind i
       yield* todos.advance("2026-12-12");
       yield* todos.advance("2026-12-12");
       const both = yield* ofRepeat;
-      expect(both.map((each) => each.occursOn).sort()).toEqual(["2026-12-07", "2026-12-14"]);
+      expect(
+        both.map((each) => each.occursOn).toSorted((a, b) => (a ?? "").localeCompare(b ?? "")),
+      ).toEqual(["2026-12-07", "2026-12-14"]);
       expect(both.find((each) => each.occursOn === "2026-12-14")).toMatchObject({
         rewardCents: 200,
         state: "open",
@@ -514,5 +516,26 @@ it("only the todo whose reward was credited reads as approved", () =>
       yield* ledger.approve(ann, paid.id, 2);
       expect(Option.getOrThrow(yield* todos.get(ben, paid.id)).approved).toBe(true);
       expect(Option.getOrThrow(yield* todos.get(ben, other.id)).approved).toBe(false);
+    }),
+  ));
+
+it("a photo on a private list's todo is only its owner's to see (FR-38)", () =>
+  runTest(
+    Effect.gen(function* () {
+      const { todos, lists, ben, cat } = yield* prepare;
+      const hidden = yield* lists.add(
+        ben,
+        new ListDraftRecord({ name: unique("Secret"), private: true }),
+      );
+      const upload = new PhotoDraftRecord({
+        upload: new PhotoUploadRecord({ contentType: "image/png", bytes: new Uint8Array([3]) }),
+      });
+      const secret = yield* todos.add(
+        ben,
+        draft("Hidden gift", { holderId: ben, listId: hidden.id, photos: [upload] }),
+      );
+      const photoId = secret.photoIds[0] ?? 0;
+      expect(Option.isSome(yield* todos.photo(ben, photoId))).toBe(true);
+      expect(Option.isNone(yield* todos.photo(cat, photoId))).toBe(true);
     }),
   ));

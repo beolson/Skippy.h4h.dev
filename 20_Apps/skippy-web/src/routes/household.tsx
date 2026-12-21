@@ -16,14 +16,40 @@ import { Header } from "@/components/header";
 import { MemberSwatch } from "@/components/member-swatch";
 import { memberColors } from "@/lib/colors";
 import { useSession } from "@/lib/session";
-import type { Outcome } from "@/lib/wire";
+import { decode, type Outcome } from "@/lib/wire";
 import { addMember, inviteMember, removeMember, updateMember } from "@/server/functions";
+import { money } from "@/lib/todos";
+import { BalancesView, getBalances } from "@/server/todos";
 
 /** The household's members. Managers add, invite, change and remove them; others only see them. */
 export const Route = createFileRoute("/household")({
-  loader: ({ context }) => ({ session: context.session }),
+  // Balances, so a manager sees any that isn't zero before removing a member (FR-46).
+  loader: async ({ context }) => ({ session: context.session, balances: await getBalances() }),
   component: Household,
 });
+
+/** What removing members does to their todos and balances (FR-45, 46), for the confirmation. */
+function TodoConsequences({ members }: { members: ReadonlyArray<Member> }) {
+  const data = Route.useLoaderData();
+  const balances = decode(BalancesView, data.balances);
+  const owed = members.flatMap((member) => {
+    const balance = balances.find((each) => each.memberId === member.id)?.balance ?? 0;
+    return balance === 0 ? [] : [`${member.displayName}: ${money(balance)}`];
+  });
+  return (
+    <>
+      <p className="text-sm">
+        Todos assigned to or claimed by them go up for grabs. Their own open todos, private lists
+        and waiting suggestions are removed.
+      </p>
+      {owed.length > 0 && (
+        <p role="note" className="rounded-md bg-amber-100 p-2 text-sm text-amber-950">
+          Balance not zero — {owed.join(", ")}. It stays in their entries.
+        </p>
+      )}
+    </>
+  );
+}
 
 const signInLabel = {
   none: "Can't sign in",
@@ -285,6 +311,7 @@ function BulkActions({
             Remove {members.length} {members.length === 1 ? "member" : "members"}? They won't be
             able to sign in, and their linked calendars stop syncing. What happens to their events?
           </p>
+          <TodoConsequences members={members} />
           <fieldset className="grid gap-1">
             <legend className="sr-only">Their events</legend>
             <label className="flex items-center gap-1.5">
@@ -597,6 +624,7 @@ function EditMember({ member, me, onClose }: { member: Member; me: Member; onClo
                 {member.displayName} won't be able to sign in, and their linked calendars stop
                 syncing. What happens to their events?
               </p>
+              <TodoConsequences members={[member]} />
               <fieldset className="grid gap-1 text-sm">
                 <legend className="sr-only">Their events</legend>
                 <label className="flex items-center gap-1.5">

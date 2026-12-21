@@ -267,7 +267,8 @@ export class TodoManagerTodos extends Manager.Contract<
     accept(actorId: number, suggestionId: number): Effect.Effect<Todo, SuggestionNotFound>;
     dismiss(actorId: number, suggestionId: number): Effect.Effect<void, SuggestionNotFound>;
     withdraw(actorId: number, suggestionId: number): Effect.Effect<void, SuggestionNotFound>;
-    photo(photoId: number): Effect.Effect<Option.Option<Photo>>;
+    /** A photo of a todo or suggestion the actor may see. */
+    photo(actorId: number, photoId: number): Effect.Effect<Option.Option<Photo>>;
   }
 >()("@h4hkit/skippy-todo-manager-contract/todo-manager/todos") {}
 

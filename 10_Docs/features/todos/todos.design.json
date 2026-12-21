@@ -23,30 +23,35 @@
         {
           "name": "add",
           "signature": "add(actorId: number, draft: TodoDraft): Effect.Effect<Todo, TodoRejected>",
-          "calls": ["todo-access/todos#add"],
+          "calls": ["user-access/members#get", "todo-access/lists#get", "todo-access/todos#add"],
           "notes": "FR-1, 27-29: an own todo, optionally repeating."
         },
         {
           "name": "assign",
           "signature": "assign(actorId: number, memberId: number, draft: TodoDraft): Effect.Effect<Todo, TodoRejected>",
-          "calls": ["user-access/members#get", "todo-access/todos#add"],
+          "calls": ["user-access/members#get", "todo-access/lists#get", "todo-access/todos#add"],
           "notes": "FR-9, 17: managers only; may carry a reward."
         },
         {
           "name": "post",
           "signature": "post(actorId: number, draft: TodoDraft): Effect.Effect<Todo, TodoRejected>",
-          "calls": ["user-access/members#get", "todo-access/todos#add"],
+          "calls": ["user-access/members#get", "todo-access/lists#get", "todo-access/todos#add"],
           "notes": "FR-13: up for grabs; only a manager may add a reward."
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, todoId: number, seen: number, draft: TodoDraft, scope: RepeatScope): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
-          "calls": ["user-access/members#get", "todo-access/todos#get", "todo-access/todos#update"],
+          "signature": "update( actorId: number, todoId: number, seen: number, draft: TodoDraft, scope: RepeatScope, ): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": [
+            "user-access/members#get",
+            "todo-access/todos#get",
+            "todo-access/lists#get",
+            "todo-access/todos#update"
+          ],
           "notes": "FR-4, 10, 16, 32, 36: edit, including moving to a list; scope is this one or this and later."
         },
         {
           "name": "checkOff",
-          "signature": "checkOff(actorId: number, todoId: number, seen: number): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "signature": "checkOff( actorId: number, todoId: number, seen: number, ): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
           "calls": [
             "user-access/members#get",
             "todo-access/todos#get",
@@ -56,13 +61,17 @@
         },
         {
           "name": "uncheck",
-          "signature": "uncheck(actorId: number, todoId: number, seen: number): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
-          "calls": ["todo-access/todos#get", "todo-access/todos#uncheck"],
+          "signature": "uncheck( actorId: number, todoId: number, seen: number, ): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": [
+            "user-access/members#get",
+            "todo-access/todos#get",
+            "todo-access/todos#uncheck"
+          ],
           "notes": "FR-5: refused once its reward is approved."
         },
         {
           "name": "remove",
-          "signature": "remove(actorId: number, todoId: number, seen: number, scope: RepeatScope): Effect.Effect<void, TodoNotFound | TodoRejected | TodoChanged>",
+          "signature": "remove( actorId: number, todoId: number, seen: number, scope: RepeatScope, ): Effect.Effect<void, TodoNotFound | TodoRejected | TodoChanged>",
           "calls": ["user-access/members#get", "todo-access/todos#get", "todo-access/todos#remove"]
         },
         {
@@ -78,14 +87,22 @@
         },
         {
           "name": "reassign",
-          "signature": "reassign(actorId: number, todoId: number, seen: number, memberId: number): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
-          "calls": ["user-access/members#get", "todo-access/todos#reassign"],
+          "signature": "reassign( actorId: number, todoId: number, seen: number, memberId: number, ): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": [
+            "user-access/members#get",
+            "todo-access/todos#get",
+            "todo-access/todos#reassign"
+          ],
           "notes": "FR-10: managers only."
         },
         {
           "name": "reoffer",
-          "signature": "reoffer(actorId: number, todoId: number, expiresOn: LocalDate): Effect.Effect<Todo, TodoNotFound | TodoRejected>",
-          "calls": ["user-access/members#get", "todo-access/todos#reoffer"],
+          "signature": "reoffer( actorId: number, todoId: number, expiresOn: LocalDate, ): Effect.Effect<Todo, TodoNotFound | TodoRejected>",
+          "calls": [
+            "user-access/members#get",
+            "todo-access/todos#get",
+            "todo-access/todos#reoffer"
+          ],
           "notes": "FR-12: an expired todo, offered again with a new date."
         },
         {
@@ -97,12 +114,16 @@
         {
           "name": "release",
           "signature": "release(actorId: number, todoId: number): Effect.Effect<Todo, TodoNotFound | TodoRejected>",
-          "calls": ["user-access/members#get", "todo-access/todos#release"],
+          "calls": [
+            "user-access/members#get",
+            "todo-access/todos#get",
+            "todo-access/todos#release"
+          ],
           "notes": "FR-15: the claimer or a manager."
         },
         {
           "name": "calendar",
-          "signature": "calendar(actorId: number, from: LocalDate, to: LocalDate): Effect.Effect<ReadonlyArray<DatedTodo>>",
+          "signature": "calendar( actorId: number, from: LocalDate, to: LocalDate, ): Effect.Effect<ReadonlyArray<DatedTodo>>",
           "calls": ["todo-access/todos#dated"],
           "notes": "FR-43, 44: open todos with a due or expire-by date in the range, never those on private lists. The calendar page filters by member."
         },
@@ -114,8 +135,8 @@
         },
         {
           "name": "suggest",
-          "signature": "suggest(actorId: number, memberId: number, draft: SuggestionDraft): Effect.Effect<Suggestion, SuggestionRejected>",
-          "calls": ["todo-access/todos#suggest"]
+          "signature": "suggest( actorId: number, memberId: number, draft: SuggestionDraft, ): Effect.Effect<Suggestion, SuggestionRejected>",
+          "calls": ["user-access/members#get", "todo-access/todos#suggest"]
         },
         {
           "name": "accept",
@@ -135,7 +156,7 @@
         },
         {
           "name": "photo",
-          "signature": "photo(photoId: number): Effect.Effect<Option.Option<Photo>>",
+          "signature": "photo(actorId: number, photoId: number): Effect.Effect<Option.Option<Photo>>",
           "calls": ["todo-access/todos#photo"]
         }
       ]
@@ -161,32 +182,32 @@
         {
           "name": "add",
           "signature": "add(actorId: number, draft: ListDraft): Effect.Effect<TodoList, ListRejected>",
-          "calls": ["todo-access/lists#add"]
+          "calls": ["user-access/members#get", "todo-access/lists#add"]
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, listId: number, draft: ListDraft): Effect.Effect<TodoList, ListNotFound | ListRejected>",
-          "calls": ["user-access/members#get", "todo-access/lists#get", "todo-access/lists#update"],
+          "signature": "update( actorId: number, listId: number, draft: ListDraft, ): Effect.Effect<TodoList, ListNotFound | ListRejected>",
+          "calls": ["todo-access/lists#get", "user-access/members#get", "todo-access/lists#update"],
           "notes": "FR-40: rename, or make private while every todo on it is the creator's own."
         },
         {
           "name": "archive",
           "signature": "archive(actorId: number, listId: number): Effect.Effect<TodoList, ListNotFound | ListRejected>",
-          "calls": ["user-access/members#get", "todo-access/lists#get", "todo-access/lists#archive"]
+          "calls": ["todo-access/lists#get", "user-access/members#get", "todo-access/lists#archive"]
         },
         {
           "name": "unarchive",
-          "signature": "unarchive(actorId: number, listId: number): Effect.Effect<TodoList, ListNotFound | ListRejected>",
+          "signature": "unarchive( actorId: number, listId: number, ): Effect.Effect<TodoList, ListNotFound | ListRejected>",
           "calls": [
-            "user-access/members#get",
             "todo-access/lists#get",
+            "user-access/members#get",
             "todo-access/lists#unarchive"
           ]
         },
         {
           "name": "remove",
-          "signature": "remove(actorId: number, listId: number, todos: \"keep\" | \"remove\"): Effect.Effect<void, ListNotFound | ListRejected>",
-          "calls": ["user-access/members#get", "todo-access/lists#get", "todo-access/lists#remove"],
+          "signature": "remove( actorId: number, listId: number, todos: \"keep\" | \"remove\", ): Effect.Effect<void, ListNotFound | ListRejected>",
+          "calls": ["todo-access/lists#get", "user-access/members#get", "todo-access/lists#remove"],
           "notes": "FR-41: its todos stay, on no list, unless the owner of a private list chooses to delete them too."
         }
       ]
@@ -199,8 +220,8 @@
       "operations": [
         {
           "name": "reward",
-          "signature": "reward(actorId: number, todoId: number, seen: number, amount: Option.Option<Money>): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
-          "calls": ["user-access/members#get", "todo-access/todos#reward"],
+          "signature": "reward( actorId: number, todoId: number, seen: number, amount: Option.Option<Money>, ): Effect.Effect<Todo, TodoNotFound | TodoRejected | TodoChanged>",
+          "calls": ["user-access/members#get", "todo-access/todos#get", "todo-access/todos#reward"],
           "notes": "FR-17: set, change or remove a reward until approval."
         },
         {
@@ -211,37 +232,49 @@
         },
         {
           "name": "approve",
-          "signature": "approve(actorId: number, todoId: number, seen: number): Effect.Effect<Todo, TodoNotFound | RewardRejected | TodoChanged>",
-          "calls": ["user-access/members#get", "todo-access/ledger#approve"],
+          "signature": "approve( actorId: number, todoId: number, seen: number, ): Effect.Effect<Todo, TodoNotFound | RewardRejected | TodoChanged>",
+          "calls": [
+            "user-access/members#get",
+            "todo-access/todos#get",
+            "todo-access/ledger#approve"
+          ],
           "notes": "FR-18: done, and the reward credited once, in one transaction."
         },
         {
           "name": "sendBack",
-          "signature": "sendBack(actorId: number, todoId: number, seen: number, back: SendBack): Effect.Effect<Todo, TodoNotFound | RewardRejected | TodoChanged>",
-          "calls": ["user-access/members#get", "todo-access/todos#sendBack"],
+          "signature": "sendBack( actorId: number, todoId: number, seen: number, back: SendBack, ): Effect.Effect<Todo, TodoNotFound | RewardRejected | TodoChanged>",
+          "calls": [
+            "user-access/members#get",
+            "todo-access/todos#get",
+            "todo-access/todos#sendBack"
+          ],
           "notes": "FR-19, 20: with a reason; after the expire-by date, with a new date or to let it expire."
         },
         {
           "name": "balances",
           "signature": "balances(actorId: number): Effect.Effect<ReadonlyArray<Balance>>",
-          "calls": ["user-access/members#get", "todo-access/ledger#balances"],
+          "calls": [
+            "user-access/members#get",
+            "user-access/members#list",
+            "todo-access/ledger#balances"
+          ],
           "notes": "FR-26: a manager gets everyone's, a member their own. Also shown before a member is removed (FR-46)."
         },
         {
           "name": "entries",
-          "signature": "entries(actorId: number, memberId: number): Effect.Effect<ReadonlyArray<LedgerEntry>, RewardRejected>",
+          "signature": "entries( actorId: number, memberId: number, ): Effect.Effect<ReadonlyArray<LedgerEntry>, RewardRejected>",
           "calls": ["user-access/members#get", "todo-access/ledger#entries"],
           "notes": "FR-25, 26."
         },
         {
           "name": "pay",
-          "signature": "pay(actorId: number, memberId: number, amount: Money, note: string): Effect.Effect<LedgerEntry, RewardRejected>",
+          "signature": "pay( actorId: number, memberId: number, amount: Money, note: string, ): Effect.Effect<LedgerEntry, RewardRejected>",
           "calls": ["user-access/members#get", "todo-access/ledger#record"],
           "notes": "FR-23."
         },
         {
           "name": "adjust",
-          "signature": "adjust(actorId: number, memberId: number, amount: Money, note: string): Effect.Effect<LedgerEntry, RewardRejected>",
+          "signature": "adjust( actorId: number, memberId: number, amount: Money, note: string, ): Effect.Effect<LedgerEntry, RewardRejected>",
           "calls": ["user-access/members#get", "todo-access/ledger#record"],
           "notes": "FR-24: up or down."
         }
@@ -274,13 +307,13 @@
         },
         {
           "name": "list",
-          "signature": "list(viewerId: number, query: TodoQueryRecord): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
-          "calls": ["table:todos", "table:todo_photos", "table:lists"]
+          "signature": "list( viewerId: number, query: TodoQueryRecord, ): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "get",
-          "signature": "get(viewerId: number, todoId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
-          "calls": ["table:todos", "table:todo_photos", "table:lists"]
+          "signature": "get( viewerId: number, todoId: number, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "add",
@@ -288,15 +321,15 @@
           "calls": [
             "storage-utility#put",
             "table:@h4hkit/skippy-todo-access-postgres/photos",
-            "table:repeats",
             "table:todos",
-            "table:todo_photos"
+            "table:todo_photos",
+            "table:repeats"
           ],
           "notes": "A repeating todo adds its repeat, whose template is a todo row never shown, and its first occurrence."
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, todoId: number, seen: number, todo: TodoEditRecord, scope: \"one\" | \"later\"): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "signature": "update( actorId: number, todoId: number, seen: number, todo: TodoEditRecord, scope: \"one\" | \"later\", ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
           "calls": [
             "storage-utility#put",
             "table:@h4hkit/skippy-todo-access-postgres/photos",
@@ -307,69 +340,69 @@
         },
         {
           "name": "checkOff",
-          "signature": "checkOff(actorId: number, todoId: number, seen: number, waits: boolean): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
-          "calls": ["table:todos", "table:repeats"],
+          "signature": "checkOff( actorId: number, todoId: number, seen: number, waits: boolean, today: LocalDate, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"],
           "notes": "A repeat after done (FR-31) moves its next date."
         },
         {
           "name": "uncheck",
-          "signature": "uncheck(actorId: number, todoId: number, seen: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
-          "calls": ["table:todos", "table:ledger_entries"]
+          "signature": "uncheck( actorId: number, todoId: number, seen: number, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "remove",
-          "signature": "remove(actorId: number, todoId: number, seen: number, scope: \"one\" | \"later\"): Effect.Effect<boolean, TodoAccessError | StaleVersion>",
-          "calls": ["table:todos", "table:repeats"]
+          "signature": "remove( actorId: number, todoId: number, seen: number, scope: \"one\" | \"later\", ): Effect.Effect<boolean, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "deleted",
-          "signature": "deleted(actorId: number, since: DateTime.Utc): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
-          "calls": ["table:todos", "table:todo_photos"]
+          "signature": "deleted( viewerId: number, since: DateTime.Utc, ): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "restore",
-          "signature": "restore(actorId: number, todoId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
-          "calls": ["table:todos"]
+          "signature": "restore( actorId: number, todoId: number, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "reassign",
-          "signature": "reassign(actorId: number, todoId: number, seen: number, memberId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
-          "calls": ["table:todos"]
+          "signature": "reassign( actorId: number, todoId: number, seen: number, memberId: number, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "reoffer",
-          "signature": "reoffer(actorId: number, todoId: number, expiresOn: LocalDate): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
-          "calls": ["table:todos"]
+          "signature": "reoffer( actorId: number, todoId: number, expiresOn: LocalDate, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "claim",
-          "signature": "claim(actorId: number, todoId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | Taken>",
-          "calls": ["table:todos"]
+          "signature": "claim( actorId: number, todoId: number, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | Taken>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "release",
-          "signature": "release(actorId: number, todoId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
-          "calls": ["table:todos"]
+          "signature": "release( actorId: number, todoId: number, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "reward",
-          "signature": "reward(actorId: number, todoId: number, seen: number, amountCents: Option.Option<number>): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
-          "calls": ["table:todos", "table:repeats"]
+          "signature": "reward( actorId: number, todoId: number, seen: number, amountCents: Option.Option<number>, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "waiting",
           "signature": "waiting(): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
-          "calls": ["table:todos", "table:todo_photos"]
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "sendBack",
-          "signature": "sendBack(actorId: number, todoId: number, seen: number, back: SendBackRecord): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
-          "calls": ["table:todos"]
+          "signature": "sendBack( actorId: number, todoId: number, seen: number, back: SendBackRecord, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "dated",
-          "signature": "dated(from: LocalDate, to: LocalDate): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
-          "calls": ["table:todos", "table:lists"]
+          "signature": "dated( from: LocalDate, to: LocalDate, ): Effect.Effect<ReadonlyArray<TodoRecord>, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats"]
         },
         {
           "name": "advance",
@@ -384,7 +417,7 @@
         },
         {
           "name": "suggest",
-          "signature": "suggest(actorId: number, memberId: number, draft: SuggestionDraftRecord): Effect.Effect<SuggestionRecord, TodoAccessError>",
+          "signature": "suggest( actorId: number, memberId: number, draft: SuggestionDraftRecord, ): Effect.Effect<SuggestionRecord, TodoAccessError>",
           "calls": [
             "storage-utility#put",
             "table:@h4hkit/skippy-todo-access-postgres/photos",
@@ -394,34 +427,35 @@
         },
         {
           "name": "accept",
-          "signature": "accept(actorId: number, suggestionId: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
+          "signature": "accept( actorId: number, suggestionId: number, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError>",
           "calls": [
             "table:suggestions",
             "table:suggestion_photos",
             "table:todos",
-            "table:todo_photos"
+            "table:todo_photos",
+            "table:repeats"
           ]
         },
         {
           "name": "closeSuggestion",
           "signature": "closeSuggestion(actorId: number, suggestionId: number): Effect.Effect<boolean, TodoAccessError>",
-          "calls": ["table:suggestion_photos", "table:suggestions"],
+          "calls": ["table:suggestions"],
           "notes": "The recipient dismisses, or the suggester withdraws."
         },
         {
           "name": "photo",
-          "signature": "photo(photoId: number): Effect.Effect<Option.Option<PhotoRecord>, TodoAccessError>",
+          "signature": "photo( viewerId: number, photoId: number, ): Effect.Effect<Option.Option<PhotoRecord>, TodoAccessError>",
           "calls": ["table:@h4hkit/skippy-todo-access-postgres/photos", "storage-utility#get"]
         },
         {
           "name": "removeMember",
           "signature": "removeMember(actorId: number, memberId: number): Effect.Effect<void, TodoAccessError>",
           "calls": [
-            "table:todos",
-            "table:repeats",
             "table:lists",
-            "table:suggestions",
-            "table:suggestion_photos"
+            "table:todos",
+            "table:todo_photos",
+            "table:repeats",
+            "table:suggestions"
           ],
           "notes": "FR-45, 46: their assigned and claimed open todos go up for grabs; their own open todos, private lists and waiting suggestions are removed; the rest stays under their name."
         }
@@ -436,12 +470,12 @@
         {
           "name": "list",
           "signature": "list(viewerId: number): Effect.Effect<ReadonlyArray<ListRecord>, TodoAccessError>",
-          "calls": ["table:lists", "table:todos"]
+          "calls": ["table:lists"]
         },
         {
           "name": "get",
-          "signature": "get(viewerId: number, listId: number): Effect.Effect<Option.Option<ListRecord>, TodoAccessError>",
-          "calls": ["table:lists", "table:todos"]
+          "signature": "get( viewerId: number, listId: number, ): Effect.Effect<Option.Option<ListRecord>, TodoAccessError>",
+          "calls": ["table:lists"]
         },
         {
           "name": "add",
@@ -450,24 +484,24 @@
         },
         {
           "name": "update",
-          "signature": "update(actorId: number, listId: number, draft: ListDraftRecord): Effect.Effect<Option.Option<ListRecord>, TodoAccessError | NotAllOwn>",
-          "calls": ["table:lists", "table:todos"],
+          "signature": "update( actorId: number, listId: number, draft: ListDraftRecord, ): Effect.Effect<Option.Option<ListRecord>, TodoAccessError | NotAllOwn>",
+          "calls": ["table:lists", "table:todos", "table:todo_photos", "table:repeats"],
           "notes": "Making a list private fails with NotAllOwn unless every todo on it is the creator's own, checked in the same transaction (FR-40)."
         },
         {
           "name": "archive",
-          "signature": "archive(actorId: number, listId: number): Effect.Effect<Option.Option<ListRecord>, TodoAccessError>",
+          "signature": "archive( actorId: number, listId: number, ): Effect.Effect<Option.Option<ListRecord>, TodoAccessError>",
           "calls": ["table:lists"]
         },
         {
           "name": "unarchive",
-          "signature": "unarchive(actorId: number, listId: number): Effect.Effect<Option.Option<ListRecord>, TodoAccessError>",
+          "signature": "unarchive( actorId: number, listId: number, ): Effect.Effect<Option.Option<ListRecord>, TodoAccessError>",
           "calls": ["table:lists"]
         },
         {
           "name": "remove",
-          "signature": "remove(actorId: number, listId: number, todos: \"keep\" | \"remove\"): Effect.Effect<boolean, TodoAccessError>",
-          "calls": ["table:todos", "table:lists"]
+          "signature": "remove( actorId: number, listId: number, todos: \"keep\" | \"remove\", ): Effect.Effect<boolean, TodoAccessError>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats", "table:lists"]
         }
       ]
     },
@@ -479,8 +513,8 @@
       "operations": [
         {
           "name": "approve",
-          "signature": "approve(actorId: number, todoId: number, seen: number): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
-          "calls": ["table:todos", "table:ledger_entries"],
+          "signature": "approve( actorId: number, todoId: number, seen: number, ): Effect.Effect<Option.Option<TodoRecord>, TodoAccessError | StaleVersion>",
+          "calls": ["table:todos", "table:todo_photos", "table:repeats", "table:ledger_entries"],
           "notes": "Marks the todo done and adds its reward entry in one transaction; the entry's unique todo key credits it once."
         },
         {
@@ -491,7 +525,7 @@
         },
         {
           "name": "balances",
-          "signature": "balances(memberIds: ReadonlyArray<number>): Effect.Effect<ReadonlyArray<BalanceRecord>, TodoAccessError>",
+          "signature": "balances( memberIds: ReadonlyArray<number>, ): Effect.Effect<ReadonlyArray<BalanceRecord>, TodoAccessError>",
           "calls": ["table:ledger_entries"]
         },
         {
@@ -513,7 +547,8 @@
             "kitchen-access/groceries#migrate",
             "todo-access/todos#migrate",
             "queue-utility#migrate"
-          ]
+          ],
+          "signature": "start(): Effect.Effect<void, StartupFailed>"
         }
       ]
     },
@@ -531,7 +566,8 @@
             "todo-access/todos#removeMember",
             "user-access/members#remove"
           ],
-          "notes": "Also frees the member's todos (FR-45, 46). The page calls todo-manager/rewards#balances first to show a balance that isn't zero."
+          "notes": "Also frees the member's todos (FR-45, 46). The page calls todo-manager/rewards#balances first to show a balance that isn't zero.",
+          "signature": "remove( actorId: number, memberId: number, events: RemovedEvents, ): Effect.Effect<Member, MemberRejected>"
         }
       ]
     }
