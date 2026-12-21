@@ -47,15 +47,18 @@ export const mayDo = (me: Member, todo: Todo) => todo.holderId === me.id;
 
 /**
  * Makes a change through a server function: its message if it was refused or couldn't be saved,
- * nothing when it was done. The page shows a change only once it is saved (FR-7).
+ * nothing when it was done, and whether the server answered at all. The page shows a change only
+ * once it is saved (FR-7).
  */
 export const attempt = async (
   change: () => Promise<Outcome<unknown>>,
-): Promise<{ message?: string; tag?: string }> => {
+): Promise<{ message?: string; tag?: string; reached: boolean }> => {
   try {
     const outcome = await change();
-    return outcome.ok ? {} : { message: outcome.message, tag: outcome.tag };
+    return outcome.ok
+      ? { reached: true }
+      : { message: outcome.message, tag: outcome.tag, reached: true };
   } catch {
-    return { message: unsaved };
+    return { message: unsaved, reached: false };
   }
 };

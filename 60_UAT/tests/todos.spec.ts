@@ -215,3 +215,49 @@ test("members share todos, suggest them and keep a private list", async ({ page,
   await expect(row(page.getByRole("region", { name: "Your todos" }), bike)).toBeVisible();
   await helper.context.close();
 });
+
+/**
+ * Changes that don't land: an edit made from a version someone else has since changed is refused,
+ * and the todo shows as it is now (FR-8); a change made with no connection says it wasn't saved,
+ * and the todo isn't shown as done (FR-7).
+ */
+test("a stale or unsaved change is refused, and the todo shows as it is", async ({ page }) => {
+  const run = Date.now().toString(36);
+  const fence = `Paint the fence ${run}`;
+  await signInAsManager(page);
+
+  const form = await startTodo(page, "/todos", fence);
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(row(page.getByRole("region", { name: "Your todos" }), fence)).toBeVisible();
+  const href = await row(page.getByRole("region", { name: "Your todos" }), fence)
+    .getByRole("link")
+    .getAttribute("href");
+
+  // Two tabs open the same todo, and both start changing it.
+  const other = await page.context().newPage();
+  const openEditor = async (tab: Page) => {
+    await tab.goto(href ?? "");
+    const editor = tab.getByRole("form", { name: "Change the todo" });
+    await clickUntil(() => tab.getByRole("button", { name: "Change" }).click(), editor);
+    return editor;
+  };
+  const first = await openEditor(page);
+  const second = await openEditor(other);
+  await first.getByLabel("Title").fill(`${fence} white`);
+  await first.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("article", { name: `${fence} white` })).toBeVisible();
+
+  await second.getByLabel("Title").fill(`${fence} green`);
+  await second.getByRole("button", { name: "Save" }).click();
+  await expect(other.getByRole("alert")).toContainText("Someone changed this todo");
+  await expect(second).toHaveCount(0);
+  await expect(other.getByRole("link", { name: `${fence} white` })).toBeVisible();
+  await other.close();
+
+  // With no connection, checking it off says it wasn't saved, and it stays open.
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: "Check off" }).click();
+  await expect(page.getByRole("alert")).toContainText("wasn't saved");
+  await expect(page.getByRole("button", { name: "Check off" })).toBeVisible();
+  await page.context().setOffline(false);
+});

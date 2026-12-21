@@ -95,15 +95,18 @@ function Details({
   const save = (submitted: Submitted) =>
     submitted.kind !== "edit"
       ? Promise.resolve(false)
-      : change(() =>
-          updateTodo({
-            data: encode(UpdateTodoInput, {
-              id: todo.id,
-              seen: todo.version,
-              draft: submitted.draft,
-              scope: submitted.scope,
+      : change(
+          () =>
+            updateTodo({
+              data: encode(UpdateTodoInput, {
+                id: todo.id,
+                seen: todo.version,
+                draft: submitted.draft,
+                scope: submitted.scope,
+              }),
             }),
-          }),
+          // Someone else changed it first: close the editor, to show it as it is now (FR-8).
+          { onStale: () => setEditing(false) },
         ).then((ok) => {
           if (ok) setEditing(false);
           return ok;
