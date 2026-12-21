@@ -16,6 +16,7 @@
     "@h4hkit/skippy-queue-utility-contract": "workspace:*",
     "@h4hkit/skippy-startup-manager-contract": "workspace:*",
     "@h4hkit/skippy-storage-utility-contract": "workspace:*",
+    "@h4hkit/skippy-todo-access-contract": "workspace:*",
     "@h4hkit/skippy-user-access-contract": "workspace:*",
     "effect": "catalog:"
   },

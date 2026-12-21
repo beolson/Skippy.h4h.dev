@@ -2,6 +2,7 @@ import { QueueError, QueueUtility } from "@h4hkit/skippy-queue-utility-contract"
 import { CalendarAccessSchedule } from "@h4hkit/skippy-calendar-access-contract";
 import { KitchenAccessGroceries } from "@h4hkit/skippy-kitchen-access-contract";
 import { StorageUtility } from "@h4hkit/skippy-storage-utility-contract";
+import { TodoAccessTodos } from "@h4hkit/skippy-todo-access-contract";
 import { type AnyContract, ResourceAccess, Utility } from "@h4hkit/service-ifx";
 import { UserAccessMembers } from "@h4hkit/skippy-user-access-contract";
 import { StartupManager } from "@h4hkit/skippy-startup-manager-contract";
@@ -45,6 +46,7 @@ const start = (queues: Layer.Layer<QueueUtility>, steps: Array<string> = []) =>
             accessStub(UserAccessMembers, steps, "users"),
             accessStub(CalendarAccessSchedule, steps, "calendar"),
             accessStub(KitchenAccessGroceries, steps, "kitchen"),
+            accessStub(TodoAccessTodos, steps, "todos"),
             Utility.succeed(StorageUtility, {
               migrate: () => Effect.sync(() => void steps.push("bucket")),
               put: unused,
@@ -56,11 +58,11 @@ const start = (queues: Layer.Layer<QueueUtility>, steps: Array<string> = []) =>
     ),
   );
 
-test("migrates users, the calendar, the photo bucket and the kitchen, then the job queues", async () => {
+test("migrates users, the calendar, the photo bucket, the kitchen and the todos, then the job queues", async () => {
   const steps: Array<string> = [];
   const exit = await start(queueStub(Effect.sync(() => void steps.push("queues"))), steps);
   expect(exit._tag).toBe("Success");
-  expect(steps).toEqual(["users", "calendar", "bucket", "kitchen", "queues"]);
+  expect(steps).toEqual(["users", "calendar", "bucket", "kitchen", "todos", "queues"]);
 });
 
 test("a failed step stops startup, and says which step failed", async () => {

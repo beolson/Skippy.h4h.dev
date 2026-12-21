@@ -17,6 +17,7 @@
     "@h4hkit/skippy-startup-manager": "workspace:*",
     "@h4hkit/skippy-startup-manager-contract": "workspace:*",
     "@h4hkit/skippy-storage-utility-s3": "workspace:*",
+    "@h4hkit/skippy-todo-access-postgres": "workspace:*",
     "@h4hkit/skippy-user-access-postgres": "workspace:*",
     "effect": "catalog:"
   },

@@ -28,6 +28,16 @@ import {
   KitchenManagerStoresLive,
 } from "@h4hkit/skippy-kitchen-manager";
 import { StorageUtilityS3 } from "@h4hkit/skippy-storage-utility-s3";
+import {
+  TodoAccessLedgerPostgres,
+  TodoAccessListsPostgres,
+  TodoAccessTodosPostgres,
+} from "@h4hkit/skippy-todo-access-postgres";
+import {
+  TodoManagerListsLive,
+  TodoManagerRewardsLive,
+  TodoManagerTodosLive,
+} from "@h4hkit/skippy-todo-manager";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
 import { QueueUtility } from "@h4hkit/skippy-queue-utility-contract";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
@@ -59,6 +69,13 @@ const Kitchen = Layer.mergeAll(
   KitchenAccessMealsPostgres,
 ).pipe(Layer.provide(StorageUtilityS3));
 
+/** The todo module: todos, lists and the ledger in Postgres, photos in the bucket. */
+const Todo = Layer.mergeAll(
+  TodoAccessTodosPostgres,
+  TodoAccessListsPostgres,
+  TodoAccessLedgerPostgres,
+).pipe(Layer.provide(StorageUtilityS3));
+
 /** The managers this app calls, with the implementations it chooses for each contract they need. */
 const Managers = Layer.mergeAll(
   AccountManagerMembersLive,
@@ -70,6 +87,9 @@ const Managers = Layer.mergeAll(
   KitchenManagerStoresLive,
   KitchenManagerRecipesLive,
   KitchenManagerPlanLive,
+  TodoManagerTodosLive,
+  TodoManagerListsLive,
+  TodoManagerRewardsLive,
 ).pipe(
   Layer.provide([
     UserAccessMembersPostgres,
@@ -77,6 +97,7 @@ const Managers = Layer.mergeAll(
     UserAccessCredentialsPostgres,
     Calendar,
     Kitchen,
+    Todo,
   ]),
   Layer.provide(Job.client(SyncCalendarsJob)),
   Layer.provide(Job.queueFrom(QueueUtility)),

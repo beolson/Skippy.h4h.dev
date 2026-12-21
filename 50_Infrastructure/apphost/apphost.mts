@@ -164,14 +164,17 @@ const startup = withStorage(
   ),
 );
 
-// Runs queued jobs and durable workflows: syncing calendars, removing unlinked accounts.
-withCredentials(
-  withTelemetry(
-    builder
-      .addJavaScriptApp("worker", "../../20_Apps/skippy-worker", { runScriptName: "start" })
-      .withPnpm()
-      .withReference(db)
-      .waitForCompletion(startup),
+// Runs queued jobs and durable workflows: syncing calendars, removing unlinked accounts, and
+// making recurring todos (whose service keeps photos, so it has the bucket's settings).
+withStorage(
+  withCredentials(
+    withTelemetry(
+      builder
+        .addJavaScriptApp("worker", "../../20_Apps/skippy-worker", { runScriptName: "start" })
+        .withPnpm()
+        .withReference(db)
+        .waitForCompletion(startup),
+    ),
   ),
 );
 

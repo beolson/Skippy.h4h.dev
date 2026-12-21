@@ -1,6 +1,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { CalendarAccessSchedulePostgres } from "@h4hkit/skippy-calendar-access-postgres";
 import { KitchenAccessGroceriesPostgres } from "@h4hkit/skippy-kitchen-access-postgres";
+import { TodoAccessTodosPostgres } from "@h4hkit/skippy-todo-access-postgres";
 import { StorageUtilityS3 } from "@h4hkit/skippy-storage-utility-s3";
 import { DatabaseUtilityPostgres } from "@h4hkit/skippy-database-utility-postgres";
 import { QueueUtilityPostgres } from "@h4hkit/skippy-queue-utility-postgres";
@@ -40,8 +41,10 @@ const startup = Command.make("startup", {}, () =>
       Layer.provide([
         UserAccessMembersPostgres,
         Calendar,
-        // The kitchen module's tables are migrated by its groceries service.
-        KitchenAccessGroceriesPostgres.pipe(Layer.provideMerge(StorageUtilityS3)),
+        // The kitchen's tables by its groceries service, the todos' by its todos service.
+        Layer.mergeAll(KitchenAccessGroceriesPostgres, TodoAccessTodosPostgres).pipe(
+          Layer.provideMerge(StorageUtilityS3),
+        ),
         QueueUtilityPostgres,
         WorkflowStorageMigrations,
       ]),

@@ -6,6 +6,7 @@ import {
 } from "@h4hkit/skippy-account-manager-contract";
 import { CalendarAccessSchedule } from "@h4hkit/skippy-calendar-access-contract";
 import { Manager } from "@h4hkit/service-ifx";
+import { TodoAccessTodos } from "@h4hkit/skippy-todo-access-contract";
 import {
   MemberChanges,
   MemberDraft,
@@ -25,6 +26,7 @@ export const AccountManagerMembersLive = Manager.layer(
     const userMembers = yield* UserAccessMembers;
     const userAccounts = yield* UserAccessAccounts;
     const schedule = yield* CalendarAccessSchedule;
+    const todos = yield* TodoAccessTodos;
 
     /** The household, once the actor is known to be an active manager. */
     const asManager = (actorId: number) =>
@@ -150,6 +152,8 @@ export const AccountManagerMembersLive = Manager.layer(
       // The member goes last: one already removed can't be removed again, so if this fails part way
       // a manager can still finish it.
       if (events === "remove") yield* removeEvents(member.id);
+      // Their assigned and claimed todos go up for grabs; their own go (todos FR-45, 46).
+      yield* todos.removeMember(actorId, member.id).pipe(Effect.orDie);
       const removed = yield* userMembers.remove(actorId, member.id, events).pipe(
         Effect.catchTags({
           // The member is removed already; only the guest is left in Entra, to delete by hand.

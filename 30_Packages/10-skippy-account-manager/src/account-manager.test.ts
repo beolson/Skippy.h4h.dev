@@ -9,6 +9,7 @@ import {
   CalendarAccessSchedule,
 } from "@h4hkit/skippy-calendar-access-contract";
 import { SyncCalendarsJob } from "@h4hkit/skippy-calendar-manager-contract";
+import { TodoAccessTodos } from "@h4hkit/skippy-todo-access-contract";
 import { Job, JobQueue, ResourceAccess } from "@h4hkit/service-ifx";
 import {
   AccountRecord,
@@ -173,12 +174,27 @@ const scheduleStub = (calls: Array<string>, failures = 0) => {
   });
 };
 
+/** The todos: removing a member frees theirs. */
+const todosStub = (calls: Array<string>) =>
+  ResourceAccess.succeed(
+    TodoAccessTodos,
+    new Proxy({} as TodoAccessTodos["Service"], {
+      get: (_, key) =>
+        key === "removeMember"
+          ? (_actor: number, id: number) => Effect.sync(() => void calls.push(`free todos ${id}`))
+          : () => Effect.die("unused"),
+    }),
+  );
+
 const run = <A, E>(
   effect: Effect.Effect<A, E, Members | Links | Session>,
   users: Layer.Layer<UserAccessMembers | UserAccessAccounts | UserAccessCredentials>,
   features = "calendar.read",
   bootstrap = "",
-  schedule = scheduleStub([]),
+  schedule: Layer.Layer<CalendarAccessSchedule | TodoAccessTodos> = Layer.mergeAll(
+    scheduleStub([]),
+    todosStub([]),
+  ),
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -235,7 +251,7 @@ describe("links", () => {
       usersStub([]),
       undefined,
       undefined,
-      scheduleStub(calls),
+      Layer.mergeAll(scheduleStub(calls), todosStub([])),
     );
     expect(result).toMatchObject({ id: 10, missing: [] });
     expect(calls).toEqual(["request sync 10"]);
@@ -279,7 +295,7 @@ describe("links", () => {
       usersStub(calls),
       undefined,
       undefined,
-      scheduleStub(calls),
+      Layer.mergeAll(scheduleStub(calls), todosStub([])),
     );
     expect(calls).toEqual(["disconnect 10", "remove data 10", "remove account 10"]);
     expect(queued).toEqual([]);
@@ -295,7 +311,7 @@ describe("links", () => {
       usersStub(calls),
       undefined,
       undefined,
-      scheduleStub(calls, 1),
+      Layer.mergeAll(scheduleStub(calls, 1), todosStub([])),
     );
     expect(calls).toEqual([
       "disconnect 10",
@@ -473,10 +489,10 @@ describe("members", () => {
       usersStub(calls, undefined, [ann, kid]),
       undefined,
       undefined,
-      scheduleStub(calls),
+      Layer.mergeAll(scheduleStub(calls), todosStub(calls)),
     );
     expect(kept.result).toMatchObject({ id: 2, status: "removed" });
-    expect(calls).toEqual(["removeMember 2 keep"]);
+    expect(calls).toEqual(["free todos 2", "removeMember 2 keep"]);
 
     calls.length = 0;
     const removed = await run(
@@ -484,13 +500,14 @@ describe("members", () => {
       usersStub(calls, undefined, [ann, kid]),
       undefined,
       undefined,
-      scheduleStub(calls),
+      Layer.mergeAll(scheduleStub(calls), todosStub(calls)),
     );
     expect(removed.result).toMatchObject({ id: 2, status: "removed" });
     expect(calls).toEqual([
       "remove data 10",
       "remove account 10",
       "remove tags 2",
+      "free todos 2",
       "removeMember 2 remove",
     ]);
 
@@ -516,7 +533,7 @@ describe("members", () => {
       usersStub(calls, undefined, members),
       undefined,
       undefined,
-      scheduleStub(calls, 1),
+      Layer.mergeAll(scheduleStub(calls, 1), todosStub([])),
     );
     expect(result).toBe("active");
     expect(members[1]?.status).toBe("removed");
