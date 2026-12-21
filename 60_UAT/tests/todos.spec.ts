@@ -35,6 +35,9 @@ const startTodo = async (page: Page, path: string, title: string) => {
   await page.goto(path);
   const form = page.getByRole("form", { name: "Add a todo" });
   await expect(async () => {
+    // Typed before hydration, the text stays in the field but not in React's state: clear it
+    // first, so each try is a change React sees.
+    await form.getByLabel("Title").fill("");
     await form.getByLabel("Title").fill(title);
     await expect(form.getByRole("button", { name: /^(Add|Suggest)$/ })).toBeEnabled({
       timeout: 1_000,
@@ -70,7 +73,7 @@ test("a member earns a reward for an assigned todo and is paid", async ({ page, 
   await form.getByLabel("For").selectOption({ label: `Assign to ${kidName}` });
   await more(form);
   await form.getByLabel("Kind of date").selectOption("due");
-  await form.getByLabel("Date").fill(todayKey());
+  await form.getByLabel("Date", { exact: true }).fill(todayKey());
   await form.getByLabel("Reward").fill("2.50");
   await form.getByRole("button", { name: "Add", exact: true }).click();
   await expect(form.getByLabel("Title")).toHaveValue("");
@@ -170,6 +173,7 @@ test("members share todos, suggest them and keep a private list", async ({ page,
   await helper.page.goto("/lists");
   const addList = helper.page.getByRole("form", { name: "Add a list" });
   await expect(async () => {
+    await addList.getByLabel("List name").fill("");
     await addList.getByLabel("List name").fill(secret);
     await expect(addList.getByRole("button", { name: "Add list" })).toBeEnabled({ timeout: 1_000 });
   }).toPass({ timeout: 60_000 });
@@ -181,7 +185,16 @@ test("members share todos, suggest them and keep a private list", async ({ page,
   await expect(row(helper.page.getByRole("list", { name: "Open" }), gift)).toBeVisible();
 
   await page.goto("/todos");
-  await page.getByLabel("Whose todos").selectOption({ label: helperName });
+  // Picked before hydration, the choice goes nowhere: pick again until their todos show.
+  await expect(async () => {
+    await page.getByLabel("Whose todos").selectOption("Mine");
+    await page.getByLabel("Whose todos").selectOption({ label: helperName });
+    await expect(
+      page.getByRole("heading", { name: `${helperName}'s todos`, level: 1 }),
+    ).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 60_000 });
   await expect(row(page.getByRole("region", { name: `${helperName}'s todos` }), car)).toBeVisible();
   await expect(page.getByText(gift)).toHaveCount(0);
   await page.goto("/lists");

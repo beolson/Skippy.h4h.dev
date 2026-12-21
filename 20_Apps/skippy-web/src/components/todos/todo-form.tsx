@@ -86,7 +86,7 @@ export function TodoForm({
   const [scope, setScope] = useState<RepeatScope>("one");
   const [problem, setProblem] = useState<string>();
   const [fileInput, setFileInput] = useState(0);
-  const titleRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const editing = todo !== undefined;
   const suggesting = target.kind === "suggest";
@@ -105,7 +105,7 @@ export function TodoForm({
     setRepeats(false);
     setReward("");
     setFileInput((n) => n + 1);
-    titleRef.current?.focus();
+    formRef.current?.querySelector<HTMLInputElement>("input")?.focus();
   };
 
   const submit = async () => {
@@ -161,6 +161,7 @@ export function TodoForm({
 
   return (
     <form
+      ref={formRef}
       aria-label={editing ? "Change the todo" : "Add a todo"}
       className="grid gap-2 rounded-lg border p-3"
       onSubmit={(e) => {
@@ -172,8 +173,6 @@ export function TodoForm({
         <label className="grid min-w-48 flex-1 gap-1 text-sm">
           <span className="font-medium">Todo</span>
           <Input
-            ref={titleRef}
-            name="title"
             aria-label="Title"
             placeholder="What needs doing?"
             maxLength={200}
