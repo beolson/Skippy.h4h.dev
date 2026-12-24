@@ -918,7 +918,8 @@
         </li>
         <li>
           Dell Pro 3 Desktop Speakerphone SP3022 (white), measured: its fabric grille, which also
-          carries the buttons, is a rounded slot 225 × 70.74 mm. The body tapers behind it to about
+          carries the buttons, is a rounded slot 225 × 70.74 mm. Its front is domed: it is that wide
+          only 6.6 mm back, where the fabric meets the body. The body tapers behind that to about
           189 × 34 mm, 45.5 mm back, and a 185 × 30.8 mm foot stands 4.5 mm off the body: 58.5 mm
           deep in all. It lies lengthwise with the grille facing out, so its buttons can be reached
           from the front.
@@ -967,12 +968,14 @@
       const SCREEN_PX = { w: 960, h: 540 }; // the dashboard at 1920×1080, 2× scale
       const K = SCREEN_PX.w / PANEL.w;
       // Dell SP3022 speakerphone, measured. w × h is its grille (with the buttons), a stadium that faces out; d is its depth
-      // to the back of the foot. The body tapers by `taper` all round over `body`, and the foot stands `gap` off it.
+      // to the back of the foot. Its front is domed: it reaches w × h only `dome` back (6.6, and 8 leaves a margin). From
+      // there to `body` it tapers by `taper` all round, and the foot stands `gap` off it.
       const SPK = {
         name: "Dell SP3022",
         w: 225,
         h: 70.74,
         d: 58.46,
+        dome: 8,
         body: 45.53,
         taper: 18.2,
         gap: 4.49,
@@ -1044,12 +1047,12 @@
         post: 4, // wall between an end bay and the speakerphone
         top: 30, // bolt lengths: the top ones go through a topper's base too (a washer takes its place when there is none)
         low: 25,
-        // A shell, t thick, that follows the speakerphone's taper from the back of the face to the back of its body (z), open
+        // A shell, t thick: straight past the speakerphone's dome, then along its taper to the back of its body (z), open
         // behind for the foot. The face's window is `lip` smaller than the grille all round, so the speakerphone is caught
         // between the two: it slides in sideways from the seam, before the halves go together. strip: roof and floor across
         // the middle, `d` back from the front, which carry the pins.
-        cradle: { z: 4 + 1 + SPK.body, t: 3, lip: 3, strip: { d: 26, t: 6 } },
-        pin: { d: 3, len: 18, z: 16 }, // 2 pins across the seam, in the roof and floor strips, keep the fronts flush
+        cradle: { z: 3 + SPK.body, t: 3, lip: 3, strip: { d: 26, t: 6 } },
+        pin: { d: 3, len: 18, z: 22 }, // 2 pins across the seam, in the roof and floor strips, keep the fronts flush
         // Speakerphone USB and camera ribbon, down to the Pi: a hole through the rail straight below the top vent. The
         // header's floor has a channel like the roof's (VENT.chan wide) over it, open to the back.
         cable: { d: 1.25 * IN },
@@ -1063,7 +1066,7 @@
       const PANEL_BOT = STILE + RAIL_PAD + SPK.h + RAIL_PAD; // top of the rail
       const HEADER = PANEL_BOT + STILE + TRIM; // top of the box → top of the glass
       const BOLT_X = SB.in.map((v) => Math.round(WIN.w / 2 - v)); // the bolts, either side of centre
-      const SB_BOT = PANEL_BOT - 0.5; // underside of the boxes, clear of the rail
+      const SB_BOT = PANEL_BOT - 1.5; // underside of the boxes, clear of the rail (0.5 was too tight in the test print)
       // The header's bays: mid holds the speakerphone, one side the camera (centred in it), the other is blank.
       // It prints in 2 halves, split at the centre line through the speakerphone's opening, so both fit the bed.
       const HP = { mid: 242, side: (WIN.w - 242) / 2 };
@@ -1096,7 +1099,7 @@
         while (!bedFit(L / n, w).ok && n < 20) n++;
         return { n, len: L / n, angle: bedFit(L / n, w).angle };
       }
-      const MIC_Y = STILE + RAIL_PAD + SPK.h / 2; // speakerphone and camera centre, from the top of the box
+      const MIC_Y = (STILE + SB_BOT) / 2; // speakerphone and camera centre, halfway up the header, from the top of the box
       const WOODS = {
         walnut: {
           base: "#5e3d27",
@@ -3412,7 +3415,7 @@
         ]);
         rows.push([
           "Header mount",
-          `two printed halves, split down the middle, hang from the top board on 4 M4 bolts, 2 in each, down into heat-set inserts in their roofs. These also hold the toppers. 4 more M4 bolts come up through the divider rail into their floors. The halves are ${SB.d} mm deep and end ${(g.depth - SB.d).toFixed(1)} mm short of the back; the speakerphone's foot reaches ${d1(SB.face + 1 + SPK.d)}`,
+          `two printed halves, split down the middle, hang from the top board on 4 M4 bolts, 2 in each, down into heat-set inserts in their roofs. These also hold the toppers. 4 more M4 bolts come up through the divider rail into their floors. The halves are ${SB.d} mm deep and end ${(g.depth - SB.d).toFixed(1)} mm short of the back; the speakerphone's foot reaches ${d1(SPK_Z + SPK.d)}`,
         ]);
         rows.push([
           "Wall cleats",
@@ -3456,7 +3459,8 @@
         screenLayout = null;
       /* ---- Header detail: two printed halves hanging from the top board ---- */
       const PLATE_T = SB.face, // printed front panel
-        GASKET = 1; // foam, between the panel's lip and the grille
+        GASKET = 1, // foam, between the panel's lip and the grille
+        SPK_Z = PLATE_T - 1; // front of the speakerphone's dome, which stands 1 into the window
       function headerDetailHtml(g) {
         const D = g.depth,
           TB = STILE,
@@ -3467,7 +3471,7 @@
           cr = SB.cradle,
           sy0 = MIC_Y - SPK.h / 2,
           sy1 = MIC_Y + SPK.h / 2,
-          sz0 = PLATE_T + GASKET;
+          sz0 = SPK_Z;
         const r1 = (v) => Math.round(v);
         const n = (v) => +v.toFixed(2);
         const R = (x, y, w, h, cls, extra = "") =>
@@ -3643,22 +3647,31 @@
         const lipT = sy0 + 3,
           lipB = sy1 - 3,
           bz = sz0 + SPK.body,
+          wz = sz0 + SPK.dome, // where the taper starts
           ty = (z, s) =>
-            MIC_Y + s * (SPK.h / 2 + SPK_GAP - ((z - PLATE_T) * SPK.taper) / (bz - PLATE_T)); // the cradle's inside
+            MIC_Y + s * (SPK.h / 2 + SPK_GAP - (Math.max(0, z - wz) * SPK.taper) / (bz - wz)); // the cradle's inside
         B += R(0, TB, PLATE_T, lipT - TB, "pla") + R(0, lipB, PLATE_T, yb - lipB, "pla");
         B +=
           R(0, TB, cr.strip.d, cr.strip.t, "pla") +
           R(0, yb - cr.strip.t, cr.strip.d, cr.strip.t, "pla");
         [-1, 1].forEach((s) => {
-          B += `<path class="pla" d="M${PLATE_T},${n(ty(PLATE_T, s))} L${n(bz)},${n(ty(bz, s))} L${n(bz)},${n(ty(bz, s) + s * cr.t)} L${PLATE_T},${n(MIC_Y + (s * (yb - TB)) / 2)} Z"/>`;
+          B += `<path class="pla" d="M${PLATE_T},${n(ty(PLATE_T, s))} L${n(wz)},${n(ty(wz, s))} L${n(bz)},${n(ty(bz, s))} L${n(bz)},${n(ty(bz, s) + s * cr.t)} L${n(wz)},${n(MIC_Y + (s * (yb - TB)) / 2)} L${PLATE_T},${n(MIC_Y + (s * (yb - TB)) / 2)} Z"/>`;
         });
-        const sb = (z, s) => MIC_Y + s * (SPK.h / 2 - ((z - sz0) * SPK.taper) / SPK.body); // the speakerphone's outside
-        B += `<path class="spk spkb" d="M${n(sz0)},${n(sb(sz0, -1))} L${n(bz)},${n(sb(bz, -1))} L${n(bz)},${n(sb(bz, 1))} L${n(sz0)},${n(sb(sz0, 1))} Z"/>`;
+        // the speakerphone's outside: how far back, and how far in from its widest
+        const prof = [
+          [0, 12],
+          [2.9, 3],
+          [6.6, 0],
+          [SPK.dome, 0],
+          [SPK.body, SPK.taper],
+        ];
+        const side = (s) => prof.map(([z, i]) => `${n(sz0 + z)},${n(MIC_Y + s * (SPK.h / 2 - i))}`);
+        B += `<path class="spk spkb" d="M${side(-1).concat(side(1).reverse()).join(" L")} Z"/>`;
         B += `<rect class="spk" x="${n(bz + SPK.gap)}" y="${n(MIC_Y - SPK.foot.h / 2)}" width="${n(sz0 + SPK.d - bz - SPK.gap)}" height="${SPK.foot.h}" rx="4" style="fill:#cfd2d4;stroke:#888;stroke-width:.5"/>`;
         B +=
           R(bz, MIC_Y - 6, SPK.gap, 12, "spk") +
           T(sz0 + SPK.body / 2, MIC_Y + 1.6, SPK.name, "middle", "lbl");
-        B += R(PLATE_T, sy0 + 1, GASKET, SPK.h - 2, "tpu");
+        B += R(PLATE_T, sy0, GASKET, 3, "tpu") + R(PLATE_T, sy1 - 3, GASKET, 3, "tpu");
         const cyb = (sy1 + yb) / 2; // the cables' height in the floor channel
         B += `<path d="M${n(sz0 + SPK.d)},${n(MIC_Y)} C${D - 2},${n(MIC_Y)} ${D - 4},${n(MIC_Y + 6)} ${D - 4},${n(MIC_Y + 14)} V${n(cyb - 6)} Q${D - 4},${n(cyb)} ${D - 11},${n(cyb)} H${n(SB.z + 8)} Q${n(SB.z)},${n(cyb)} ${n(SB.z)},${n(cyb + 8)} V${n(PANEL_BOT + STILE + 12)}" fill="none" stroke="#1d4ed8" stroke-width="3"/>`;
         B += lead(
@@ -3744,7 +3757,7 @@
           hp = Math.round(yb - TB);
         return `<div class="dt-card">
     <h3>Header detail · two halves bolted to the top board</h3>
-    <p>The header prints in two halves that meet at the centre, and their fronts are the finished panel. The speakerphone's grille fills a rounded window in it, 3 mm smaller than the grille all round, so only a short line of the seam shows above and below it. Behind the window a 3 mm cradle follows the speakerphone's taper, so it is caught between the lip and the cradle with nothing to unscrew: it slides in sideways from the seam before the halves go together. Each half has two M4 bolts down through the top board into heat-set inserts in its roof, and two up through the divider rail into its floor. The top ones also go through the bases of the toppers. All the holes, with the vent and the cable hole, sit on one line halfway back. The bolts sit past the ends of the speakerphone, clear of the cradle. The sides have no holes.</p>
+    <p>The header prints in two halves that meet at the centre, and their fronts are the finished panel. The speakerphone's grille fills a rounded window in it, 3 mm smaller than the grille all round, so only a short line of the seam shows above and below it. Behind the window a 3 mm cradle runs straight past the speakerphone's domed edge, then follows its taper, so it is caught between the lip and the cradle with nothing to unscrew: it slides in sideways from the seam before the halves go together. Each half has two M4 bolts down through the top board into heat-set inserts in its roof, and two up through the divider rail into its floor. The top ones also go through the bases of the toppers. All the holes, with the vent and the cable hole, sit on one line halfway back. The bolts sit past the ends of the speakerphone, clear of the cradle. The sides have no holes.</p>
     <svg class="dt" viewBox="${-padL} -42 ${W} ${H + 42}" width="${W * 1.9}" height="${(H + 42) * 1.9}">
       <defs><pattern id="dtHatch" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2.4" stroke="#9aa0a6" stroke-width=".5"/></pattern></defs>
       <g transform="scale(${K2})">${A}</g>
@@ -3773,7 +3786,7 @@
         <tr><td>2 × Ø ${SB.pin.d} × ${SB.pin.len} pins</td><td>across the seam, to line the fronts up; steel dowel or printed</td></tr>
       </table></div>
     </div>
-    <p class="dt-note">To fit: drill the four 3/16″ holes and the 1¼″ hole through the top board, and the same five through the rail, before you assemble the frame. First feed the speakerphone's cable out of the back, slide it into one half from the seam and push the other half on over it, on the pins. Hold the header up, start all its bolts loosely, line it up flush with the frame and tighten. Then add the rail bolts from below, just snug: there is a half-millimetre gap over the rail, and overtightening would bow the wood. Do this before the Pi and the monitor go in. Drop the camera ribbon and the speakerphone's USB plug down the cable hole. Taking the speakerphone out means taking the header down. To swap a topper, undo its two bolts; the rail bolts hold the header meanwhile. The header stops half a millimetre above the rail. Check the camera's hole pattern (21 × 12.5 mm) and lens height against Raspberry Pi's drawing.</p>
+    <p class="dt-note">To fit: drill the four 3/16″ holes and the 1¼″ hole through the top board, and the same five through the rail, before you assemble the frame. First feed the speakerphone's cable out of the back, slide it into one half from the seam and push the other half on over it, on the pins. Hold the header up, start all its bolts loosely, line it up flush with the frame and tighten. Then add the rail bolts from below, just snug: there is a small gap over the rail, and overtightening would bow the wood. Do this before the Pi and the monitor go in. Drop the camera ribbon and the speakerphone's USB plug down the cable hole. Taking the speakerphone out means taking the header down. To swap a topper, undo its two bolts; the rail bolts hold the header meanwhile. The header is drawn 1.5 mm short of its opening, since the first test print, 0.5 mm short, was too tall. Check the camera's hole pattern (21 × 12.5 mm) and lens height against Raspberry Pi's drawing.</p>
   </div>`;
       }
 
